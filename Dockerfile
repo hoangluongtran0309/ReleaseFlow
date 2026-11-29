@@ -6,7 +6,7 @@
 # database too; that port is private and must never be published.
 
 # ---- Build stage ------------------------------------------------------------
-FROM eclipse-temurin:21-jdk@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07 AS build
+FROM eclipse-temurin:21-jdk@sha256:8ad118b146aa92da815b576441acd6b42b38236797ad0b6edc8c200b85bb0734 AS build
 WORKDIR /app
 
 # Resolve Maven dependencies before copying sources so source-only changes
@@ -43,7 +43,7 @@ RUN ./mvnw -B --no-transfer-progress clean package -DskipTests -Prelease \
     -Drevision="${RELEASEFLOW_VERSION}"
 
 # ---- Runtime stage ----------------------------------------------------------
-FROM eclipse-temurin:21-jre-ubi10-minimal@sha256:981554315ec8b9d55b35307d3e514e22a409277ae932a5c73ba5605bfeb71eef AS runtime
+FROM eclipse-temurin:21-jre-ubi10-minimal@sha256:8cc7b03d324e7ad453c2cd1df43b2d7cc0db5ec17c08e527439df7f8318270a1 AS runtime
 ARG RELEASEFLOW_VERSION=0.0.0-SNAPSHOT
 # The commit the image was built from. Without it, the base image's own revision label
 # would be inherited and name a commit of somebody else's repository.
