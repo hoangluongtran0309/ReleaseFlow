@@ -1836,6 +1836,18 @@ transaction, from the release's changes as they are then and `ReleaseNoteDigest.
 the rule that chose the note's changes; the note's text is never read, and a note a person
 edited is always delivered (ADR-0035 and ADR-0044, amended 2026-11-19).
 
+An approved `ReleaseView` includes `publicationActionWarnings`. The preview and outbox use
+the same matching enabled publication rules. For each audience and language the preview
+uses the run factory's ready-note lookup and the worker's ordered `NoteDelivery` check,
+including `ReleaseAccess.hasNothingFor`. A stored translation that is still pending or
+failed already prevents publication, so it does not produce a missing-note warning. The
+preview reads current state without creating a run. Like `lockNextPending`, which claims
+an action only when everything before it succeeded or was skipped, the preview stops deciding
+a rule at its first `FAILED` row and lists every later action as `NOT_REACHED` with no reason;
+the run leaves those actions `PENDING` with no attempts. The preview's outcome is its own enum,
+not `ExecutionStatus`, which has no such state. Each row names the rule action ID that
+a subsequent run records. Once published, the run and revision history record what happened.
+
 ### Outcomes
 
 `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `UNKNOWN`, `CANCELLED`, and, for an

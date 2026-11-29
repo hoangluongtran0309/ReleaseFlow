@@ -663,6 +663,10 @@ where it first appears; ADRs are linked from the slice they record.
     lock on the Organization's audience rows and backed by a deferred constraint trigger,
     and deleting the last active one with `409 audience_last`;
   - the summary edit keeps a retired audience's narrative instead of erasing it;
+  - an approved release and its detail API list the publication actions that would skip
+    or fail their note check, by rule, action ID, audience, language, and reason, and list
+    every later action of a rule whose action would fail as `NOT_REACHED`. Run actions
+    expose the same rule action ID for comparison;
   - an automation action for a retired audience is `SKIPPED` with `audience_retired` and
     the run goes on; enabling such a rule is refused with
     `409 automation_audience_retired`, and the Automation page marks it;

@@ -236,6 +236,7 @@ public class AutomationRunService {
                 : action.getAudienceNameSnapshot();
         return new AutomationActionRunView(
                 action.getId(),
+                action.getRuleActionId(),
                 action.getPosition(),
                 action.getActionType(),
                 audienceName,

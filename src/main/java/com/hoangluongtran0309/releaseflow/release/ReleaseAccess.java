@@ -43,8 +43,7 @@ public class ReleaseAccess {
         if (releaseId == null) {
             return Optional.empty();
         }
-        return releaseRepository.findById(releaseId)
-                .filter(release -> release.getOrganizationId().equals(organizationId))
+        return releaseRepository.findByIdAndOrganizationId(releaseId, organizationId)
                 .map(this::snapshot);
     }
 
@@ -97,17 +96,12 @@ public class ReleaseAccess {
      */
     @Transactional(readOnly = true)
     public boolean hasNothingFor(UUID organizationId, UUID releaseId, UUID audienceId, String language) {
-        Optional<Release> release = releaseRepository.findById(releaseId)
-                .filter(candidate -> candidate.getOrganizationId().equals(organizationId));
+        Optional<Release> release = releaseRepository.findByIdAndOrganizationId(releaseId, organizationId);
         if (release.isEmpty()) {
             return false;
         }
-        Optional<AudienceReleaseNote> note = noteRepository
-                .findAllByReleaseIdAndOrganizationIdOrderByAudienceNameAscAudienceCodeAscLanguageAsc(releaseId, organizationId)
-                .stream()
-                .filter(candidate -> candidate.view().audienceId().equals(audienceId)
-                        && candidate.getLanguage().equals(language))
-                .findFirst();
+        Optional<AudienceReleaseNote> note = noteRepository.findByReleaseIdAndOrganizationIdAndAudienceIdAndLanguage(
+                releaseId, organizationId, audienceId, language);
         if (note.isEmpty() || noteRevisions.writtenByPerson(organizationId, note.get())) {
             return false;
         }

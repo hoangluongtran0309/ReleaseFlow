@@ -208,6 +208,37 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `POST /api/glossary/kept-terms`, `DELETE /api/glossary/kept-terms/{termId}` | quản trị viên |
 | `POST /api/glossary/translations`, `DELETE /api/glossary/translations/{translationId}` | quản trị viên |
 
+Chi tiết Release trả về `publicationActionWarnings`. Khi Release ở trạng thái `APPROVED`,
+danh sách gồm những Action trong các quy tắc Publish đang bật cho Project này hoặc toàn bộ
+Organization mà worker sẽ bỏ qua hoặc đánh dấu thất bại khi kiểm tra Release note, và những
+Action sau một lần thất bại như vậy mà lượt chạy sẽ không bao giờ tới. Mỗi dòng có `ruleId`,
+`ruleName`, `ruleActionId`, `position` (bắt đầu từ 0), `actionType`, `audienceId`, `audienceName`,
+`language`, `outcome`, `reason` và `stopsLaterActions`. Các Action của mỗi quy tắc được xét theo
+thứ tự, giả định các lần gửi trước đó thành công, cho tới dòng `FAILED` đầu tiên, dòng duy nhất có
+`stopsLaterActions: true`. Mọi Action sau đó của quy tắc là `NOT_REACHED`, dù nếu được chạy tới
+thì nó sẽ làm gì, kể cả khi nó sẽ gửi được. Các quy tắc theo thứ tự Publish và các Action theo
+thứ tự trong quy tắc.
+
+| `outcome` | `reason` | Khi nào |
+| --- | --- | --- |
+| `SKIPPED` | `audience_retired` | Audience đã ngừng dùng, kể cả khi chưa có Release note. |
+| `FAILED` | `release_note_missing` | Audience đang dùng nhưng không có Release note bằng ngôn ngữ này. Lượt chạy của quy tắc này dừng tại đây. |
+| `SKIPPED` | `nothing_for_audience` | Release note đã sẵn sàng, vẫn theo Template và không có thay đổi nào liên quan tới Audience này. |
+| `NOT_REACHED` | `null` | Một Action trước đó trong cùng quy tắc thất bại. |
+
+Action `NOT_REACHED` không bao giờ được thử: lượt chạy của nó kết thúc `FAILED` và Action vẫn ở
+`PENDING`, chưa lần thử nào. Chạy lại lượt chạy chỉ đặt lại Action thất bại, và lần thứ hai nó
+vẫn không có Release note, vì lượt chạy giữ các Release note nó lấy lúc được tạo; các Action sau
+nó chỉ được nhận khi Action đó thành công hoặc bị bỏ qua. Để các Action này được gửi, hãy sửa quy
+tắc trước khi Publish.
+
+Danh sách rỗng ở các trạng thái Release khác hoặc khi mọi Action đều qua các bước kiểm tra này.
+Nếu một bản dịch đang chờ hoặc bị lỗi, Release phải đợi bản dịch sẵn sàng mới Publish được.
+Danh sách chỉ xét quy tắc Publish. Quy tắc chạy thủ công, theo lịch, nhắc trước giờ phát hành
+hoặc qua yêu cầu có chữ ký được xét khi chạy. Trong kết quả lượt chạy, `ruleActionId`
+xác định Action đã cấu hình, `id` xác định Action trong lượt chạy đó, còn `status`
+và `errorCode` cho biết kết quả và lý do đã ghi nhận.
+
 `PUT …/releases/{releaseId}` sửa một bản nháp, và sửa bản tóm tắt cùng `upgradeGuideUrl` của một
 release đang review hoặc đã duyệt ([ADR-0047](adr/0047-editing-an-approved-release.md)); khi
 release không còn là nháp, một `version` hoặc `previousReleaseId` khác là

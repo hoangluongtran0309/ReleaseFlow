@@ -742,6 +742,26 @@ of the Project's changes belongs to. Errors:
 | An unknown or foreign release | `404 release_not_found` |
 | An unknown note of this release | `404 release_note_not_found` |
 
+### Before publishing
+
+Above **Publish release**, an approved release lists actions of enabled publication rules
+that would skip a note or fail, and the actions such a failure keeps from running. Each rule
+lists its affected actions in order, with the audience, language, and reason. A skip lets the
+run continue. A missing note stops the rule there: every action after it, even one that would
+have delivered, is listed as won't run. When the release is published, that rule's run ends as
+failed and leaves those actions pending without attempting them. Retrying the run sends the
+failed action again, still without a note, because a run keeps the notes it took when it was
+created; the actions after it run only once it succeeds or is skipped. To have them delivered,
+an administrator can open the rule and edit it before publishing: remove the failing action,
+or choose an audience and language the release has a note for. The warnings themselves do not
+block publication.
+
+A rule can change, an audience can retire, and a note or its changes can be reviewed before
+the action runs. Refresh the page after an edit. Only rules triggered by publication appear.
+Manual, scheduled, reminder, and signed-call rules can run at other times. After publication,
+read the actual run for skipped or failed actions and **Where it went** for deliveries,
+including the revision each destination received.
+
 ### Editing an approved release
 
 A release's summary and upgrade guide can be corrected while it is in review or approved,

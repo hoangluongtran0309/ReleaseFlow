@@ -210,6 +210,35 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `POST /api/glossary/kept-terms`, `DELETE /api/glossary/kept-terms/{termId}` | admin |
 | `POST /api/glossary/translations`, `DELETE /api/glossary/translations/{translationId}` | admin |
 
+The release detail includes `publicationActionWarnings`. On an `APPROVED` release, it lists
+the actions of enabled publication rules for this Project or the whole Organization that would
+skip or fail the worker's note check, and the actions behind such a failure that the run would
+never reach. Each row has `ruleId`, `ruleName`, `ruleActionId`, zero-based `position`,
+`actionType`, `audienceId`, `audienceName`, `language`, `outcome`, `reason`, and
+`stopsLaterActions`. Each rule's actions are decided in order, assuming the deliveries before
+them succeed, up to its first `FAILED` row, the only one with `stopsLaterActions: true`. Every
+later action of that rule is `NOT_REACHED`, whatever it would have done if reached, including
+one that would deliver. Rules appear in publication order and actions in rule order.
+
+| `outcome` | `reason` | When it applies |
+| --- | --- | --- |
+| `SKIPPED` | `audience_retired` | The audience has retired, including when it has no note. |
+| `FAILED` | `release_note_missing` | The active audience has no stored note in this language. The run of this rule stops here. |
+| `SKIPPED` | `nothing_for_audience` | The ready note follows its template and no included change concerns its audience. |
+| `NOT_REACHED` | `null` | An earlier action of the same rule fails. |
+
+A `NOT_REACHED` action is never attempted: its run ends `FAILED` and the action stays `PENDING`
+with no attempts. Retrying the run resets only the failed action, which has no note the second
+time either, because a run keeps the notes it took when it was created; the actions behind it
+are claimed only once it succeeds or is skipped. To have them delivered, edit the rule before
+publishing.
+
+The list is empty in other release states or when every action passes these checks.
+Publication already waits for an existing note whose translation is pending or failed.
+Manual, scheduled, reminder, and signed-call rules are outside the preview. A run action's
+`ruleActionId` identifies the same configured action. Its `id` identifies the action within that
+run, and its `status` and `errorCode` give the recorded outcome and reason.
+
 `PUT …/releases/{releaseId}` edits a draft, and the summary and `upgradeGuideUrl` of a release
 in review or approved ([ADR-0047](adr/0047-editing-an-approved-release.md)); outside a draft, a
 different `version` or `previousReleaseId` is `409 release_status_conflict`, and a published
