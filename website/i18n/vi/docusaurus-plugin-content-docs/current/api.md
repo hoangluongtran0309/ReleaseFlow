@@ -210,18 +210,27 @@ nhập; **quản trị viên** cần một quản trị viên.
 
 Chi tiết Release trả về `publicationActionWarnings`. Khi Release ở trạng thái `APPROVED`,
 danh sách gồm những Action trong các quy tắc Publish đang bật cho Project này hoặc toàn bộ
-Organization mà worker sẽ bỏ qua hoặc đánh dấu thất bại **nếu lượt chạy đến Action đó**.
-Mỗi dòng có `ruleId`, `ruleName`, `ruleActionId`, `position` (bắt đầu từ 0), `actionType`,
-`audienceId`, `audienceName`, `language`, `outcome`, `reason` và `stopsLaterActions`. Nếu lượt chạy
-đến một Action có `stopsLaterActions: true`, các Action sau đó trong cùng quy tắc sẽ không chạy.
-Trường này là `true` với `FAILED release_note_missing` và `false` với cả hai lý do bỏ qua.
-Các quy tắc theo thứ tự Publish và các Action theo thứ tự trong quy tắc.
+Organization mà worker sẽ bỏ qua hoặc đánh dấu thất bại khi kiểm tra Release note, và những
+Action sau một lần thất bại như vậy mà lượt chạy sẽ không bao giờ tới. Mỗi dòng có `ruleId`,
+`ruleName`, `ruleActionId`, `position` (bắt đầu từ 0), `actionType`, `audienceId`, `audienceName`,
+`language`, `outcome`, `reason` và `stopsLaterActions`. Các Action của mỗi quy tắc được xét theo
+thứ tự, giả định các lần gửi trước đó thành công, cho tới dòng `FAILED` đầu tiên, dòng duy nhất có
+`stopsLaterActions: true`. Mọi Action sau đó của quy tắc là `NOT_REACHED`, dù nếu được chạy tới
+thì nó sẽ làm gì, kể cả khi nó sẽ gửi được. Các quy tắc theo thứ tự Publish và các Action theo
+thứ tự trong quy tắc.
 
 | `outcome` | `reason` | Khi nào |
 | --- | --- | --- |
 | `SKIPPED` | `audience_retired` | Audience đã ngừng dùng, kể cả khi chưa có Release note. |
-| `FAILED` | `release_note_missing` | Audience đang dùng nhưng không có Release note bằng ngôn ngữ này. Các Action tiếp theo trong lượt chạy sẽ dừng. |
+| `FAILED` | `release_note_missing` | Audience đang dùng nhưng không có Release note bằng ngôn ngữ này. Lượt chạy của quy tắc này dừng tại đây. |
 | `SKIPPED` | `nothing_for_audience` | Release note đã sẵn sàng, vẫn theo Template và không có thay đổi nào liên quan tới Audience này. |
+| `NOT_REACHED` | `null` | Một Action trước đó trong cùng quy tắc thất bại. |
+
+Action `NOT_REACHED` không bao giờ được thử: lượt chạy của nó kết thúc `FAILED` và Action vẫn ở
+`PENDING`, chưa lần thử nào. Chạy lại lượt chạy chỉ đặt lại Action thất bại, và lần thứ hai nó
+vẫn không có Release note, vì lượt chạy giữ các Release note nó lấy lúc được tạo; các Action sau
+nó chỉ được nhận khi Action đó thành công hoặc bị bỏ qua. Để các Action này được gửi, hãy sửa quy
+tắc trước khi Publish.
 
 Danh sách rỗng ở các trạng thái Release khác hoặc khi mọi Action đều qua các bước kiểm tra này.
 Nếu một bản dịch đang chờ hoặc bị lỗi, Release phải đợi bản dịch sẵn sàng mới Publish được.

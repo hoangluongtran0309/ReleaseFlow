@@ -97,9 +97,11 @@
                                 <ul class="mt-2 grid gap-2">
                                     <li th:each="item : ${group.value}" th:data-rule-action-id="${item.ruleActionId}">
                                         <span class="font-semibold break-words" th:text="#{ui.release.publicationAction(${#messages.msg(item.actionType.labelKey)}, ${item.audienceName}, ${item.language})}"></span>
-                                        <span class="block text-sm" th:text="#{${'ui.release.publicationReason.' + item.reason}}"></span>
+                                        <span class="block text-sm" th:text="#{${item.messageKey()}}"></span>
                                     </li>
                                 </ul>
+                                <p class="section-copy mt-2" th:unless="${group.value.?[outcome.name() == 'NOT_REACHED'].isEmpty()}"
+                                   th:text="#{ui.release.publicationNotReachedHelp}"></p>
                             </div>
                         </section>
                         <details class="mt-4" id="publish-release">

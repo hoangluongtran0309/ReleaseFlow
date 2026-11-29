@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -102,7 +103,7 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
     }
 
     @Test
-    void approvedPageAndApiNameTheActionsThatThePublicationWorkerThenSkipsOrFails() throws Exception {
+    void approvedPageAndApiNameTheActionsThatThePublicationWorkerThenSkipsFailsOrNeverReaches() throws Exception {
         Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
         UUID project = createProject(owner);
         UUID release = approvedReleaseWith(owner, project, "1.4.1", false, NOTHING_FOR_END_USERS);
@@ -111,6 +112,7 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
         // Both were added after approval. Retirement wins even over a genuinely absent note.
         UUID retiring = createAudience(owner, "retiring", "Retiring audience");
         UUID partners = createAudience(owner, "partners", "Partners");
+        // The missing Partners note fails; behind it, one action would skip and one would deliver.
         UUID rule = createdRuleId(createRule(owner, """
                 {"name":"All projects","triggerType":"RELEASE_PUBLISHED","actions":[
                   {"actionType":"PUBLIC_CHANGELOG","audienceId":"%1$s","language":"en"},
@@ -118,9 +120,16 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
                   {"actionType":"PUBLIC_CHANGELOG","audienceId":"%2$s","language":"en"},
                   {"actionType":"SLACK","audienceId":"%3$s","language":"en","secret":"%5$s"},
                   {"actionType":"PUBLIC_CHANGELOG","audienceId":"%4$s","language":"en"},
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%2$s","language":"en"},
                   {"actionType":"SLACK","audienceId":"%3$s","language":"en","secret":"%5$s"}]}
                 """.formatted(endUser, retiring, operator, partners, slackWebhook())).andExpect(status().isCreated()));
         enable(owner, rule).andExpect(status().isOk());
+        // A failure stops only its own rule: the next one is decided as usual.
+        UUID second = createdRuleId(createRule(owner, """
+                {"name":"Second","triggerType":"RELEASE_PUBLISHED","projectId":"%s","actions":[
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%s","language":"en"}]}
+                """.formatted(project, endUser)).andExpect(status().isCreated()));
+        enable(owner, second).andExpect(status().isOk());
 
         UUID otherProject = createProject(owner, "Other project");
         for (String body : List.of(slackRule("Another project", "RELEASE_PUBLISHED", otherProject, endUser, "en"),
@@ -135,8 +144,11 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
                 audienceId(neighbor, "end_user"), "en")).andExpect(status().isCreated()))).andExpect(status().isOk());
 
         String path = "/projects/" + project + "/releases/" + release;
-        mockMvc.perform(get("/api" + path).session(owner.session()))
-                .andExpect(jsonPath("$.publicationActionWarnings[2].reason").value("release_note_missing"));
+        // Before it retires, the new audience has no note either, so the rule stops there.
+        String before = mockMvc.perform(get("/api" + path).session(owner.session()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(before, "$.publicationActionWarnings[*].outcome")).containsExactly(
+                "SKIPPED", "SKIPPED", "FAILED", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED", "SKIPPED");
         mockMvc.perform(post("/api/audiences/{id}/retire", retiring).session(owner.session()).with(csrf()))
                 .andExpect(status().isOk());
         var reader = member(owner.organizationId(), "reader@example.com");
@@ -144,39 +156,68 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<Map<String, Object>> warnings = JsonPath.read(api, "$.publicationActionWarnings");
-        assertThat(warnings).extracting(w -> w.get("reason")).containsExactly(
-                "nothing_for_audience", "nothing_for_audience", "audience_retired", "release_note_missing");
-        assertThat(warnings).extracting(w -> w.get("stopsLaterActions")).containsExactly(false, false, false, true);
-        assertThat(warnings).extracting(w -> w.get("audienceName")).endsWith("Retiring audience", "Partners");
-        assertThat(warnings).allSatisfy(w -> assertThat(w)
+        assertThat(warnings).extracting(w -> w.get("outcome")).containsExactly(
+                "SKIPPED", "SKIPPED", "SKIPPED", "FAILED", "NOT_REACHED", "NOT_REACHED", "SKIPPED");
+        assertThat(warnings).extracting(w -> w.get("reason")).containsExactly("nothing_for_audience",
+                "nothing_for_audience", "audience_retired", "release_note_missing", null, null, "nothing_for_audience");
+        assertThat(warnings).extracting(w -> w.get("position")).containsExactly(0, 1, 2, 4, 5, 6, 0);
+        assertThat(warnings).extracting(w -> w.get("stopsLaterActions"))
+                .containsExactly(false, false, false, true, false, false, false);
+        assertThat(warnings).extracting(w -> w.get("audienceName")).containsSubsequence(
+                "Retiring audience", "Partners", "Retiring audience");
+        assertThat(warnings.subList(0, 6)).allSatisfy(w -> assertThat(w)
                 .containsEntry("ruleId", rule.toString()).containsEntry("language", "en"));
+        assertThat(warnings.getLast()).containsEntry("ruleId", second.toString());
         List<String> ids = warnings.stream().map(w -> (String) w.get("ruleActionId")).toList();
+        List<String> notReached = warnings.stream().filter(w -> "NOT_REACHED".equals(w.get("outcome")))
+                .map(w -> (String) w.get("ruleActionId")).toList();
         String html = mockMvc.perform(get(path).session(reader))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<MatchResult> rows = Pattern.compile("<li data-rule-action-id=\"([^\"]+)\">(.*?)</li>", Pattern.DOTALL)
                 .matcher(html).results().toList();
         assertThat(rows).extracting(row -> row.group(1)).containsExactlyElementsOf(ids);
-        assertThat(rows.getLast().group(2)).contains("Would fail. This release has no note",
+        assertThat(rows.get(3).group(2)).contains("Would fail. This release has no note",
                 "If the run reaches this action, later actions in this rule will not run.");
-        assertThat(html).contains("Would skip. Nothing", "Would skip. This audience is retired.")
+        assertThat(rows.subList(4, 6)).allSatisfy(row -> assertThat(row.group(2))
+                .contains("The run stops at the missing note above, so this action stays pending and is never attempted.")
+                .doesNotContain("Would skip"));
+        assertThat(rows.getLast().group(2)).contains("Would skip. Nothing");
+        assertThat(Pattern.compile("Retrying the run sends the failed action again").matcher(html).results())
+                .hasSize(1);
+        assertThat(html).contains("Would skip. This audience is retired.")
                 .doesNotContain("href=\"/automation/" + rule + "\"");
+        mockMvc.perform(get(path).param("lang", "vi").session(reader))
+                .andExpect(content().string(containsString("Sẽ không chạy. Lượt chạy dừng ở Action thiếu Release note")))
+                .andExpect(content().string(containsString("Chạy lại lượt chạy sẽ gửi lại Action thất bại")));
 
         publish(owner, project, release);
         deliverEverything();
         String runs = mockMvc.perform(get("/api/automation/runs").session(owner.session()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items.length()").value(2))
                 .andReturn().getResponse().getContentAsString();
-        List<Map<String, Object>> actions = JsonPath.read(runs, "$.items[0].actions");
-        var endedBeforeDelivery = actions.stream().filter(action -> action.get("errorCode") != null).toList();
-        assertThat(endedBeforeDelivery).extracting(action -> (String) action.get("ruleActionId")).containsExactlyElementsOf(ids);
-        for (int i = 0; i < warnings.size(); i++) {
-            assertThat(endedBeforeDelivery.get(i)).containsEntry("status", warnings.get(i).get("outcome"))
-                    .containsEntry("errorCode", warnings.get(i).get("reason"));
+        List<Map<String, Object>> stopped = JsonPath.read(runs, "$.items[?(@.ruleId == '" + rule + "')]");
+        assertThat(stopped).singleElement().satisfies(run -> assertThat(run).containsEntry("status", "FAILED"));
+        List<Map<String, Object>> actions = JsonPath.read(runs, "$.items[?(@.ruleId == '" + rule + "')].actions[*]");
+        List<Map<String, Object>> secondActions =
+                JsonPath.read(runs, "$.items[?(@.ruleId == '" + second + "')].actions[*]");
+        List<Map<String, Object>> all = new ArrayList<>(actions);
+        all.addAll(secondActions);
+        var decided = all.stream().filter(action -> action.get("errorCode") != null).toList();
+        List<Map<String, Object>> predicted = warnings.stream().filter(w -> w.get("reason") != null).toList();
+        assertThat(decided).extracting(action -> action.get("ruleActionId"))
+                .containsExactlyElementsOf(predicted.stream().map(w -> w.get("ruleActionId")).toList());
+        for (int i = 0; i < predicted.size(); i++) {
+            assertThat(decided.get(i)).containsEntry("status", predicted.get(i).get("outcome"))
+                    .containsEntry("errorCode", predicted.get(i).get("reason"));
         }
         assertThat(actions.get(3)).containsEntry("status", "SUCCEEDED");
-        assertThat(actions.getLast()).containsEntry("status", "PENDING").containsEntry("attempts", 0);
+        // Exactly the two actions listed as not reached were never attempted.
+        var unattempted = all.stream().filter(action -> "PENDING".equals(action.get("status"))).toList();
+        assertThat(unattempted).extracting(action -> action.get("ruleActionId")).containsExactlyElementsOf(notReached);
+        assertThat(unattempted).allSatisfy(action -> assertThat(action).containsEntry("attempts", 0));
+        assertThat(all).filteredOn(action -> (Integer) action.get("attempts") == 0).hasSize(2);
         assertThat(SLACK.messages()).hasSize(1);
         mockMvc.perform(get("/api" + path).session(reader)).andExpect(jsonPath("$.publicationActionWarnings").isEmpty());
     }

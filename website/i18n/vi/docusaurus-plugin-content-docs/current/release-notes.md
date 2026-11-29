@@ -709,10 +709,16 @@ phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về
 ### Trước khi Publish {#before-publishing}
 
 Ngay trên **Publish release này**, trang Release đã duyệt liệt kê các Action của quy tắc Publish
-đang bật mà worker sẽ bỏ qua hoặc đánh dấu thất bại nếu chạy đến đó. Mỗi quy tắc liệt kê
-các Action liên quan theo thứ tự, kèm Audience, ngôn ngữ và lý do. Khi một Action bị bỏ qua,
-lượt chạy tiếp tục. Nếu thiếu Release note, các Action sau nó trong quy tắc đó sẽ dừng.
-Quản trị viên có thể mở và sửa quy tắc trước khi Publish. Các cảnh báo này không cản trở Publish.
+đang bật sẽ bị bỏ qua hoặc thất bại, và các Action mà lần thất bại đó khiến không được chạy. Mỗi
+quy tắc liệt kê các Action liên quan theo thứ tự, kèm Audience, ngôn ngữ và lý do. Khi một Action
+bị bỏ qua, lượt chạy tiếp tục. Nếu thiếu Release note, quy tắc dừng tại đó: mọi Action sau nó, kể
+cả Action lẽ ra gửi được, được ghi là sẽ không chạy. Khi Release được Publish, lượt chạy của quy
+tắc đó kết thúc với trạng thái thất bại và để các Action này ở trạng thái chờ, không thử lần nào.
+Chạy lại lượt chạy sẽ gửi lại Action thất bại, vẫn không có Release note, vì lượt chạy giữ các
+Release note nó lấy lúc được tạo; các Action sau nó chỉ chạy khi Action đó thành công hoặc bị bỏ
+qua. Để các Action này được gửi, quản trị viên có thể mở và sửa quy tắc trước khi Publish: bỏ
+Action đang thất bại, hoặc chọn Audience và ngôn ngữ mà Release có Release note. Các cảnh báo
+này không cản trở Publish.
 
 Quy tắc có thể thay đổi, Audience có thể ngừng dùng, Release note có thể được sửa hoặc thay đổi
 có thể được Review lại trước khi Action chạy. Tải lại trang sau khi sửa. Danh sách chỉ xét quy

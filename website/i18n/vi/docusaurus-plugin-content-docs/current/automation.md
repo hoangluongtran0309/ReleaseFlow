@@ -120,7 +120,8 @@ lấy từ body. Body lớn hơn 64 KiB trả về `413`; đường dẫn không
 
 [Trang Release đã duyệt](release-notes.md#before-publishing) liệt kê các Action của quy tắc
 Publish đang bật sẽ bị bỏ qua hoặc thất bại khi kiểm tra Release note, kèm lý do theo từng
-Audience và ngôn ngữ. Một quy tắc vẫn bật sau khi Audience của nó ngừng dùng. Quy tắc cũng có
+Audience và ngôn ngữ, và các Action sau một lần thất bại trong cùng quy tắc, mà lượt chạy không
+bao giờ tới. Một quy tắc vẫn bật sau khi Audience của nó ngừng dùng. Quy tắc cũng có
 thể chọn Audience hoặc ngôn ngữ được thêm sau khi duyệt, khi Release chưa có Release note
 tương ứng. Publish kiểm tra các Release note đã được tạo lúc duyệt. Danh sách chỉ xét quy tắc
 Publish. Quy tắc thủ công, theo lịch, nhắc trước giờ phát hành hoặc qua yêu cầu có chữ ký

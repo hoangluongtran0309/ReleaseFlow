@@ -29,9 +29,25 @@ public class PublicationActionPreview {
         this.delivery = delivery;
     }
 
+    /**
+     * {@code NOT_REACHED} is an action behind a failure in its rule: the worker never claims it,
+     * and it stays pending in a run that ended failed, so it has no reason of its own.
+     */
+    public enum Outcome {
+        SKIPPED,
+        FAILED,
+        NOT_REACHED
+    }
+
     public record Warning(UUID ruleId, String ruleName, UUID ruleActionId, int position, ActionType actionType,
-                          UUID audienceId, String audienceName, String language, ExecutionStatus outcome, String reason,
+                          UUID audienceId, String audienceName, String language, Outcome outcome, String reason,
                           boolean stopsLaterActions) {
+
+        public String messageKey() {
+            return outcome == Outcome.NOT_REACHED
+                    ? "ui.release.publicationNotReached"
+                    : "ui.release.publicationReason." + reason;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -44,22 +60,36 @@ public class PublicationActionPreview {
         Map<NoteDelivery.Target, Optional<ActionResult>> decisions = new HashMap<>();
         List<Warning> warnings = new ArrayList<>();
         for (AutomationRule rule : matching) {
+            // The worker claims an action only when everything before it succeeded or was
+            // skipped, so nothing behind a failure is decided as if it would run.
+            boolean stopped = false;
             for (AutomationRuleAction action : actions.findAllByRuleIdOrderByPositionAsc(rule.getId())) {
                 var target = new NoteDelivery.Target(action.getAudienceId(), action.getTargetLanguage());
                 Optional<AudienceNoteView> note = target.noteIn(notes);
+                String audienceName = note.map(AudienceNoteView::audienceName)
+                        .orElse(audienceNames.get(target.audienceId()));
+                if (stopped) {
+                    warnings.add(warning(rule, action, target, audienceName, Outcome.NOT_REACHED, null));
+                    continue;
+                }
                 Optional<ActionResult> decision = decisions.computeIfAbsent(target,
                         key -> checkForPublication(organizationId, releaseId, key, note));
                 if (decision.isPresent()) {
                     ActionResult result = decision.get();
-                    String audienceName = note.map(AudienceNoteView::audienceName)
-                            .orElse(audienceNames.get(target.audienceId()));
-                    warnings.add(new Warning(rule.getId(), rule.getName(), action.getId(), action.getPosition(),
-                            action.getActionType(), target.audienceId(), audienceName, target.language(),
-                            result.outcome(), result.errorCode(), result.outcome() == ExecutionStatus.FAILED));
+                    Outcome outcome = result.outcome() == ExecutionStatus.FAILED ? Outcome.FAILED : Outcome.SKIPPED;
+                    warnings.add(warning(rule, action, target, audienceName, outcome, result.errorCode()));
+                    stopped = outcome == Outcome.FAILED;
                 }
             }
         }
         return List.copyOf(warnings);
+    }
+
+    private static Warning warning(AutomationRule rule, AutomationRuleAction action, NoteDelivery.Target target,
+                                   String audienceName, Outcome outcome, String reason) {
+        return new Warning(rule.getId(), rule.getName(), action.getId(), action.getPosition(),
+                action.getActionType(), target.audienceId(), audienceName, target.language(),
+                outcome, reason, outcome == Outcome.FAILED);
     }
 
     private Optional<ActionResult> checkForPublication(UUID organizationId, UUID releaseId, NoteDelivery.Target target,

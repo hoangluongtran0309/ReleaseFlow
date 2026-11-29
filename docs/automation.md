@@ -124,7 +124,7 @@ off, a moment more than five minutes out, and a wrong signature are all `401`.
 
 The [approved release page](release-notes.md#before-publishing) lists the actions an enabled
 publication rule would skip or fail on its note check, with a reason for each audience and
-language. A rule enabled for an active audience stays enabled if the audience retires.
+language, and the actions after a failure in the same rule, which the run never reaches. A rule enabled for an active audience stays enabled if the audience retires.
 A rule can also name an audience or language added after approval, for which the release has
 no note. Publication checks the readiness of the notes written at approval. The preview covers
 publication rules only. Manual, scheduled, reminder, and signed-call rules are assessed
