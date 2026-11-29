@@ -8,6 +8,7 @@ import com.hoangluongtran0309.releaseflow.audience.AudienceTemplateRenderExcepti
 import com.hoangluongtran0309.releaseflow.audience.AudienceView;
 import com.hoangluongtran0309.releaseflow.audience.ReleaseLanguageService;
 import com.hoangluongtran0309.releaseflow.audience.ReleaseLinks;
+import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeExcludedException;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionRequest;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionService;
@@ -84,6 +85,7 @@ public class ReleaseService {
     private final ReleaseChangeReviewRepository reviewRepository;
     private final AudienceReleaseNoteRepository noteRepository;
     private final ReleaseNoteRevisions noteRevisions;
+    private final PublicationActionPreview publicationPreview;
     private final LegacyReleaseNoteRepository legacyNoteRepository;
     private final ReleaseLinkedIssueRepository linkedIssueRepository;
     private final LinkedIssueReadRepository linkedIssueReadRepository;
@@ -110,6 +112,7 @@ public class ReleaseService {
             ReleaseChangeReviewRepository reviewRepository,
             AudienceReleaseNoteRepository noteRepository,
             ReleaseNoteRevisions noteRevisions,
+            PublicationActionPreview publicationPreview,
             LegacyReleaseNoteRepository legacyNoteRepository,
             ReleaseLinkedIssueRepository linkedIssueRepository,
             LinkedIssueReadRepository linkedIssueReadRepository,
@@ -135,6 +138,7 @@ public class ReleaseService {
         this.reviewRepository = reviewRepository;
         this.noteRepository = noteRepository;
         this.noteRevisions = noteRevisions;
+        this.publicationPreview = publicationPreview;
         this.legacyNoteRepository = legacyNoteRepository;
         this.linkedIssueRepository = linkedIssueRepository;
         this.linkedIssueReadRepository = linkedIssueReadRepository;
@@ -1295,7 +1299,7 @@ public class ReleaseService {
                 missing);
     }
 
-    private static ReleaseView view(
+    private ReleaseView view(
             Release release,
             String previousVersion,
             List<ChangeView> changes,
@@ -1327,6 +1331,9 @@ public class ReleaseService {
                 release.getPublisherName(),
                 markdown,
                 notes,
+                release.getStatus() == ReleaseStatus.APPROVED
+                        ? publicationPreview.warnings(release.getOrganizationId(), release.getProjectId(), release.getId(), notes)
+                        : List.of(),
                 ReleaseView.glossaries(notes),
                 review.linkedIssues(),
                 review.linkedIssueRead(),

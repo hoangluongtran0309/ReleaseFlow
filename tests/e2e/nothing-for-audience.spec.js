@@ -1,8 +1,5 @@
-// A note with nothing for its audience is not delivered (ADR-0035 and ADR-0044, amended
-// 2026-11-19). A person marks the one change none for end users, the release is published,
-// and a public changelog rule for end users is run by hand: its action is skipped, and the
-// run page says why. Run in both interface languages; every page on the path is checked
-// by Axe.
+// Follow a publication action from its preview on the approved release to the worker's
+// recorded outcome. Check both interface languages and the browser projects under Axe.
 import { createHmac, randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { createProject, expectNoAccessibilityViolations, registerAndSignIn, unique } from './support.js';
@@ -32,13 +29,17 @@ for (const language of ['en', 'vi']) {
       await form.getByRole('group', { name: /^(for|cho) (end user|người dùng cuối)$/i })
         .getByRole('combobox', { name: /^(relevance|mức liên quan)$/i }).selectOption('NONE');
       await form.getByRole('button', { name: /save summary|lưu tóm tắt/i }).click();
-      await approveAndPublish(page);
+      await approve(page);
+      const releaseUrl = page.url();
+      const warnings = page.locator('#publication-action-warnings');
+      await expect(warnings).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, `approved release without warnings (${language})`);
 
       // A rule that would write the end users' note to the public changelog.
       const ruleName = unique('Changelog');
       await page.goto('/automation');
       await page.locator('#name').fill(ruleName);
-      await page.locator('#triggerType').selectOption('MANUAL');
+      await page.locator('#triggerType').selectOption('RELEASE_PUBLISHED');
       await page.locator('#projectId').selectOption(source.project.id);
       await page.locator('select[name="actions[0].actionType"]').selectOption('PUBLIC_CHANGELOG');
       const endUser = await page.locator('select[name="actions[0].audienceId"] option', { hasText: /end user|người dùng cuối/i })
@@ -49,9 +50,23 @@ for (const language of ['en', 'vi']) {
       const row = page.locator('tr[id^="rule-"]', { hasText: ruleName });
       await row.getByRole('button', { name: /enable|bật/i }).click();
 
-      const enabled = page.locator('tr[id^="rule-"]', { hasText: ruleName });
-      await enabled.locator('summary').filter({ hasText: /^(run now|chạy ngay)$/i }).click();
-      await enabled.getByRole('button', { name: /^(run|chạy)$/i }).click();
+      await page.goto(releaseUrl);
+      await expect(warnings.getByRole('heading', { name: ruleName })).toBeVisible();
+      const action = warnings.locator('li');
+      await expect(action).toHaveCount(1);
+      await expect(action).toContainText(language === 'en' ? 'Would skip.' : 'Sẽ bỏ qua.');
+      const ruleActionId = await action.getAttribute('data-rule-action-id');
+      const releaseResponse = await page.request.get(`/api${new URL(releaseUrl).pathname}`);
+      expect(releaseResponse.ok()).toBeTruthy();
+      expect((await releaseResponse.json()).publicationActionWarnings).toMatchObject([{
+        ruleActionId, ruleName, actionType: 'PUBLIC_CHANGELOG', language: 'en', reason: 'nothing_for_audience',
+      }]);
+      await expectNoAccessibilityViolations(page, `approved release with a publication warning (${language})`);
+      await page.locator('#publish-release summary').click();
+      await page.locator('#publish-release button[type="submit"]').click();
+      await expect(page.locator('#publish-release')).toHaveCount(0);
+      await expect(warnings).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, `published release (${language})`);
 
       // The worker skips the action; the run succeeds with nothing delivered, and says why.
       const run = page.locator('tr[id^="run-"]', { hasText: ruleName });
@@ -119,8 +134,8 @@ async function waitUntilProcessed(page, projectId) {
   }).toPass({ timeout: 30_000 });
 }
 
-/** From a release in review: approves each change as shown, approves, and publishes. */
-async function approveAndPublish(page) {
+/** From a release in review: approves each change as shown, then approves the release. */
+async function approve(page) {
   const changes = await page.locator('li[id^="review-"]').count();
   for (let index = 0; index < changes; index++) {
     await page.locator('li[id^="review-"]').nth(index)
@@ -129,7 +144,4 @@ async function approveAndPublish(page) {
   await page.locator('#approve-release summary').click();
   await page.locator('#approve-release button[type="submit"]').click();
   await expect(page.locator('#publish-release')).toBeAttached();
-  await page.locator('#publish-release summary').click();
-  await page.locator('#publish-release button[type="submit"]').click();
-  await expect(page.locator('#publish-release')).toHaveCount(0);
 }

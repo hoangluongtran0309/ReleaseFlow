@@ -5,7 +5,6 @@ import com.hoangluongtran0309.releaseflow.project.SourceAccess;
 import com.hoangluongtran0309.releaseflow.release.AudienceNoteView;
 import com.hoangluongtran0309.releaseflow.release.ReleaseAccess;
 import com.hoangluongtran0309.releaseflow.source.SourceType;
-import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -132,11 +131,8 @@ class AutomationRunFactory {
             ReleaseAccess.ReleaseSnapshot release,
             Map<UUID, String> audienceNames
     ) {
-        Optional<AudienceNoteView> note = release.notes().stream()
-                .filter(candidate -> candidate.audienceId().equals(action.getAudienceId()))
-                .filter(candidate -> candidate.language().equals(action.getTargetLanguage()))
-                .filter(candidate -> candidate.translationStatus() == TranslationState.Status.READY)
-                .findFirst();
+        Optional<AudienceNoteView> note = new NoteDelivery.Target(action.getAudienceId(), action.getTargetLanguage())
+                .noteIn(release.notes()).filter(NoteDelivery::ready);
         return new AutomationActionRun(
                 UUID.randomUUID(),
                 run.getId(),

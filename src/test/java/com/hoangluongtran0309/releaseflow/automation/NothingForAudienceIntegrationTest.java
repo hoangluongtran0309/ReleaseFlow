@@ -11,11 +11,15 @@ import org.springframework.http.MediaType;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -95,6 +99,144 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(content().string(containsString(
                         "Release này không có thay đổi nào liên quan tới audience của nó, nên không gửi gì;"
                                 + " các Action sau nó vẫn chạy.")));
+    }
+
+    @Test
+    void approvedPageAndApiNameTheActionsThatThePublicationWorkerThenSkipsOrFails() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID project = createProject(owner);
+        UUID release = approvedReleaseWith(owner, project, "1.4.1", false, NOTHING_FOR_END_USERS);
+        UUID endUser = audienceId(owner, "end_user");
+        UUID operator = audienceId(owner, "operator");
+        // Both were added after approval. Retirement wins even over a genuinely absent note.
+        UUID retiring = createAudience(owner, "retiring", "Retiring audience");
+        UUID partners = createAudience(owner, "partners", "Partners");
+        UUID rule = createdRuleId(createRule(owner, """
+                {"name":"All projects","triggerType":"RELEASE_PUBLISHED","actions":[
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%1$s","language":"en"},
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%1$s","language":"en"},
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%2$s","language":"en"},
+                  {"actionType":"SLACK","audienceId":"%3$s","language":"en","secret":"%5$s"},
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%4$s","language":"en"},
+                  {"actionType":"SLACK","audienceId":"%3$s","language":"en","secret":"%5$s"}]}
+                """.formatted(endUser, retiring, operator, partners, slackWebhook())).andExpect(status().isCreated()));
+        enable(owner, rule).andExpect(status().isOk());
+
+        UUID otherProject = createProject(owner, "Other project");
+        for (String body : List.of(slackRule("Another project", "RELEASE_PUBLISHED", otherProject, endUser, "en"),
+                slackRule("By hand", "MANUAL", project, endUser, "en"))) {
+            enable(owner, createdRuleId(createRule(owner, body).andExpect(status().isCreated())))
+                    .andExpect(status().isOk());
+        }
+        createRule(owner, slackRule("Disabled", "RELEASE_PUBLISHED", project, endUser, "en"))
+                .andExpect(status().isCreated());
+        Owner neighbor = registerAndLogin("neighbor@example.com", "Other admin");
+        enable(neighbor, createdRuleId(createRule(neighbor, slackRule("Private", "RELEASE_PUBLISHED", null,
+                audienceId(neighbor, "end_user"), "en")).andExpect(status().isCreated()))).andExpect(status().isOk());
+
+        String path = "/projects/" + project + "/releases/" + release;
+        mockMvc.perform(get("/api" + path).session(owner.session()))
+                .andExpect(jsonPath("$.publicationActionWarnings[2].reason").value("release_note_missing"));
+        mockMvc.perform(post("/api/audiences/{id}/retire", retiring).session(owner.session()).with(csrf()))
+                .andExpect(status().isOk());
+        var reader = member(owner.organizationId(), "reader@example.com");
+        String api = mockMvc.perform(get("/api" + path).session(reader))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> warnings = JsonPath.read(api, "$.publicationActionWarnings");
+        assertThat(warnings).extracting(w -> w.get("reason")).containsExactly(
+                "nothing_for_audience", "nothing_for_audience", "audience_retired", "release_note_missing");
+        assertThat(warnings).extracting(w -> w.get("stopsLaterActions")).containsExactly(false, false, false, true);
+        assertThat(warnings).extracting(w -> w.get("audienceName")).endsWith("Retiring audience", "Partners");
+        assertThat(warnings).allSatisfy(w -> assertThat(w)
+                .containsEntry("ruleId", rule.toString()).containsEntry("language", "en"));
+        List<String> ids = warnings.stream().map(w -> (String) w.get("ruleActionId")).toList();
+        String html = mockMvc.perform(get(path).session(reader))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<MatchResult> rows = Pattern.compile("<li data-rule-action-id=\"([^\"]+)\">(.*?)</li>", Pattern.DOTALL)
+                .matcher(html).results().toList();
+        assertThat(rows).extracting(row -> row.group(1)).containsExactlyElementsOf(ids);
+        assertThat(rows.getLast().group(2)).contains("Would fail. This release has no note",
+                "If the run reaches this action, later actions in this rule will not run.");
+        assertThat(html).contains("Would skip. Nothing", "Would skip. This audience is retired.")
+                .doesNotContain("href=\"/automation/" + rule + "\"");
+
+        publish(owner, project, release);
+        deliverEverything();
+        String runs = mockMvc.perform(get("/api/automation/runs").session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> actions = JsonPath.read(runs, "$.items[0].actions");
+        var endedBeforeDelivery = actions.stream().filter(action -> action.get("errorCode") != null).toList();
+        assertThat(endedBeforeDelivery).extracting(action -> (String) action.get("ruleActionId")).containsExactlyElementsOf(ids);
+        for (int i = 0; i < warnings.size(); i++) {
+            assertThat(endedBeforeDelivery.get(i)).containsEntry("status", warnings.get(i).get("outcome"))
+                    .containsEntry("errorCode", warnings.get(i).get("reason"));
+        }
+        assertThat(actions.get(3)).containsEntry("status", "SUCCEEDED");
+        assertThat(actions.getLast()).containsEntry("status", "PENDING").containsEntry("attempts", 0);
+        assertThat(SLACK.messages()).hasSize(1);
+        mockMvc.perform(get("/api" + path).session(reader)).andExpect(jsonPath("$.publicationActionWarnings").isEmpty());
+    }
+
+    @Test
+    void aPublicationThatConcernsItsAudienceHasNoWarningAndDelivers() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID project = createProject(owner);
+        UUID rule = createdRuleId(createRule(owner, slackRule("Announce", "RELEASE_PUBLISHED", project,
+                audienceId(owner, "end_user"), "en")).andExpect(status().isCreated()));
+        enable(owner, rule).andExpect(status().isOk());
+        // A breaking change concerns every audience, even one whose narrative says NONE.
+        UUID release = approvedReleaseWith(owner, project, "2.0.0", true, NOTHING_FOR_ANYBODY);
+        String path = "/projects/" + project + "/releases/" + release;
+        mockMvc.perform(get("/api" + path).session(owner.session()))
+                .andExpect(jsonPath("$.publicationActionWarnings").isEmpty());
+        mockMvc.perform(get(path).session(owner.session())).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("publication-action-warnings"))));
+        publish(owner, project, release);
+        deliverEverything();
+        assertThat(SLACK.messages()).hasSize(1);
+    }
+
+    @Test
+    void anExistingTranslationWaitsForReadinessAndAPersonsEditAppliesOnlyToItsLanguage() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID project = createProject(owner);
+        UUID endUser = audienceId(owner, "end_user");
+        mockMvc.perform(put("/api/organization/release-languages").session(owner.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"targetLanguages\":[\"en\",\"vi\"]}"))
+                .andExpect(status().isOk());
+        UUID rule = createdRuleId(createRule(owner, """
+                {"name":"Both languages","triggerType":"RELEASE_PUBLISHED","projectId":"%s","actions":[
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%s","language":"en"},
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%s","language":"vi"}]}
+                """.formatted(project, endUser, endUser)).andExpect(status().isCreated()));
+        enable(owner, rule).andExpect(status().isOk());
+        UUID release = approvedReleaseWith(owner, project, "1.4.1", false, NOTHING_FOR_END_USERS);
+        String path = "/api/projects/" + project + "/releases/" + release;
+        String api = mockMvc.perform(get(path).session(owner.session()))
+                .andExpect(jsonPath("$.publicationActionWarnings.length()").value(1))
+                .andExpect(jsonPath("$.publicationActionWarnings[0].language").value("en"))
+                .andReturn().getResponse().getContentAsString();
+        List<String> translations = JsonPath.read(api, "$.notes[?(@.language == 'vi')].id");
+        assertThat(translations).isNotEmpty();
+        for (String id : translations) {
+            mockMvc.perform(put(path + "/notes/" + id).session(owner.session()).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"# Nội dung đã duyệt\"}"))
+                    .andExpect(status().isOk());
+        }
+        String preview = mockMvc.perform(get(path).session(owner.session()))
+                .andExpect(jsonPath("$.publicationActionWarnings.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        publish(owner, project, release);
+        deliverEverything();
+        mockMvc.perform(get("/api/automation/runs").session(owner.session()))
+                .andExpect(jsonPath("$.items[0].actions[0].ruleActionId")
+                        .value(JsonPath.<String>read(preview, "$.publicationActionWarnings[0].ruleActionId")))
+                .andExpect(jsonPath("$.items[0].actions[0].errorCode").value("nothing_for_audience"))
+                .andExpect(jsonPath("$.items[0].actions[1].status").value("SUCCEEDED"));
     }
 
     @Test
@@ -339,6 +481,16 @@ class NothingForAudienceIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.actions[0].errorCode").value("nothing_for_audience"));
         assertThat(SLACK.messages()).hasSize(1);
         assertThat(SLACK.messages().getFirst()).contains("Exports are quicker for you.");
+
+        // A new publication rule would skip the rendered revision on a first delivery.
+        // This release has already been published, so only its history belongs on the page.
+        enable(owner, createdRuleId(createRule(owner, slackRule("On publish", "RELEASE_PUBLISHED", projectId,
+                endUser, "en")).andExpect(status().isCreated()))).andExpect(status().isOk());
+        String path = "/projects/" + projectId + "/releases/" + renderedReleaseId;
+        mockMvc.perform(get("/api" + path).session(owner.session()))
+                .andExpect(jsonPath("$.publicationActionWarnings").isEmpty());
+        mockMvc.perform(get(path).session(owner.session())).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("publication-action-warnings"))));
     }
 
     private UUID endUserNote(Owner owner, UUID projectId, UUID releaseId) throws Exception {

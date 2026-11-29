@@ -706,6 +706,20 @@ phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về
 | Release không tồn tại hoặc thuộc Organization khác | `404 release_not_found` |
 | Release note không tồn tại trong release này | `404 release_note_not_found` |
 
+### Trước khi Publish {#before-publishing}
+
+Ngay trên **Publish release này**, trang Release đã duyệt liệt kê các Action của quy tắc Publish
+đang bật mà worker sẽ bỏ qua hoặc đánh dấu thất bại nếu chạy đến đó. Mỗi quy tắc liệt kê
+các Action liên quan theo thứ tự, kèm Audience, ngôn ngữ và lý do. Khi một Action bị bỏ qua,
+lượt chạy tiếp tục. Nếu thiếu Release note, các Action sau nó trong quy tắc đó sẽ dừng.
+Quản trị viên có thể mở và sửa quy tắc trước khi Publish. Các cảnh báo này không cản trở Publish.
+
+Quy tắc có thể thay đổi, Audience có thể ngừng dùng, Release note có thể được sửa hoặc thay đổi
+có thể được Review lại trước khi Action chạy. Tải lại trang sau khi sửa. Danh sách chỉ xét quy
+tắc Publish. Quy tắc thủ công, theo lịch, nhắc trước giờ phát hành hoặc qua yêu cầu có chữ ký
+có thể chạy vào lúc khác. Sau khi Publish, xem lượt chạy để biết Action nào đã bị bỏ qua hoặc
+thất bại. Mục **Đã gửi tới đâu** cho biết mỗi nơi nhận đã nhận bản sửa đổi nào.
+
 ### Sửa một release đã duyệt {#editing-an-approved-release}
 
 Bản tóm tắt và hướng dẫn nâng cấp của một release sửa được khi release đang review hoặc đã duyệt,

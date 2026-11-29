@@ -208,6 +208,28 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `POST /api/glossary/kept-terms`, `DELETE /api/glossary/kept-terms/{termId}` | quản trị viên |
 | `POST /api/glossary/translations`, `DELETE /api/glossary/translations/{translationId}` | quản trị viên |
 
+Chi tiết Release trả về `publicationActionWarnings`. Khi Release ở trạng thái `APPROVED`,
+danh sách gồm những Action trong các quy tắc Publish đang bật cho Project này hoặc toàn bộ
+Organization mà worker sẽ bỏ qua hoặc đánh dấu thất bại **nếu lượt chạy đến Action đó**.
+Mỗi dòng có `ruleId`, `ruleName`, `ruleActionId`, `position` (bắt đầu từ 0), `actionType`,
+`audienceId`, `audienceName`, `language`, `outcome`, `reason` và `stopsLaterActions`. Nếu lượt chạy
+đến một Action có `stopsLaterActions: true`, các Action sau đó trong cùng quy tắc sẽ không chạy.
+Trường này là `true` với `FAILED release_note_missing` và `false` với cả hai lý do bỏ qua.
+Các quy tắc theo thứ tự Publish và các Action theo thứ tự trong quy tắc.
+
+| `outcome` | `reason` | Khi nào |
+| --- | --- | --- |
+| `SKIPPED` | `audience_retired` | Audience đã ngừng dùng, kể cả khi chưa có Release note. |
+| `FAILED` | `release_note_missing` | Audience đang dùng nhưng không có Release note bằng ngôn ngữ này. Các Action tiếp theo trong lượt chạy sẽ dừng. |
+| `SKIPPED` | `nothing_for_audience` | Release note đã sẵn sàng, vẫn theo Template và không có thay đổi nào liên quan tới Audience này. |
+
+Danh sách rỗng ở các trạng thái Release khác hoặc khi mọi Action đều qua các bước kiểm tra này.
+Nếu một bản dịch đang chờ hoặc bị lỗi, Release phải đợi bản dịch sẵn sàng mới Publish được.
+Danh sách chỉ xét quy tắc Publish. Quy tắc chạy thủ công, theo lịch, nhắc trước giờ phát hành
+hoặc qua yêu cầu có chữ ký được xét khi chạy. Trong kết quả lượt chạy, `ruleActionId`
+xác định Action đã cấu hình, `id` xác định Action trong lượt chạy đó, còn `status`
+và `errorCode` cho biết kết quả và lý do đã ghi nhận.
+
 `PUT …/releases/{releaseId}` sửa một bản nháp, và sửa bản tóm tắt cùng `upgradeGuideUrl` của một
 release đang review hoặc đã duyệt ([ADR-0047](adr/0047-editing-an-approved-release.md)); khi
 release không còn là nháp, một `version` hoặc `previousReleaseId` khác là

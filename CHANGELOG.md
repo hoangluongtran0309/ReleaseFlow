@@ -14,6 +14,10 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Added
 
+- Before publishing, the approved release page and API show which publication actions
+  would skip or fail their note check, with the rule, action, audience, language, and
+  reason. Each result can be matched to the eventual run by rule action ID
+  ([#109](https://github.com/hoangluongtran0309/ReleaseFlow/issues/109)).
 - A published note has revisions: revision 1 is the note as published, and the API reads
   each one at `GET …/notes/{noteId}/revisions` and `…/revisions/{revision}`. A note's
   `revision` and each run action's `noteRevision` say which revision is meant. With no

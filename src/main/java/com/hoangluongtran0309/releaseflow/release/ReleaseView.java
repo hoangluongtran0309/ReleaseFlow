@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.release;
 
+import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.MissingNarrative;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * A release as shown to users. {@code notes} holds the stored note of each audience,
@@ -49,6 +51,7 @@ public record ReleaseView(
         String publisherName,
         String markdown,
         List<AudienceNoteView> notes,
+        List<PublicationActionPreview.Warning> publicationActionWarnings,
         List<ReleaseGlossaryView> glossaries,
         List<LinkedIssueStatusView> linkedIssues,
         String linkedIssueRead,
@@ -64,11 +67,18 @@ public record ReleaseView(
         decisions = List.copyOf(decisions);
         preview = List.copyOf(preview);
         notes = List.copyOf(notes);
+        publicationActionWarnings = List.copyOf(publicationActionWarnings);
         glossaries = List.copyOf(glossaries);
         linkedIssues = List.copyOf(linkedIssues);
         foldingSuggestions = List.copyOf(foldingSuggestions);
         foldDecisions = List.copyOf(foldDecisions);
         missingNarratives = List.copyOf(missingNarratives);
+    }
+
+    /** Keep the same rule and action order on the page as in the flat API list. */
+    public Map<UUID, List<PublicationActionPreview.Warning>> warningsByRule() {
+        return publicationActionWarnings.stream().collect(Collectors.groupingBy(
+                PublicationActionPreview.Warning::ruleId, LinkedHashMap::new, Collectors.toList()));
     }
 
     /** Who changed a field after the release was approved, under their name then, and when. */

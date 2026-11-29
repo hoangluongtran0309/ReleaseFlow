@@ -1,6 +1,5 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
-import com.hoangluongtran0309.releaseflow.audience.AudienceService;
 import com.hoangluongtran0309.releaseflow.release.ReleaseAccess;
 import com.hoangluongtran0309.releaseflow.release.ReleaseStatus;
 import org.slf4j.Logger;
@@ -56,7 +55,7 @@ class AutomationWorker {
     private final Map<ActionType, RuleActionExecutor> executors;
     private final TransactionTemplate transactionTemplate;
     private final AutomationMetrics metrics;
-    private final AudienceService audienceService;
+    private final NoteDelivery noteDelivery;
     private final Clock clock;
     private final boolean enabled;
 
@@ -70,7 +69,7 @@ class AutomationWorker {
             ReleaseAccess releaseAccess,
             List<RuleActionExecutor> executors,
             AutomationMetrics metrics,
-            AudienceService audienceService,
+            NoteDelivery noteDelivery,
             PlatformTransactionManager transactionManager,
             Clock clock,
             @Value("${releaseflow.automation.worker-enabled}") boolean enabled
@@ -91,7 +90,7 @@ class AutomationWorker {
                 () -> new EnumMap<>(ActionType.class)
         ));
         this.metrics = metrics;
-        this.audienceService = audienceService;
+        this.noteDelivery = noteDelivery;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.enabled = enabled;
@@ -202,12 +201,9 @@ class AutomationWorker {
             completeOutbox(claim, job -> job.fail(RELEASE_UNAVAILABLE, now()));
             return;
         }
-        for (AutomationRule rule : ruleRepository
-                .findAllByOrganizationIdAndTriggerTypeAndEnabledTrueAndActiveTrueOrderByCreatedAtAscIdAsc(
-                        claim.organizationId(), TriggerType.RELEASE_PUBLISHED)) {
-            if (!rule.matches(release.get().projectId(), TriggerType.RELEASE_PUBLISHED)
-                    || runRepository.existsByRuleIdAndReleaseIdAndTriggerType(
-                            rule.getId(), claim.releaseId(), TriggerType.RELEASE_PUBLISHED)) {
+        for (AutomationRule rule : ruleRepository.forPublication(claim.organizationId(), release.get().projectId())) {
+            if (runRepository.existsByRuleIdAndReleaseIdAndTriggerType(
+                    rule.getId(), claim.releaseId(), TriggerType.RELEASE_PUBLISHED)) {
                 continue;
             }
             runFactory.create(rule, release.get(), TriggerType.RELEASE_PUBLISHED, null, null, null, null);
@@ -269,28 +265,15 @@ class AutomationWorker {
     }
 
     private ActionResult execute(Claim claim) {
-        // Checked when the action runs, before any call: a retired audience is skipped even
-        // when a published note for it exists, and the run goes on (ADR-0044).
-        if (audienceService.isRetired(claim.organizationId(), claim.audienceId())) {
-            return ActionResult.skipped(ActionResult.AUDIENCE_RETIRED);
+        Optional<ActionResult> result = noteDelivery.check(claim.organizationId(), claim.releaseId(),
+                new NoteDelivery.Target(claim.audienceId(), claim.language()), claim.noteContent() != null,
+                claim.triggerType());
+        if (result.isPresent()) {
+            return result.get();
         }
-        if (claim.noteContent() == null) {
-            return ActionResult.failed(ActionResult.NOTE_MISSING);
-        }
-        if (claim.triggerType() == TriggerType.CORRECTION) {
-            // A correction replaces what a destination already holds, so it is never skipped
-            // for having nothing to say: that would leave text the note no longer says
-            // (ADR-0046, amended 2026-11-20). Slice A corrects only the public changelog, and
-            // a correction always names the delivery it replaces.
-            if (claim.actionType() != ActionType.PUBLIC_CHANGELOG || claim.correction() == null) {
-                return ActionResult.failed(ActionResult.CORRECTION_NOT_SUPPORTED);
-            }
-        } else if (releaseAccess.hasNothingFor(
-                claim.organizationId(), claim.releaseId(), claim.audienceId(), claim.language())) {
-            // A note that nothing in the release concerns is skipped too, decided from the
-            // release's changes and never from the note's text; a note a person wrote is
-            // delivered as written (ADR-0035 and ADR-0044, amended 2026-11-19).
-            return ActionResult.skipped(ActionResult.NOTHING_FOR_AUDIENCE);
+        if (claim.triggerType() == TriggerType.CORRECTION
+                && (claim.actionType() != ActionType.PUBLIC_CHANGELOG || claim.correction() == null)) {
+            return ActionResult.failed(ActionResult.CORRECTION_NOT_SUPPORTED);
         }
         RuleActionExecutor executor = executors.get(claim.actionType());
         if (executor == null) {

@@ -15,5 +15,8 @@ interface AudienceReleaseNoteRepository extends JpaRepository<AudienceReleaseNot
 
     Optional<AudienceReleaseNote> findByIdAndReleaseIdAndOrganizationId(UUID id, UUID releaseId, UUID organizationId);
 
+    Optional<AudienceReleaseNote> findByReleaseIdAndOrganizationIdAndAudienceIdAndLanguage(
+            UUID releaseId, UUID organizationId, UUID audienceId, String language);
+
     long deleteByReleaseIdAndOrganizationId(UUID releaseId, UUID organizationId);
 }
