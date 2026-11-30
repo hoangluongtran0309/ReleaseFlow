@@ -1,7 +1,6 @@
 package com.hoangluongtran0309.releaseflow.account;
 
 import org.springframework.data.domain.Limit;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +57,7 @@ public class MemberService {
      * administrator also revokes the invitations they made that are still pending.
      */
     public MemberView changeRole(ReleaseFlowPrincipal administrator, UUID memberId, AppUserRole role) {
-        requireAdmin(administrator);
+        administrator.requireAdministrator();
         return guarded(() -> {
             Instant now = now();
             lockOrganization(administrator);
@@ -83,7 +82,7 @@ public class MemberService {
      * the person still does; its pending invitations are revoked and its sessions stop.
      */
     public void remove(ReleaseFlowPrincipal administrator, UUID memberId) {
-        requireAdmin(administrator);
+        administrator.requireAdministrator();
         guarded(() -> {
             Instant now = now();
             lockOrganization(administrator);
@@ -103,7 +102,7 @@ public class MemberService {
     /** The Organization's membership changes, newest first. */
     @Transactional(readOnly = true)
     public List<MembershipChangeView> changes(ReleaseFlowPrincipal administrator) {
-        requireAdmin(administrator);
+        administrator.requireAdministrator();
         Map<UUID, AppUser> people = everyone(administrator);
         return changeRepository
                 .findAllByOrganizationIdOrderByChangedAtDescIdDesc(administrator.organizationId(), Limit.of(HISTORY_LIMIT))
@@ -130,7 +129,7 @@ public class MemberService {
     /** The people removed from the Organization, most recently removed first. */
     @Transactional(readOnly = true)
     public List<RemovedMemberView> removed(ReleaseFlowPrincipal administrator) {
-        requireAdmin(administrator);
+        administrator.requireAdministrator();
         List<AppUser> removed = appUserRepository
                 .findAllByOrganizationIdAndRemovedAtIsNotNullOrderByRemovedAtDescIdDesc(administrator.organizationId());
         Map<UUID, AppUser> people = everyone(administrator);
@@ -221,10 +220,4 @@ public class MemberService {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
-    // Defense in depth: the URL rules already restrict these operations to administrators.
-    private static void requireAdmin(ReleaseFlowPrincipal principal) {
-        if (principal.role() != AppUserRole.ADMIN) {
-            throw new AccessDeniedException("Administrator role required.");
-        }
-    }
 }

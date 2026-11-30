@@ -311,6 +311,12 @@ changing behavior.
   every note is ready, and translation retries stay bounded.
 - Tenant-owned repository lookups include both resource ID and the current
   principal's Organization ID.
+- An administrator-only write is refused to a member twice: by its URL rule in
+  `SecurityConfiguration`, and in its own service, first, by
+  `ReleaseFlowPrincipal.requireAdministrator()`. Such a service method takes the principal,
+  never a bare Organization ID. A new administrator path keeps both checks, and a member
+  refused by the service gets exactly what the URL rule gives. Reads may rely on the URL
+  rule alone.
 - A rule ReleaseFlow sets off itself may only tell people something: a cron or
   reminder rule takes only the actions that leave nothing behind — Slack, email,
   and Microsoft Teams. A cron rule repeats one

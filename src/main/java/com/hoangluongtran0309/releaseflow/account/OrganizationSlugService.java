@@ -47,7 +47,9 @@ public class OrganizationSlugService {
     }
 
     @Transactional
-    public OrganizationSlug change(UUID organizationId, String value) {
+    public OrganizationSlug change(ReleaseFlowPrincipal administrator, String value) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         OrganizationSlug slug = OrganizationSlug.parse(value);
         Organization organization = find(organizationId);
         if (organization.getSlug().equals(slug)) {

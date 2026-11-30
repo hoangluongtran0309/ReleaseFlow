@@ -95,7 +95,7 @@ public class ProjectPageController {
         }
 
         try {
-            IntegrationSourceCreated created = sourceService.create(principal.organizationId(), projectId, request);
+            IntegrationSourceCreated created = sourceService.create(principal, projectId, request);
             response.setHeader("Cache-Control", CacheControl.noStore().getHeaderValue());
             model.addAttribute("source", created);
             return "source-created";
@@ -139,7 +139,7 @@ public class ProjectPageController {
     ) {
         if (!bindingResult.hasErrors()) {
             try {
-                sourceService.replaceToken(principal.organizationId(), projectId, sourceId, request);
+                sourceService.replaceToken(principal, projectId, sourceId, request);
                 UiNotice.flash(redirect, UiNotice.success("ui.projects.tokenSaved"));
                 return "redirect:/projects";
             } catch (SourceTokenRejectedException exception) {
@@ -174,7 +174,7 @@ public class ProjectPageController {
     ) {
         if (!bindingResult.hasErrors()) {
             try {
-                outputLanguageService.change(principal.organizationId(), request.getOutputLanguage());
+                outputLanguageService.change(principal, request.getOutputLanguage());
                 UiNotice.flash(redirect, UiNotice.success("ui.projects.languageSaved"));
                 return "redirect:/projects";
             } catch (InvalidOutputLanguageException exception) {
@@ -203,7 +203,7 @@ public class ProjectPageController {
     ) {
         if (!bindingResult.hasErrors()) {
             try {
-                slugService.change(principal.organizationId(), request.getSlug());
+                slugService.change(principal, request.getSlug());
                 UiNotice.flash(redirect, UiNotice.success("ui.projects.changelogSaved"));
                 return "redirect:/projects";
             } catch (InvalidOrganizationSlugException exception) {

@@ -77,6 +77,7 @@ public class AutomationRunService {
      */
     @Transactional
     public AutomationRunView execute(ReleaseFlowPrincipal principal, UUID ruleId, ExecuteRuleRequest request) {
+        principal.requireAdministrator();
         if (request.getRequestId() == null) {
             throw AutomationActionInvalidException.requestIdRequired();
         }
@@ -124,7 +125,9 @@ public class AutomationRunService {
      * Actions that already succeeded are never repeated.
      */
     @Transactional
-    public AutomationRunView retry(UUID organizationId, UUID runId, boolean confirmUnknown) {
+    public AutomationRunView retry(ReleaseFlowPrincipal administrator, UUID runId, boolean confirmUnknown) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRun run = find(organizationId, runId);
         if (run.getStatus() == ExecutionStatus.UNKNOWN && !confirmUnknown) {
             throw AutomationConflictException.unknownNeedsConfirmation();
@@ -154,7 +157,9 @@ public class AutomationRunService {
      * everything behind it is cancelled.
      */
     @Transactional
-    public AutomationRunView cancel(UUID organizationId, UUID runId) {
+    public AutomationRunView cancel(ReleaseFlowPrincipal administrator, UUID runId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRun run = find(organizationId, runId);
         if (run.getStatus() == ExecutionStatus.SUCCEEDED || run.getStatus() == ExecutionStatus.CANCELLED) {
             return views(List.of(run)).getFirst();

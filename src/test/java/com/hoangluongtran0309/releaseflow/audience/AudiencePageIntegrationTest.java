@@ -5,6 +5,7 @@ import com.hoangluongtran0309.releaseflow.account.RegistrationRequest;
 import com.hoangluongtran0309.releaseflow.account.RegistrationResult;
 import com.hoangluongtran0309.releaseflow.account.RegistrationService;
 import com.hoangluongtran0309.releaseflow.support.PostgreSqlIntegrationTest;
+import com.hoangluongtran0309.releaseflow.support.SessionPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -191,7 +192,7 @@ class AudiencePageIntegrationTest extends PostgreSqlIntegrationTest {
             request.setCode("audience_" + index);
             request.setDisplayName("Audience " + index);
             request.setTemplateBody("{{whatChanged}}");
-            audienceService.create(admin.organizationId(), request);
+            audienceService.create(SessionPrincipal.of(admin.session()), request);
         }
 
         mockMvc.perform(get("/audiences").session(admin.session()))

@@ -1,10 +1,8 @@
 package com.hoangluongtran0309.releaseflow.release;
 
-import com.hoangluongtran0309.releaseflow.account.AppUserRole;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,9 +87,7 @@ public class ReleaseNoteCorrectionService {
             UUID noteId,
             NoteCorrectionRequest request
     ) {
-        if (person.role() != AppUserRole.ADMIN) {
-            throw new AccessDeniedException("Administrator role required.");
-        }
+        person.requireAdministrator();
         // The release is locked first, as every write to what belongs to it is (#119), so two
         // corrections of the same note serialise and the second reads the first's revision.
         Release release = releaseRepository

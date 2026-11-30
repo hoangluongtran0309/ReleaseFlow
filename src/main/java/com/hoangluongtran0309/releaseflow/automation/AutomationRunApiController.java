@@ -43,11 +43,11 @@ public class AutomationRunApiController {
             @PathVariable UUID runId,
             @RequestBody(required = false) RetryRunRequest request
     ) {
-        return runService.retry(principal.organizationId(), runId, request != null && request.isConfirmUnknown());
+        return runService.retry(principal, runId, request != null && request.isConfirmUnknown());
     }
 
     @PostMapping("/{runId}/cancel")
     AutomationRunView cancel(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID runId) {
-        return runService.cancel(principal.organizationId(), runId);
+        return runService.cancel(principal, runId);
     }
 }

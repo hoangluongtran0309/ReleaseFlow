@@ -57,7 +57,7 @@ public class AutomationRuleApiController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
-                .body(ruleService.create(principal.organizationId(), request));
+                .body(ruleService.create(principal, request));
     }
 
     @PutMapping("/{ruleId}")
@@ -68,7 +68,7 @@ public class AutomationRuleApiController {
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(ruleService.update(principal.organizationId(), ruleId, request));
+                .body(ruleService.update(principal, ruleId, request));
     }
 
     /** When a schedule would next fire, so a person can check what they wrote. */
@@ -86,18 +86,18 @@ public class AutomationRuleApiController {
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(ruleService.rotateWebhookSecret(principal.organizationId(), ruleId));
+                .body(ruleService.rotateWebhookSecret(principal, ruleId));
     }
 
 
     @PostMapping("/{ruleId}/enable")
     AutomationRuleView enable(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID ruleId) {
-        return ruleService.enable(principal.organizationId(), ruleId);
+        return ruleService.enable(principal, ruleId);
     }
 
     @PostMapping("/{ruleId}/disable")
     AutomationRuleView disable(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID ruleId) {
-        return ruleService.disable(principal.organizationId(), ruleId);
+        return ruleService.disable(principal, ruleId);
     }
 
     // Archiving keeps the rule's runs and cancels the ones that had not finished.
@@ -106,7 +106,7 @@ public class AutomationRuleApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @PathVariable UUID ruleId
     ) {
-        ruleService.archive(principal.organizationId(), ruleId);
+        ruleService.archive(principal, ruleId);
         return ResponseEntity.noContent().build();
     }
 

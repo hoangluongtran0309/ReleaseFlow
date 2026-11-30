@@ -1,8 +1,6 @@
 package com.hoangluongtran0309.releaseflow.change;
 
-import com.hoangluongtran0309.releaseflow.account.AppUserRole;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,11 +41,9 @@ public class ChangeExclusionService {
     }
 
     // Only an administrator excludes or includes, whichever page or path asks: the URL rule is
-    // not the only guard (ADR-0033; the release page's Exclude: already shipped, ADR-0041).
+    // not the only guard (ADR-0033; the release page's Exclude: already shipped, ADR-0041; #159).
     private Change lock(ReleaseFlowPrincipal administrator, UUID projectId, UUID changeId) {
-        if (administrator.role() != AppUserRole.ADMIN) {
-            throw new AccessDeniedException("Only an administrator excludes a change from releases or includes it again.");
-        }
+        administrator.requireAdministrator();
         return changeRepository.lockByIdAndOrganizationIdAndProjectId(changeId, administrator.organizationId(), projectId)
                 .orElseThrow(ChangeNotFoundException::new);
     }

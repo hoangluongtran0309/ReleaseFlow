@@ -70,6 +70,7 @@ public class CategorySuggestionService {
             UUID suggestionId,
             CategorySuggestionDecisionRequest request
     ) {
+        administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         CategorySuggestion suggestion = suggestionRepository.findByIdAndOrganizationId(suggestionId, organizationId)
                 .orElseThrow(CategorySuggestionNotFoundException::new);

@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.project;
 
+import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.github.GitHubApiClient;
 import com.hoangluongtran0309.releaseflow.gitlab.GitLabApiClient;
 import com.hoangluongtran0309.releaseflow.gitlab.GitLabBaseUrl;
@@ -142,7 +143,9 @@ public class IntegrationSourceService {
      * Linear asks Linear to confirm the token first, so this method holds no transaction
      * of its own; each branch writes in one short transaction of its own.
      */
-    public IntegrationSourceCreated create(UUID organizationId, UUID projectId, IntegrationSourceRequest request) {
+    public IntegrationSourceCreated create(ReleaseFlowPrincipal administrator, UUID projectId, IntegrationSourceRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         transactionTemplate.executeWithoutResult(status -> requireProject(organizationId, projectId));
         return switch (request.getType()) {
             case GITHUB -> createGitHub(organizationId, projectId, request);
@@ -423,7 +426,9 @@ public class IntegrationSourceService {
      * Stores a new access token after the provider confirms it can read the project. The
      * provider call runs between two short transactions, never inside one.
      */
-    public void replaceToken(UUID organizationId, UUID projectId, UUID sourceId, SourceTokenRequest request) {
+    public void replaceToken(ReleaseFlowPrincipal administrator, UUID projectId, UUID sourceId, SourceTokenRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         String token = request.getToken();
         Coordinates stored = transactionTemplate.execute(status -> {
             IntegrationSource source = find(organizationId, projectId, sourceId);
@@ -463,7 +468,10 @@ public class IntegrationSourceService {
      * the provider: the hook and the token are the provider's to delete.
      */
     @Transactional
-    public IntegrationSourceView disconnect(UUID organizationId, UUID administratorId, UUID projectId, UUID sourceId) {
+    public IntegrationSourceView disconnect(ReleaseFlowPrincipal administrator, UUID projectId, UUID sourceId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
+        UUID administratorId = administrator.userId();
         IntegrationSource source = find(organizationId, projectId, sourceId);
         if (!source.isConnected()) {
             throw SourceLifecycleException.disconnected();
@@ -481,11 +489,13 @@ public class IntegrationSourceService {
      * call happens between two short transactions, never inside one.
      */
     public IntegrationSourceCreated reconnect(
-            UUID organizationId,
+            ReleaseFlowPrincipal administrator,
             UUID projectId,
             UUID sourceId,
             SourceReconnectRequest request
     ) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         Coordinates stored = transactionTemplate.execute(status -> {
             IntegrationSource source = find(organizationId, projectId, sourceId);
             if (source.isConnected()) {
@@ -581,7 +591,9 @@ public class IntegrationSourceService {
      * know it (ADR-0042). No provider is called.
      */
     @Transactional
-    public IntegrationSourceCreated generateSecret(UUID organizationId, UUID projectId, UUID sourceId) {
+    public IntegrationSourceCreated generateSecret(ReleaseFlowPrincipal administrator, UUID projectId, UUID sourceId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         IntegrationSource source = connected(organizationId, projectId, sourceId);
         if (source.getSourceType() == SourceType.LINEAR) {
             throw SourceLifecycleException.secretPasted();
@@ -596,7 +608,9 @@ public class IntegrationSourceService {
      * GitLab generated for a signed source. It is never echoed back.
      */
     @Transactional
-    public void replaceSecret(UUID organizationId, UUID projectId, UUID sourceId, WebhookSecretRequest request) {
+    public void replaceSecret(ReleaseFlowPrincipal administrator, UUID projectId, UUID sourceId, WebhookSecretRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         IntegrationSource source = connected(organizationId, projectId, sourceId);
         switch (source.getSourceType()) {
             case GITHUB -> throw SourceLifecycleException.secretGenerated();

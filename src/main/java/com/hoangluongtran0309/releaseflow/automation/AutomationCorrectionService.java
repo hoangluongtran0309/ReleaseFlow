@@ -1,13 +1,11 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
-import com.hoangluongtran0309.releaseflow.account.AppUserRole;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
 import com.hoangluongtran0309.releaseflow.release.AudienceNoteView;
 import com.hoangluongtran0309.releaseflow.release.ReleaseAccess;
 import com.hoangluongtran0309.releaseflow.release.ReleaseStatus;
 import com.hoangluongtran0309.releaseflow.translation.TranslationState;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,7 +63,7 @@ public class AutomationCorrectionService {
     /** What a correction run of this rule could deliver for this published release. */
     @Transactional(readOnly = true)
     public CorrectionOffer offer(ReleaseFlowPrincipal principal, UUID ruleId, UUID releaseId) {
-        requireAdministrator(principal);
+        principal.requireAdministrator();
         AutomationRule rule = ruleService.require(principal.organizationId(), ruleId);
         ReleaseAccess.ReleaseSnapshot release = releaseAccess.find(principal.organizationId(), releaseId)
                 .orElseThrow(AutomationConflictException::releaseNotPublished);
@@ -80,7 +78,7 @@ public class AutomationCorrectionService {
      */
     @Transactional
     public AutomationRunView start(ReleaseFlowPrincipal principal, UUID ruleId, CorrectionRequest request) {
-        requireAdministrator(principal);
+        principal.requireAdministrator();
         if (request.getRequestId() == null) {
             throw AutomationActionInvalidException.requestIdRequired();
         }
@@ -251,13 +249,6 @@ public class AutomationCorrectionService {
         }
         if (!rule.isEnabled() || (rule.getProjectId() != null && !rule.getProjectId().equals(release.projectId()))) {
             throw AutomationConflictException.ruleUnavailableForCorrection();
-        }
-    }
-
-    // The URL rule already admits administrators only; a correction says so itself as well.
-    private static void requireAdministrator(ReleaseFlowPrincipal principal) {
-        if (principal.role() != AppUserRole.ADMIN) {
-            throw new AccessDeniedException("Administrator role required.");
         }
     }
 }
