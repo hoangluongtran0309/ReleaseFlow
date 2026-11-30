@@ -135,7 +135,7 @@ async function connectGitHub(page) {
 /** A Linear team of the stand-in's workspace, with its signing secret and an API key. */
 async function connectLinear(page) {
   const teamId = randomUUID();
-  const secret = `lin_wh_${unique('folds')}`;
+  const secret = `lin_wh_${randomUUID()}`;
   await page.goto('/projects');
   await page.getByRole('combobox', { name: /^source type$|^loại nguồn$/i }).selectOption('LINEAR');
   await page.getByLabel(/^team id/i).fill(teamId);
