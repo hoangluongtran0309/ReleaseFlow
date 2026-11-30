@@ -3,6 +3,7 @@ package com.hoangluongtran0309.releaseflow.release;
 import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.MissingNarrative;
+import com.hoangluongtran0309.releaseflow.source.SourceType;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
 import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 
@@ -133,10 +134,47 @@ public record ReleaseView(
         return foldingSuggestions.stream().filter(suggestion -> suggestion.trackerChangeId().equals(trackerChangeId)).toList();
     }
 
-    /** The decision that folded a tracker change into a code change, if there was one. */
+    /**
+     * The decision that folded a tracker change into a code change, if there was one. A tracker
+     * change may also have a dismissal (amended 2026-11-30); only the acceptance folded it.
+     */
     public FoldDecisionView foldDecisionFor(UUID trackerChangeId) {
-        return foldDecisions.stream().filter(decision -> decision.trackerChangeId().equals(trackerChangeId))
+        return foldDecisions.stream().filter(decision -> decision.trackerChangeId().equals(trackerChangeId)
+                        && decision.decision() == ReleaseFoldDecision.Decision.ACCEPTED)
                 .findFirst().orElse(null);
+    }
+
+    /** The accepted folds into one code change of this release, in the order they were decided. */
+    public List<FoldDecisionView> foldsInto(UUID codeChangeId) {
+        return foldDecisions.stream().filter(decision -> decision.codeChangeId().equals(codeChangeId)
+                && decision.decision() == ReleaseFoldDecision.Decision.ACCEPTED).toList();
+    }
+
+    /** Whether a change of this release is a tracker change, which a reviewer may fold. */
+    public boolean tracker(ChangeView change) {
+        return change.sourceType() == SourceType.JIRA || change.sourceType() == SourceType.LINEAR;
+    }
+
+    /** The code changes of this release, which a tracker change can be folded into. */
+    public List<ChangeView> codeChanges() {
+        return changes.stream().filter(change -> !tracker(change)).toList();
+    }
+
+    /**
+     * What folding this tracker change into that code change would do to its flags, as a bundle
+     * key, or null when it changes none. A code change still Unknown would need a category first.
+     */
+    public String foldChoiceKey(ChangeView tracker, ChangeView code) {
+        boolean breaking = tracker.breaking() && !code.breaking();
+        boolean security = tracker.security() && !code.security();
+        if (!breaking && !security) {
+            return null;
+        }
+        if (code.unknownCategory()) {
+            return "ui.release.foldChoiceClassifyFirst";
+        }
+        return breaking && security ? "ui.release.foldChoiceBoth"
+                : breaking ? "ui.release.foldChoiceBreaking" : "ui.release.foldChoiceSecurity";
     }
 
     /**

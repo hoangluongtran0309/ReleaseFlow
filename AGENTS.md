@@ -16,7 +16,7 @@ deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
 health, member management, and audience retirement slices: one Spring Boot application,
-PostgreSQL/Flyway V1-V42,
+PostgreSQL/Flyway V1-V43,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -27,7 +27,8 @@ one, webhook endpoints that record normalized merged pull requests, merged merge
 requests, and completed issues idempotently once the source's own secret proves
 the delivery, scheduled Jira polls, Jira and Linear issues linked to the code changes
 that mention them and read again when a release's review is requested, suggestions
-to fold a tracker change into the code change of the same release,
+to fold a tracker change into the code change of the same release and a reviewer's own
+fold into the code change they choose, a mark on a tracker change whose work already shipped,
 write-only access tokens, a durable
 `SKIP LOCKED` worker that asks each provider for what it can add, outside
 transactions,
@@ -156,11 +157,19 @@ changing behavior.
   nor an open issue ever blocks approval or publication.
 - A folding suggestion is evidence only, computed from a stored linked key or a
   confirmed duplicate and never from a provider call. Nothing is folded, merged, or
-  deleted without a person's decision, each suggestion is decided once, and excluding
-  the tracker change takes an administrator and a reason. A fold never loses a flag: the
-  code change takes the tracker change's breaking and security flags, as a recorded
-  review naming the folded change that the suggestion announced, and an issue it adds is
-  read as of review like the others.
+  deleted without a person's decision, each suggestion is decided once, every fold takes a
+  reason, a reject as well as an exclude, and excluding the tracker change takes an
+  administrator. A reviewer may fold a tracker change into a code change of the release
+  they choose (evidence `CHOSEN`), with the same guarantees, never into a pair they
+  dismissed; there is one acceptance per release and tracker change. A fold never loses a
+  flag: the code change takes the tracker change's breaking and security flags, as a
+  recorded review naming the folded change that the fold announced, and an issue it adds is
+  read as of review like the others. A reject recorded before `V43` keeps no reason, and is
+  never given one.
+- A tracker change's shipped work is evidence only, read from stored rows: a published
+  code change holding its key from its own tracker, or a confirmed duplicate. It never
+  removes, excludes, or blocks anything; **Add all available** leaves such a change out only
+  when no code change of the release, or among those added, holds it, and names it.
 - A `PROCESSING` change cannot be reviewed, sent to AI, or released.
 - A release's changes are chosen while it is a draft; during review a change
   can only be rejected, which removes it. A release is approved only when every

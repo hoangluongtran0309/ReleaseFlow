@@ -183,6 +183,7 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `POST /api/projects/{projectId}/releases/{releaseId}/request-review` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance` | member |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision` | member; `EXCLUDE` admin |
+| `POST /api/projects/{projectId}/releases/{releaseId}/folds` | member; `EXCLUDE` admin |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/decision` | member |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/summary` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/approve` | member |

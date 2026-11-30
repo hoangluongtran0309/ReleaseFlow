@@ -187,7 +187,7 @@ public class SecurityConfiguration {
                         .hasRole("ADMIN")
                         // Saying a change never ships decides what every later release offers.
                         .requestMatchers("/api/projects/*/changes/*/exclusion", "/projects/*/changes/*/exclusion",
-                                "/projects/*/changes/*/exclusion/delete")
+                                "/projects/*/changes/*/exclusion/delete", "/projects/*/releases/*/changes/*/exclusion")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/projects/*/sensitive-paths")
                         .hasRole("ADMIN")

@@ -8,6 +8,9 @@ import com.hoangluongtran0309.releaseflow.category.CategoryService;
 import com.hoangluongtran0309.releaseflow.change.AiClassificationFailedException;
 import com.hoangluongtran0309.releaseflow.change.AiClassificationUnavailableException;
 import com.hoangluongtran0309.releaseflow.change.ChangeExcludedException;
+import com.hoangluongtran0309.releaseflow.change.ChangeExclusionRequest;
+import com.hoangluongtran0309.releaseflow.change.ChangeExclusionService;
+import com.hoangluongtran0309.releaseflow.change.ChangeInReleaseException;
 import com.hoangluongtran0309.releaseflow.change.ChangeNotEligibleForAiException;
 import com.hoangluongtran0309.releaseflow.change.ChangeProcessingException;
 import com.hoangluongtran0309.releaseflow.change.ChangeSummaryRequest;
@@ -18,6 +21,7 @@ import com.hoangluongtran0309.releaseflow.change.Relevance;
 import com.hoangluongtran0309.releaseflow.overview.OverviewService;
 import com.hoangluongtran0309.releaseflow.overview.SelectedProject;
 import com.hoangluongtran0309.releaseflow.configuration.LocalizedException;
+import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.configuration.UiNotice;
 import com.hoangluongtran0309.releaseflow.project.ProjectService;
 import com.hoangluongtran0309.releaseflow.project.ProjectView;
@@ -34,14 +38,17 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 @Controller
 public class ReleasePageController {
@@ -55,6 +62,7 @@ public class ReleasePageController {
     private final OverviewService overviewService;
     private final MissingNarratives missingNarratives;
     private final NoteDeliveries noteDeliveries;
+    private final ChangeExclusionService exclusionService;
 
     ReleasePageController(
             ProjectService projectService,
@@ -65,7 +73,8 @@ public class ReleasePageController {
             SelectedProject selectedProject,
             OverviewService overviewService,
             MissingNarratives missingNarratives,
-            NoteDeliveries noteDeliveries
+            NoteDeliveries noteDeliveries,
+            ChangeExclusionService exclusionService
     ) {
         this.categoryService = categoryService;
         this.projectService = projectService;
@@ -76,6 +85,7 @@ public class ReleasePageController {
         this.overviewService = overviewService;
         this.missingNarratives = missingNarratives;
         this.noteDeliveries = noteDeliveries;
+        this.exclusionService = exclusionService;
     }
 
     // A URL that names no Project opens on the one this person was last looking at.
@@ -215,6 +225,7 @@ public class ReleasePageController {
             @PathVariable UUID releaseId,
             @Valid @ModelAttribute("changesRequest") ReleaseChangesRequest request,
             BindingResult bindingResult,
+            RedirectAttributes redirect,
             Model model,
             HttpServletResponse response
     ) {
@@ -222,8 +233,21 @@ public class ReleasePageController {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             return renderRelease(principal, projectId, releaseId, model, response);
         }
-        return act(principal, projectId, releaseId, model, response,
-                () -> releaseService.addChanges(principal.organizationId(), projectId, releaseId, request));
+        AtomicReference<List<ChangeView>> leftOut = new AtomicReference<>(List.of());
+        String result = act(principal, projectId, releaseId, model, response,
+                () -> leftOut.set(releaseService.addChangesReporting(principal.organizationId(), projectId, releaseId, request)
+                        .leftOut()));
+        // All available left these out: their work already shipped (ADR-0041, amended 2026-11-30).
+        if (result.startsWith("redirect:") && !leftOut.get().isEmpty()) {
+            String names = leftOut.get().stream()
+                    .map(change -> change.reference() + " (" + change.placement().shippedWith().stream()
+                            .map(shipped -> shipped.reference() + ", " + shipped.version())
+                            .collect(Collectors.joining("; ")) + ")")
+                    .collect(Collectors.joining(", "));
+            UiNotice.flash(redirect, new UiNotice(UiNotice.Severity.INFO, "ui.release.leftOutShipped",
+                    List.of(leftOut.get().size(), names)));
+        }
+        return result;
     }
 
     // Removes a change from a draft, or rejects it while the release is in review.
@@ -312,6 +336,60 @@ public class ReleasePageController {
         return act(principal, projectId, releaseId, model, response, bindingResult,
                 failure -> failure instanceof InvalidFoldDecisionException ? "reason" : null,
                 () -> releaseService.decideFold(principal, projectId, releaseId, trackerChangeId, request));
+    }
+
+    /**
+     * Excludes an available tracker change whose work already shipped, from the release page
+     * (ADR-0041, amended 2026-11-30). It is the existing exclusion, which only an administrator
+     * makes; the page returns to the release rather than to the Inbox.
+     */
+    @PostMapping("/projects/{projectId}/releases/{releaseId}/changes/{changeId}/exclusion")
+    String excludeShipped(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId,
+            @PathVariable UUID changeId,
+            @Valid @ModelAttribute("exclusionRequest") ChangeExclusionRequest request,
+            BindingResult bindingResult,
+            RedirectAttributes redirect,
+            Model model,
+            HttpServletResponse response
+    ) {
+        model.addAttribute("failingExclusionId", changeId);
+        if (bindingResult.hasErrors()) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            return renderRelease(principal, projectId, releaseId, model, response);
+        }
+        try {
+            exclusionService.exclude(principal, projectId, changeId, request);
+        } catch (ChangeInReleaseException | ChangeExcludedException | ChangeProcessingException exception) {
+            return renderReleaseWithError(principal, projectId, releaseId, HttpStatus.CONFLICT, exception, model, response);
+        }
+        UiNotice.flash(redirect, UiNotice.success("ui.changes.excludedSaved"));
+        return "redirect:" + releasePath(projectId, releaseId) + "#available-changes";
+    }
+
+    /** A reviewer's own fold, chosen on the Review tab (ADR-0041, amended 2026-11-30). */
+    @PostMapping("/projects/{projectId}/releases/{releaseId}/folds")
+    String chooseFold(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId,
+            @Valid @ModelAttribute("chosenFoldRequest") ChosenFoldRequest request,
+            BindingResult bindingResult,
+            Model model,
+            HttpServletResponse response
+    ) {
+        // Each tracker change carries this form; only the one sent shows what was wrong with it.
+        model.addAttribute("failingChosenFoldId", request.getTrackerChangeId());
+        if (bindingResult.hasErrors()) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            return renderRelease(principal, projectId, releaseId, model, response);
+        }
+        return act(principal, projectId, releaseId, model, response, bindingResult,
+                failure -> failure instanceof InvalidFoldDecisionException
+                        && "error.invalid_fold_decision.reasonRequired".equals(failure.messageKey()) ? "reason" : null,
+                () -> releaseService.chooseFold(principal, projectId, releaseId, request));
     }
 
     /** Asks the AI for one change's missing narratives, from the Review tab (ADR-0044). */
@@ -621,6 +699,8 @@ public class ReleasePageController {
                 "summaryRequest", ChangeSummaryRequest::new,
                 "noteRequest", ReleaseNoteRequest::new,
                 "foldRequest", FoldDecisionRequest::new,
+                "chosenFoldRequest", ChosenFoldRequest::new,
+                "exclusionRequest", ChangeExclusionRequest::new,
                 "acceptanceRequest", LinkedIssueAcceptanceRequest::new
         ).entrySet()) {
             if (!model.containsAttribute(form.getKey())) {

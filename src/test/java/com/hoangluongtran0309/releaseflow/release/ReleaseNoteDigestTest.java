@@ -650,6 +650,7 @@ class ReleaseNoteDigestTest {
                 null,
                 null,
                 sourceType,
+                null,
                 null
         );
     }

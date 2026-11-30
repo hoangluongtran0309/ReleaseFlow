@@ -181,6 +181,7 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `POST /api/projects/{projectId}/releases/{releaseId}/request-review` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance` | thành viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision` | thành viên; `EXCLUDE` quản trị viên |
+| `POST /api/projects/{projectId}/releases/{releaseId}/folds` | thành viên; `EXCLUDE` quản trị viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/decision` | thành viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/summary` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/approve` | thành viên |

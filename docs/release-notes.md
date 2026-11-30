@@ -504,7 +504,9 @@ A release moves through four steps, shown at the top of its page:
    **Add all available**. A change that still needs review can be added; the
    release's review settles it. A change an administrator
    [excluded from releases](changes.md#excluding-a-change-from-releases) is not
-   offered. Edit the version and summary, remove changes,
+   offered. **Add all available** leaves out a tracker change whose work already shipped,
+   and names each one (see [After the release](#after-the-release)). Edit the version and
+   summary, remove changes,
    then **Request review**, which needs at least one change.
 2. **In review.** The change list is fixed except for rejections. On the
    **Review** tab, each change gets a decision: **Approve as shown** confirms
@@ -573,16 +575,20 @@ change lists the tracker change's key among its [linked issues](sources.md#linke
 or when a person confirmed the two as a
 [possible duplicate](changes.md#review-signals). Each suggestion says which.
 
-A suggestion is evidence only, and nothing is folded on its own. A member chooses:
+A suggestion is evidence only, and nothing is folded on its own. Folding takes a reason,
+which ReleaseFlow fills in, such as "`OPS-7` is tracked by `#30`, which carries the
+release-note entry.", and which can be edited; it is kept with the fold. A member chooses:
 
-- **Fold, and reject … from this release** takes the tracker change out of the release as a
-  review decision would, so it is available for another release.
-- **Fold, and exclude … from releases** (administrators) excludes the tracker change from
-  every release, with a reason ReleaseFlow fills in, such as "`OPS-7` is tracked by `#30`,
-  which carries the release-note entry.", which can be edited. See
+- **Fold, and exclude … from releases** (administrators, the first button for them)
+  excludes the tracker change from every release, so no release offers it again. See
   [Excluding a change from releases](changes.md#excluding-a-change-from-releases).
-- **Not the same work** dismisses the suggestion: both changes stay, and it is not
-  offered again in this release.
+- **Fold, and reject … from this release** takes the tracker change out of the release as a
+  review decision would. It stays available to later releases, which mark it as shipped
+  with the code change (see [After the release](#after-the-release)).
+- **Not the same work** dismisses the suggestion: both changes stay, and no suggestion for
+  that tracker change is offered again in this release.
+
+The suggestion says what each removal leaves before you choose.
 
 ![Folding suggestions on a release's Review tab: six tracker changes, each to fold into the code change that names it or that a person confirmed as its duplicate; the one for OPS-17 says #67 would become security, and each offers Fold and reject, Not the same work, and Fold and exclude with a prefilled reason](assets/release-notes/rn-14-folding.webp)
 
@@ -594,8 +600,20 @@ suggestion says so first, such as "Accepting marks #30 security, as OPS-7 is", a
 accepting records it as the review of the code change and as its decision in the release,
 which names the folded change. A code change still Unknown needs a category first:
 `400 invalid_fold_decision`. Each suggestion is decided once,
-with who decided and when; a release returned to draft keeps its decisions. A pair with
-nothing that ties them is not suggested: reject or exclude the tracker change by hand.
+with who decided and when; a release returned to draft keeps its decisions. The code
+change's item on the Review tab says each tracker change folded into it, by whom, and why.
+
+A pair with nothing that ties them, such as a story and the pull request written for it on
+its own, is not suggested. **Fold into…** on the tracker change's item lets a reviewer choose
+the code change of this release that carries its work: the same reason and removals, and
+every guarantee above, with the evidence recorded as chosen by that person. Each choice
+says first which flag it would add, such as "`#27` docs: S3 storage guide: becomes
+security". A pair dismissed as not the same work cannot be folded this way, but the tracker
+change can still be folded into another code change. If the pair has a suggestion not yet
+decided, choosing it decides that suggestion. ReleaseFlow does not suggest pairs by a lower
+similarity: inside dbvault's releases, the story and pull request written apart score no
+higher than different work does
+([ADR-0041](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)).
 
 ![#67 after OPS-17 was folded into it: its decision is Edited by dbvault Lead, and it was marked security when OPS-17 was folded in](assets/release-notes/rn-15-folded-decision.webp)
 
@@ -604,14 +622,18 @@ POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance
      {"tracker": "JIRA" | "LINEAR", "key", "status"}
 PUT  /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision
      {"codeChangeId", "decision": "ACCEPT" | "DISMISS", "removal": "REJECT" | "EXCLUDE", "reason"}
+POST /api/projects/{projectId}/releases/{releaseId}/folds
+     {"trackerChangeId", "codeChangeId", "removal": "REJECT" | "EXCLUDE", "reason"}
 ```
 
-Both answer with the release, whose `linkedIssueRead` is `PENDING`, `RUNNING`,
+All three answer with the release, whose `linkedIssueRead` is `PENDING`, `RUNNING`,
 `SUCCEEDED`, or `FAILED` (absent before review is requested), and which lists
 `linkedIssues` (each with `tracker`, `key`, `recordedStatus`, `statusAtReview`, `read`,
 `status`, `open`, `accepted`, `accepterName`, and `acceptedAt`), `foldingSuggestions` (each
-with `addsBreaking` and `addsSecurity`), and `foldDecisions`. A decision a fold made names
-the tracker change in `foldedChangeId`.
+with `addsBreaking` and `addsSecurity`), and `foldDecisions` (each with `evidence`:
+`LINKED_KEY`, `CONFIRMED_DUPLICATE`, or `CHOSEN`, and its `reason`, which a reject recorded
+before `V43` has none of). A decision a fold made names the tracker change in
+`foldedChangeId`. A fold and a suggestion's decision each take the release's lock first.
 
 | Situation | Response |
 | --- | --- |
@@ -619,8 +641,38 @@ the tracker change in `foldedChangeId`.
 | Accepting a status of an issue no change of the release links | `404 linked_issue_not_found` |
 | Accepting a status while the release is a draft or published | `409 release_status_conflict` |
 | Deciding a suggestion that is not offered, or was decided | `404 folding_suggestion_not_found` |
-| Accepting without `removal`, excluding without a reason, or a fold that adds a flag to an Unknown change | `400 invalid_fold_decision` |
+| Accepting without `removal`, folding without a reason (a reject or an exclude), or a fold that adds a flag to an Unknown change | `400 invalid_fold_decision` |
+| Folding by hand a change that is not in this release, or one that already left it | `400 invalid_fold_decision` |
+| Folding by hand anything but a Jira or Linear change into a GitHub or GitLab change | `400 invalid_fold_decision` |
+| Folding by hand a pair dismissed as not the same work | `400 invalid_fold_decision` |
+| Folding by hand while either change is processing | `409 change_processing` |
+| Folding while the release is not in review | `409 release_status_conflict` |
 | A member excluding | `403` |
+
+#### After the release
+
+A fold that rejects leaves the tracker change available, and its code change ships with the
+release. A later release marks such a change in **Available changes** and in its own list:
+"`DBV-49`: its work shipped in v1.3.0 with `#65`." Its work shipped when a code change of a
+published release lists the tracker change's key from the same tracker among its linked
+issues (an accepted fold adds it), or a person confirmed the two as duplicates. The mark
+reads stored data, calls no tracker, and is evidence only: it removes and blocks nothing.
+
+- **Add all available** leaves such a change out and says so: "Left out 4 tracker changes
+  whose work already shipped: DBV-49 (#65, v1.3.0), …". A tracker change whose other code
+  change is in this release, or among the changes added, is still added, so its folding
+  suggestion is offered. Adding a change by name adds it as before.
+- **Exclude: already shipped** (administrators) excludes an available one, with a reason
+  ReleaseFlow fills in, such as "`DBV-49` shipped in v1.3.0 with `#65`, which carries its
+  release-note entry.". A change in the release is removed or rejected first, since an
+  excluded change is in no release.
+- The [Change Inbox](changes.md#where-a-change-went) says which release a change is in, and
+  each fold that took a tracker change out of one.
+
+`GET …/available-changes`, a release's `changes`, and the changes API give each change's
+`shippedWith`: a list of `changeId`, `reference`, `releaseId`, and `version`, empty for a code
+change and for a tracker change whose work has not shipped.
+
 
 Until it is published, a release can be scheduled or unscheduled, returned to
 draft (from review or approval, clearing its decisions and approval but not

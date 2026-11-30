@@ -14,6 +14,17 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Added
 
+- **Fold into…** on a tracker change of a release in review, and `POST …/releases/{releaseId}/folds`:
+  a reviewer folds a Jira or Linear change into the code change of the release they choose, with
+  every guarantee of an accepted suggestion and the evidence `CHOSEN`, though never into a pair
+  they dismissed as not the same work
+  ([#74](https://github.com/hoangluongtran0309/ReleaseFlow/issues/74)).
+- A tracker change whose work already shipped with a published code change is marked in
+  **Available changes** and in the release, with **Exclude: already shipped** for
+  administrators, and an Inbox card names the release its change is in and each fold that took
+  it out of one. Every change the API returns carries `release`, `folds`, and `shippedWith`
+  ([ADR-0041, amended](docs/adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence),
+  [#110](https://github.com/hoangluongtran0309/ReleaseFlow/issues/110)).
 - Before publishing, the approved release page and API show which publication actions
   would skip or fail their note check, with the rule, action, audience, language, and
   reason, and list the actions behind a failure in the same rule as `NOT_REACHED`, since
@@ -62,6 +73,15 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Changed
 
+- A fold that rejects the tracker change now takes a reason, as one that excludes it does: a
+  `REJECT` without `reason` is `400 invalid_fold_decision`. The suggestion says what each removal
+  leaves, and for an administrator excluding is the first button. Rejects recorded before keep
+  no reason and show "no reason recorded" (Flyway `V43`)
+  ([#110](https://github.com/hoangluongtran0309/ReleaseFlow/issues/110)).
+- **Add all available**, and `{"allAvailable": true}`, leave out a tracker change whose work
+  already shipped, unless a code change of the release, or among those added, also holds it;
+  the page names each one left out, and they stay in **Available changes**
+  ([#110](https://github.com/hoangluongtran0309/ReleaseFlow/issues/110)).
 - Upgrade note: behind an HTTPS proxy, set `SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=web-server`,
   Spring Boot 4.2.0's name for it. The old `SERVER_FORWARD_HEADERS_STRATEGY=native` still works
   in 1.4.0 but is deprecated, and it logs no warning, so move to the new name now. A deployment
@@ -83,6 +103,10 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- Two texts fell below the 4.5:1 contrast WCAG AA asks of them in the light theme: a field's
+  error inside a tinted panel, such as a folding suggestion's reason (4.41:1, now 5.91:1), and the
+  title, content, and files line of a possible duplicate in the Inbox (now the panel's darker
+  grey). The stylesheet and the Inbox template change; the dark theme is unchanged.
 - The approved-release edit and the published-note correction preview count the source
   characters of a repeated text once per translation, even when several changes, fields,
   or the release summary share it. Concurrent workers reuse the first job's cached answer.

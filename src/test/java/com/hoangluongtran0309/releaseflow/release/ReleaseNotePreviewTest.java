@@ -175,6 +175,7 @@ class ReleaseNotePreviewTest {
                 null,
                 null,
                 null,
+                null,
                 null
         );
     }

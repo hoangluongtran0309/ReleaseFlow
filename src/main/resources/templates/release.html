@@ -265,6 +265,10 @@
                                         <span class="text-slate-500" th:text="${change.reference()}">#101</span>
                                         <span th:text="${change.title}">feat: add CSV export</span>
                                     </a>
+                                    <!--/* ADR-0041, amended 2026-11-30: evidence only; it removes and blocks nothing. */-->
+                                    <p class="mt-1 text-xs font-semibold" th:if="${change.placement.shipped()}" th:id="|included-shipped-${change.id}|">
+                                        <th:block th:each="shipped : ${change.placement.shippedWith}"><span th:text="#{ui.release.shippedWith(${change.reference()},${shipped.reference},${shipped.version})}">DBV-49: its work shipped in v1.3.0 with #65.</span> </th:block>
+                                    </p>
                                     <div class="mt-1 flex flex-wrap gap-1.5">
                                         <span class="badge badge-ghost badge-sm" th:text="${change.categoryName}">Feature</span>
                                         <span class="badge badge-error badge-sm" th:if="${change.breaking}" th:text="#{ui.release.breaking}">Breaking</span>
@@ -315,10 +319,36 @@
                                                 <span class="badge badge-warning badge-sm" th:if="${change.needsReview}" th:text="#{ui.release.needsReview}">Needs review</span>
                                             </span>
                                         </label>
+                                        <!--/* ADR-0041, amended 2026-11-30: evidence only; it removes and blocks nothing. */-->
+                                        <p class="mt-1 text-xs font-semibold" th:if="${change.placement.shipped()}" th:id="|available-shipped-${change.id}|">
+                                            <th:block th:each="shipped : ${change.placement.shippedWith}"><span th:text="#{ui.release.shippedWith(${change.reference()},${shipped.reference},${shipped.version})}">DBV-49: its work shipped in v1.3.0 with #65.</span> </th:block>
+                                        </p>
                                     </li>
                                 </ul>
                                 <div><button type="submit" class="btn btn-primary btn-sm" th:text="#{ui.release.addSelected}">Add selected</button></div>
                             </form>
+                            <!--/* An available tracker change whose work shipped can be excluded here, by an administrator. */-->
+                            <div class="mt-4 grid gap-3" th:if="${viewer != null and viewer.admin}">
+                                <details th:each="change : ${availableChanges}" th:if="${change.placement.shipped()}"
+                                         th:id="|exclude-shipped-${change.id}|"
+                                         th:with="exclusionFailing=${failingExclusionId == change.id},first=${change.placement.shippedWith[0]}"
+                                         th:open="${exclusionFailing}">
+                                    <summary class="cursor-pointer text-sm font-semibold"
+                                             th:text="|#{ui.release.excludeShipped} · ${change.reference()}|">Exclude: already shipped · DBV-49</summary>
+                                    <form class="mt-2 grid gap-2" method="post" th:object="${exclusionRequest}" novalidate
+                                          th:action="${releasePath + '/changes/' + change.id + '/exclusion'}">
+                                        <label class="form-control">
+                                            <span class="label-text font-medium label-required" th:text="#{ui.changes.exclusionReason}">Why it will never ship</span>
+                                            <textarea name="reason" rows="2" maxlength="500" required class="textarea textarea-bordered textarea-sm w-full"
+                                                      th:classappend="${exclusionFailing and #fields.hasErrors('reason')} ? 'textarea-error'"
+                                                      th:attr="aria-invalid=${exclusionFailing and #fields.hasErrors('reason')} ? 'true' : null,aria-describedby=${exclusionFailing and #fields.hasErrors('reason')} ? |exclude-shipped-${change.id}-reason-error| : null"
+                                                      th:text="${exclusionFailing} ? *{reason} : #{ui.release.excludeShippedReason(${change.reference()},${first.reference},${first.version})}"></textarea>
+                                            <th:block th:if="${exclusionFailing}"><th:block th:replace="~{fragments/form :: fieldError('reason', |exclude-shipped-${change.id}-reason-error|)}"></th:block></th:block>
+                                        </label>
+                                        <div><button type="submit" class="btn btn-outline btn-sm" th:text="#{ui.release.excludeShipped}">Exclude: already shipped</button></div>
+                                    </form>
+                                </details>
+                            </div>
                         </th:block>
                         <p class="mt-4 text-xs text-slate-500" th:unless="${draft}" th:text="#{ui.release.returnToChange}">Return the release to draft to add or remove changes.</p>
                     </div>
@@ -356,35 +386,36 @@
                                                 : (${suggestion.addsBreaking} ? #{ui.release.foldTakesBreaking(${suggestion.codeReference},${suggestion.trackerReference})}
                                                 : #{ui.release.foldTakesSecurity(${suggestion.codeReference},${suggestion.trackerReference})})">
                                         Accepting marks #30 security, as OPS-7 is, and records that as the review of #30.</p>
-                                    <div class="mt-2 flex flex-wrap items-end gap-2">
-                                        <form method="post" th:action="${foldPath}">
-                                            <input type="hidden" name="codeChangeId" th:value="${suggestion.codeChangeId}">
-                                            <input type="hidden" name="decision" value="ACCEPT">
-                                            <input type="hidden" name="removal" value="REJECT">
-                                            <button type="submit" class="btn btn-primary btn-sm"
-                                                    th:text="#{ui.release.foldReject(${suggestion.trackerReference})}">Fold, and reject DBV-12 from this release</button>
-                                        </form>
-                                        <form method="post" th:action="${foldPath}">
-                                            <input type="hidden" name="codeChangeId" th:value="${suggestion.codeChangeId}">
-                                            <input type="hidden" name="decision" value="DISMISS">
-                                            <button type="submit" class="btn btn-ghost btn-sm" th:text="#{ui.release.foldDismiss}">Not the same work</button>
-                                        </form>
-                                    </div>
-                                    <form class="mt-3 grid gap-2" method="post" th:action="${foldPath}" th:object="${foldRequest}"
-                                          th:if="${viewer != null and viewer.admin}" novalidate>
+                                    <!--/* Amended 2026-11-30: either removal takes a reason, and the page says what each leaves. */-->
+                                    <form class="mt-3 grid gap-2" method="post" th:action="${foldPath}" th:object="${foldRequest}" novalidate
+                                          th:with="admin=${viewer != null and viewer.admin}">
                                         <input type="hidden" name="codeChangeId" th:value="${suggestion.codeChangeId}">
                                         <input type="hidden" name="decision" value="ACCEPT">
-                                        <input type="hidden" name="removal" value="EXCLUDE">
                                         <label class="form-control">
-                                            <span class="label-text" th:text="#{ui.release.foldReason(${suggestion.trackerReference})}">Why DBV-12 is excluded</span>
-                                            <textarea name="reason" rows="2" maxlength="500" class="textarea textarea-bordered textarea-sm w-full"
+                                            <span class="label-text font-medium label-required" th:text="#{ui.release.foldReason(${suggestion.trackerReference})}">Why DBV-12 leaves this release</span>
+                                            <textarea name="reason" rows="2" maxlength="500" required class="textarea textarea-bordered textarea-sm w-full"
+                                                      th:id="|fold-${suggestion.trackerChangeId}-${suggestion.codeChangeId}-reason|"
                                                       th:classappend="${failing and #fields.hasErrors('reason')} ? 'textarea-error'"
                                                       th:attr="aria-invalid=${failing and #fields.hasErrors('reason')} ? 'true' : null,aria-describedby=${failing and #fields.hasErrors('reason')} ? |fold-${suggestion.trackerChangeId}-reason-error| : null"
                                                       th:text="${failing} ? *{reason} : #{ui.release.foldReasonDefault(${suggestion.issueKey},${suggestion.codeReference})}"></textarea>
                                             <th:block th:if="${failing}"><th:block th:replace="~{fragments/form :: fieldError('reason', |fold-${suggestion.trackerChangeId}-reason-error|)}"></th:block></th:block>
                                         </label>
-                                        <div><button type="submit" class="btn btn-outline btn-sm"
-                                                     th:text="#{ui.release.foldExclude(${suggestion.trackerReference})}">Fold, and exclude DBV-12 from releases</button></div>
+                                        <ul class="list-disc pl-5 text-xs text-slate-600">
+                                            <li th:text="#{ui.release.foldRejectLeaves(${suggestion.trackerReference},${suggestion.codeReference})}">Reject keeps DBV-12 available to later releases, which mark it as shipped with #21.</li>
+                                            <li th:if="${admin}" th:text="#{ui.release.foldExcludeLeaves(${suggestion.trackerReference})}">Exclude means no release offers DBV-12 again.</li>
+                                        </ul>
+                                        <div class="flex flex-wrap gap-2">
+                                            <button type="submit" name="removal" value="EXCLUDE" class="btn btn-primary btn-sm" th:if="${admin}"
+                                                    th:text="#{ui.release.foldExclude(${suggestion.trackerReference})}">Fold, and exclude DBV-12 from releases</button>
+                                            <button type="submit" name="removal" value="REJECT" class="btn btn-sm"
+                                                    th:classappend="${admin} ? 'btn-outline' : 'btn-primary'"
+                                                    th:text="#{ui.release.foldReject(${suggestion.trackerReference})}">Fold, and reject DBV-12 from this release</button>
+                                        </div>
+                                    </form>
+                                    <form class="mt-2" method="post" th:action="${foldPath}">
+                                        <input type="hidden" name="codeChangeId" th:value="${suggestion.codeChangeId}">
+                                        <input type="hidden" name="decision" value="DISMISS">
+                                        <button type="submit" class="btn btn-ghost btn-sm" th:text="#{ui.release.foldDismiss}">Not the same work</button>
                                     </form>
                                 </li>
                             </ul>
@@ -498,6 +529,17 @@
                                    th:text="${fold == null} ? '' : (${fold.addsBreaking and fold.addsSecurity} ? #{ui.release.decisionFoldedBoth(${fold.issueKey})}
                                             : (${fold.addsBreaking} ? #{ui.release.decisionFoldedBreaking(${fold.issueKey})} : #{ui.release.decisionFoldedSecurity(${fold.issueKey})}))">
                                     Marked security when OPS-7 was folded in.</p>
+                                <!--/* Each tracker change folded into this one, by whom and why (amended 2026-11-30). */-->
+                                <p class="mt-2 text-sm text-slate-600" th:each="fold : ${release.foldsInto(change.id)}"
+                                   th:id="|folded-in-${fold.trackerChangeId}|"
+                                   th:with="why=${fold.reason != null} ? ${fold.reason} : #{ui.release.foldNoReason}"
+                                   th:text="${fold.evidence.name() == 'CHOSEN'} ? #{ui.release.foldedInChosen(${fold.issueKey},${fold.deciderName},${why})}
+                                            : #{ui.release.foldedIn(${fold.issueKey},${fold.deciderName},${why})}">
+                                    DBV-19 was folded in by Mai Tran, who chose this change: DBV-19 documents the S3 work of #27.</p>
+                                <!--/* ADR-0041, amended 2026-11-30: evidence only; it removes and blocks nothing. */-->
+                                <p class="mt-2 text-xs font-semibold" th:if="${change.placement.shipped()}" th:id="|review-shipped-${change.id}|">
+                                    <th:block th:each="shipped : ${change.placement.shippedWith}"><span th:text="#{ui.release.shippedWith(${change.reference()},${shipped.reference},${shipped.version})}">DBV-49: its work shipped in v1.3.0 with #65.</span> </th:block>
+                                </p>
 
                                 <details class="mt-3" th:if="${inReview or approved}" th:id="|summary-${change.id}|"
                                          th:with="summary=${change.neutralSummary},summaryFailing=${failingSummaryChangeId == change.id},
@@ -649,6 +691,47 @@
                                                 <th:block th:if="${decisionFailing and sentAction == 'EDIT'}"><th:block th:replace="~{fragments/form :: fieldError('note', |edit-${change.id}-note-error|)}"></th:block></th:block>
                                             </label>
                                             <div><button type="submit" class="btn btn-primary btn-sm" th:text="#{ui.release.saveClassification}">Save classification</button></div>
+                                        </form>
+                                    </details>
+                                    <!--/* ADR-0041, amended 2026-11-30: a reviewer folds a tracker change into a code change they choose. */-->
+                                    <details th:if="${inReview and release.tracker(change) and !#lists.isEmpty(release.codeChanges())}"
+                                             th:id="|fold-into-${change.id}|"
+                                             th:with="chosenFailing=${failingChosenFoldId == change.id},admin=${viewer != null and viewer.admin}"
+                                             th:open="${chosenFailing}">
+                                        <summary class="cursor-pointer text-sm font-semibold text-indigo-700" th:text="#{ui.release.foldIntoSummary}">Fold into…</summary>
+                                        <p class="mt-2 text-sm text-slate-600" th:text="#{ui.release.foldIntoCopy(${change.reference()})}">Choose the code change of this release that carries the work of DBV-19.</p>
+                                        <form class="mt-2 grid gap-2" method="post" th:action="${releasePath + '/folds'}" th:object="${chosenFoldRequest}" novalidate>
+                                            <input type="hidden" name="trackerChangeId" th:value="${change.id}">
+                                            <label class="form-control">
+                                                <span class="label-text font-medium" th:text="#{ui.release.foldIntoCode}">Code change</span>
+                                                <select name="codeChangeId" class="select select-bordered select-sm w-full" required
+                                                        th:id="|fold-into-${change.id}-code|">
+                                                    <option th:each="code : ${release.codeChanges()}" th:value="${code.id}"
+                                                            th:with="choice=${release.foldChoiceKey(change, code)},label=|${code.reference()} ${code.title}|"
+                                                            th:selected="${chosenFailing and chosenFoldRequest.codeChangeId == code.id}"
+                                                            th:text="${choice == null} ? ${label} : #{${choice}(${label})}">#27 docs: S3 storage guide</option>
+                                                </select>
+                                            </label>
+                                            <label class="form-control">
+                                                <span class="label-text font-medium label-required" th:text="#{ui.release.foldReason(${change.reference()})}">Why DBV-19 leaves this release</span>
+                                                <textarea name="reason" rows="2" maxlength="500" required class="textarea textarea-bordered textarea-sm w-full"
+                                                          th:id="|fold-into-${change.id}-reason|"
+                                                          th:classappend="${chosenFailing and #fields.hasErrors('reason')} ? 'textarea-error'"
+                                                          th:attr="aria-invalid=${chosenFailing and #fields.hasErrors('reason')} ? 'true' : null,aria-describedby=${chosenFailing and #fields.hasErrors('reason')} ? |fold-into-${change.id}-reason-error| : null"
+                                                          th:text="${chosenFailing} ? *{reason} : ''"></textarea>
+                                                <th:block th:if="${chosenFailing}"><th:block th:replace="~{fragments/form :: fieldError('reason', |fold-into-${change.id}-reason-error|)}"></th:block></th:block>
+                                            </label>
+                                            <ul class="list-disc pl-5 text-xs text-slate-600">
+                                                <li th:text="#{ui.release.foldIntoRejectLeaves(${change.reference()})}">Reject keeps DBV-19 available to later releases, which mark it as shipped with the code change you choose.</li>
+                                                <li th:if="${admin}" th:text="#{ui.release.foldExcludeLeaves(${change.reference()})}">Exclude means no release offers DBV-19 again.</li>
+                                            </ul>
+                                            <div class="flex flex-wrap gap-2">
+                                                <button type="submit" name="removal" value="EXCLUDE" class="btn btn-primary btn-sm" th:if="${admin}"
+                                                        th:text="#{ui.release.foldExclude(${change.reference()})}">Fold, and exclude DBV-19 from releases</button>
+                                                <button type="submit" name="removal" value="REJECT" class="btn btn-sm"
+                                                        th:classappend="${admin} ? 'btn-outline' : 'btn-primary'"
+                                                        th:text="#{ui.release.foldReject(${change.reference()})}">Fold, and reject DBV-19 from this release</button>
+                                            </div>
                                         </form>
                                     </details>
                                     <details>

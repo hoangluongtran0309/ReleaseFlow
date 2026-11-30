@@ -485,8 +485,9 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
 
 1. **Nháp.** Thêm những thay đổi đã xử lý xong, từng cái một hoặc bằng **Thêm tất cả**. Thay đổi
    còn cần review vẫn thêm được; phần review của release sẽ quyết định nó. Thay đổi mà quản trị
-   viên đã [loại khỏi release](changes.md#excluding-a-change-from-releases) không được đề xuất. Sửa phiên bản và bản
-   tóm tắt, bỏ bớt thay đổi, rồi bấm **Yêu cầu review**, việc này cần ít nhất một thay đổi.
+   viên đã [loại khỏi release](changes.md#excluding-a-change-from-releases) không được đề xuất.
+   **Thêm tất cả** bỏ ra thay đổi tracker có phần việc đã được phát hành, và nêu tên từng cái
+   (xem [Sau khi phát hành](#after-the-release)). Sửa phiên bản và bản tóm tắt, bỏ bớt thay đổi, rồi bấm **Yêu cầu review**, việc này cần ít nhất một thay đổi.
 2. **Đang review.** Danh sách thay đổi được cố định, chỉ trừ việc từ chối. Trên tab **Review**,
    mỗi thay đổi nhận một quyết định: **Duyệt đúng như hiển thị** xác nhận category, cờ phá vỡ
    tương thích và cờ bảo mật của nó, **Sửa phân loại** sửa lại chúng, và **Từ chối** bỏ thay đổi khỏi release
@@ -547,16 +548,20 @@ một **thay đổi mã** trong cùng release khi thay đổi mã có key của 
 [issue liên kết](sources.md#linked-issues) của nó, hoặc khi có người đã xác nhận hai thay đổi là
 [có thể trùng](changes.md#review-signals). Mỗi gợi ý nói rõ là trường hợp nào.
 
-Gợi ý chỉ là bằng chứng, và không có gì tự được gộp. Một thành viên chọn:
+Gợi ý chỉ là bằng chứng, và không có gì tự được gộp. Gộp cần một lý do, ReleaseFlow điền sẵn,
+như "`OPS-7` được theo dõi trong `#30`, thay đổi mang mục release note.", và có thể sửa; lý do
+được lưu cùng lần gộp. Một thành viên chọn:
 
-- **Gộp, và từ chối … khỏi release này** đưa thay đổi tracker ra khỏi release như một quyết
-  định review, nên nó lại dùng được cho release khác.
-- **Gộp, và loại … khỏi mọi release** (quản trị viên) loại thay đổi tracker khỏi mọi release,
-  với lý do ReleaseFlow điền sẵn, như "`OPS-7` được theo dõi trong `#30`, thay đổi mang mục
-  release note.", và có thể sửa. Xem
+- **Gộp, và loại … khỏi mọi release** (quản trị viên, là nút đầu tiên với họ) loại thay đổi
+  tracker khỏi mọi release, nên không release nào đưa ra nó nữa. Xem
   [Loại một thay đổi khỏi release](changes.md#excluding-a-change-from-releases).
-- **Không phải cùng một việc** bỏ qua gợi ý: cả hai thay đổi được giữ, và gợi ý không được đưa
-  ra lại trong release này.
+- **Gộp, và từ chối … khỏi release này** đưa thay đổi tracker ra khỏi release như một quyết
+  định review. Nó vẫn còn cho các release sau, nơi nó được đánh dấu là đã phát hành cùng thay
+  đổi mã (xem [Sau khi phát hành](#after-the-release)).
+- **Không phải cùng một việc** bỏ qua gợi ý: cả hai thay đổi được giữ, và không gợi ý nào cho
+  thay đổi tracker đó được đưa ra lại trong release này.
+
+Gợi ý nói trước mỗi cách bỏ ra để lại điều gì, trước khi bạn chọn.
 
 ![Gợi ý gộp trên tab Review của một release: sáu thay đổi tracker, mỗi cái gộp vào thay đổi mã nêu nó hoặc được một người xác nhận là trùng; gợi ý cho OPS-17 nói #67 sẽ thành bảo mật, và mỗi gợi ý có Gộp rồi từ chối, Không phải cùng một việc, và Gộp rồi loại kèm lý do điền sẵn](assets/release-notes/rn-14-folding.webp)
 
@@ -567,8 +572,19 @@ trở thành phá vỡ tương thích hoặc bảo mật khi thay đổi tracker
 như "Chấp nhận sẽ đánh dấu #30 là bảo mật, như OPS-7", và việc chấp nhận được ghi thành lần review
 của thay đổi mã và thành quyết định cho nó trong release, có nêu thay đổi đã được gộp. Thay đổi mã
 còn Unknown cần được phân loại trước: `400 invalid_fold_decision`. Mỗi gợi ý được quyết định một lần, ghi lại ai quyết định và lúc
-nào; release đưa về nháp vẫn giữ các quyết định của nó. Một cặp không có gì ràng buộc thì không
-được gợi ý: hãy từ chối hoặc loại thay đổi tracker bằng tay.
+nào; release đưa về nháp vẫn giữ các quyết định của nó. Mục của thay đổi mã trên tab Review nêu
+từng thay đổi tracker đã gộp vào nó, ai gộp và vì sao.
+
+Một cặp không có gì ràng buộc, như một story và pull request được viết riêng cho nó, thì không
+được gợi ý. **Gộp vào…** trên mục của thay đổi tracker cho người review chọn thay đổi mã trong
+release này mang phần việc của nó: cùng lý do và các cách bỏ ra, mọi bảo đảm ở trên, và bằng
+chứng được ghi là do người đó chọn. Mỗi lựa chọn nói trước nó sẽ thêm cờ nào, như "`#27` docs: S3
+storage guide: sẽ thành bảo mật". Một cặp đã được đánh dấu là không phải cùng một việc thì không
+gộp theo cách này được, nhưng thay đổi tracker vẫn có thể được gộp vào thay đổi mã khác. Nếu cặp
+đó có một gợi ý chưa được quyết định, chọn nó là quyết định gợi ý đó. ReleaseFlow không gợi ý
+theo một ngưỡng tương đồng thấp hơn: trong các release của dbvault, story và pull request viết
+riêng không đạt điểm cao hơn các phần việc khác nhau
+([ADR-0041](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)).
 
 ![#67 sau khi OPS-17 được gộp vào: quyết định của nó là Đã sửa bởi dbvault Lead, và nó được đánh dấu bảo mật khi gộp OPS-17 vào](assets/release-notes/rn-15-folded-decision.webp)
 
@@ -577,13 +593,18 @@ POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance
      {"tracker": "JIRA" | "LINEAR", "key", "status"}
 PUT  /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision
      {"codeChangeId", "decision": "ACCEPT" | "DISMISS", "removal": "REJECT" | "EXCLUDE", "reason"}
+POST /api/projects/{projectId}/releases/{releaseId}/folds
+     {"trackerChangeId", "codeChangeId", "removal": "REJECT" | "EXCLUDE", "reason"}
 ```
 
-Cả hai trả về release, với `linkedIssueRead` là `PENDING`, `RUNNING`, `SUCCEEDED` hoặc `FAILED`
+Cả ba trả về release, với `linkedIssueRead` là `PENDING`, `RUNNING`, `SUCCEEDED` hoặc `FAILED`
 (không có trước khi yêu cầu review), và liệt kê `linkedIssues` (mỗi mục có `tracker`, `key`,
 `recordedStatus`, `statusAtReview`, `read`, `status`, `open`, `accepted`, `accepterName` và
 `acceptedAt`), `foldingSuggestions` (mỗi mục có `addsBreaking` và `addsSecurity`) và
-`foldDecisions`. Quyết định do một lần gộp tạo ra nêu thay đổi tracker trong `foldedChangeId`.
+`foldDecisions` (mỗi mục có `evidence`: `LINKED_KEY`, `CONFIRMED_DUPLICATE` hoặc `CHOSEN`, và
+`reason` của nó; một lần từ chối ghi trước `V43` không có lý do). Quyết định do một lần gộp tạo
+ra nêu thay đổi tracker trong `foldedChangeId`. Một lần gộp và quyết định cho một gợi ý đều khoá
+release trước tiên.
 
 | Tình huống | Phản hồi |
 | --- | --- |
@@ -591,8 +612,39 @@ Cả hai trả về release, với `linkedIssueRead` là `PENDING`, `RUNNING`, `
 | Chấp nhận trạng thái của một issue mà không thay đổi nào của release liên kết | `404 linked_issue_not_found` |
 | Chấp nhận trạng thái khi release là bản nháp hoặc đã publish | `409 release_status_conflict` |
 | Quyết định một gợi ý không được đưa ra, hoặc đã được quyết định | `404 folding_suggestion_not_found` |
-| Chấp nhận mà không có `removal`, loại mà không có lý do, hoặc gộp thêm cờ vào một thay đổi Unknown | `400 invalid_fold_decision` |
+| Chấp nhận mà không có `removal`, gộp mà không có lý do (từ chối hay loại), hoặc gộp thêm cờ vào một thay đổi Unknown | `400 invalid_fold_decision` |
+| Gộp bằng tay một thay đổi không nằm trong release này, hoặc đã rời release | `400 invalid_fold_decision` |
+| Gộp bằng tay thứ không phải thay đổi Jira hoặc Linear vào thay đổi GitHub hoặc GitLab | `400 invalid_fold_decision` |
+| Gộp bằng tay một cặp đã được đánh dấu là không phải cùng một việc | `400 invalid_fold_decision` |
+| Gộp bằng tay khi một trong hai thay đổi đang xử lý | `409 change_processing` |
+| Gộp khi release không ở trạng thái đang review | `409 release_status_conflict` |
 | Thành viên thực hiện loại | `403` |
+
+#### Sau khi phát hành {#after-the-release}
+
+Một lần gộp từ chối để thay đổi tracker vẫn còn để thêm, còn thay đổi mã của nó được phát hành
+cùng release. Một release sau đánh dấu thay đổi đó trong **Thay đổi có thể thêm** và trong danh
+sách của chính nó: "`DBV-49`: phần việc của nó đã được phát hành trong v1.3.0 cùng `#65`." Phần
+việc đã được phát hành khi một thay đổi mã của một release đã publish liệt kê key của thay đổi
+tracker, từ cùng công cụ theo dõi, trong số issue liên kết của nó (một lần gộp được chấp nhận sẽ
+thêm key đó), hoặc khi có người đã xác nhận hai thay đổi là trùng. Dấu này đọc dữ liệu đã lưu,
+không gọi công cụ theo dõi nào, và chỉ là bằng chứng: nó không bỏ ra hay chặn điều gì.
+
+- **Thêm tất cả** bỏ ra thay đổi như vậy và nói rõ: "Đã bỏ ra 4 thay đổi tracker có phần việc đã
+  được phát hành: DBV-49 (#65, v1.3.0), …". Thay đổi tracker có một thay đổi mã khác nằm trong
+  release này, hoặc trong số các thay đổi được thêm, vẫn được thêm, để gợi ý gộp của nó được đưa
+  ra. Thêm một thay đổi theo tên vẫn thêm nó như trước.
+- **Loại: đã phát hành** (quản trị viên) loại một thay đổi còn có thể thêm, với lý do ReleaseFlow
+  điền sẵn, như "`DBV-49` đã được phát hành trong v1.3.0 cùng `#65`, thay đổi mang mục release
+  note của nó.". Thay đổi nằm trong release phải được bỏ ra hoặc từ chối trước, vì một thay đổi
+  đã bị loại thì không nằm trong release nào.
+- [Hộp thay đổi](changes.md#where-a-change-went) nói một thay đổi nằm trong release nào, và từng
+  lần gộp đã đưa một thay đổi tracker ra khỏi một release.
+
+`GET …/available-changes`, `changes` của một release và API thay đổi trả về `shippedWith` của mỗi
+thay đổi: một danh sách `changeId`, `reference`, `releaseId` và `version`, rỗng với thay đổi mã và
+với thay đổi tracker có phần việc chưa được phát hành.
+
 
 Trước khi publish, một release có thể được đặt lịch hoặc bỏ lịch, đưa về nháp (từ trạng thái
 đang review hoặc đã duyệt; việc này xoá các quyết định và lần duyệt nhưng không xoá các lần

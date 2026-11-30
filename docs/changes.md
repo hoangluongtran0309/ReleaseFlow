@@ -130,6 +130,23 @@ source that has one. A disconnected source's changes stay in the inbox.
 
 ![Filtering the Change Inbox to the changes whose context was judged insufficient](assets/changes/c-4-context-filter.webp)
 
+### Where a change went
+
+A card names the release its change is in, by version and status, linked to it, such as
+"In v1.4.0 (Draft)". A change is in at most one release. A tracker change that a fold took
+out of a release names each such fold: the code change it was folded into, the release, how it
+left ("rejected from it, so it stays available", or "excluded from releases"), who decided it
+and when, and the reason they gave. A reject recorded before `V43` has no reason, and the card
+says "no reason recorded" rather than give it one. See
+[Folding a tracker change into its code change](release-notes.md#folding-a-tracker-change-into-its-code-change).
+
+Every change the changes API returns carries the same: `release` (`id`, `version`, `status`),
+or `null` when it is in none; `folds`, each with `releaseId`, `version`, `codeChangeId`,
+`codeReference`, `removal` (`REJECTED` or `EXCLUDED`), `reason`, `deciderName`, and
+`decidedAt`, oldest first; and `shippedWith`, the published code changes that already carry a
+tracker change's work (see [After the release](release-notes.md#after-the-release)). They are
+read from stored data and change nothing.
+
 ## AI classification and summaries
 
 AI is optional. To enable it, choose one provider and give it a key and a

@@ -13,8 +13,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A person's decision on a suggestion to fold a tracker change into a code change of the same
- * release (ADR-0041), recorded once per tracker change and release.
+ * A person's decision to fold a tracker change into a code change of the same release
+ * (ADR-0041): on a suggestion, or of their own choosing ({@code CHOSEN}, amended 2026-11-30).
+ * One per pair, and at most one acceptance per tracker change and release.
  */
 @Entity
 @Table(name = "release_fold_decisions")
@@ -22,7 +23,7 @@ import java.util.UUID;
 class ReleaseFoldDecision {
 
     enum Evidence {
-        LINKED_KEY, CONFIRMED_DUPLICATE
+        LINKED_KEY, CONFIRMED_DUPLICATE, CHOSEN
     }
 
     enum Decision {
@@ -41,7 +42,8 @@ class ReleaseFoldDecision {
     @Column(name = "tracker_change_id")
     private UUID trackerChangeId;
 
-    @Column(name = "code_change_id", nullable = false)
+    @Id
+    @Column(name = "code_change_id")
     private UUID codeChangeId;
 
     @Column(name = "organization_id", nullable = false)
@@ -124,11 +126,19 @@ class ReleaseFoldDecision {
         return trackerChangeId;
     }
 
-    record Key(UUID releaseId, UUID trackerChangeId) implements Serializable {
+    UUID getCodeChangeId() {
+        return codeChangeId;
+    }
+
+    Decision getDecision() {
+        return decision;
+    }
+
+    record Key(UUID releaseId, UUID trackerChangeId, UUID codeChangeId) implements Serializable {
 
         // JPA instantiates id classes reflectively.
         Key() {
-            this(null, null);
+            this(null, null, null);
         }
     }
 }
