@@ -332,12 +332,14 @@ release_linked_issues (V35; each linked issue of a release as of its review)
   status, status_category (open | done), read_at (together; null until read)
   accepted_status, accepted_by (composite FK -> app_users), accepter_name, accepted_at (together)
 
-release_fold_decisions (V35; once per release and tracker change)
-  release_id + tracker_change_id (PK); FK -> releases, ON DELETE CASCADE
+release_fold_decisions (V35; once per release and pair since V43, one ACCEPTED per release
+                        and tracker change: unique partial index)
+  release_id + tracker_change_id + code_change_id (PK, V43); FK -> releases, ON DELETE CASCADE
   tracker_change_id, code_change_id (composite FKs -> changes; never equal)
-  evidence (LINKED_KEY | CONFIRMED_DUPLICATE), issue_key
+  evidence (LINKED_KEY | CONFIRMED_DUPLICATE | CHOSEN, V43), issue_key
   decision (ACCEPTED | DISMISSED); removal (REJECTED | EXCLUDED) exactly when ACCEPTED;
-  reason exactly when EXCLUDED
+  no reason on a dismissal, a reason on every EXCLUDED; a reason on every ACCEPTED row written
+  since V43 (a NOT VALID check: the rejects recorded before keep none)
   adds_breaking, adds_security (V36; only on ACCEPTED: the flags the fold added)
   decided_by (composite FK -> app_users), decider_name, decided_at
 
@@ -1176,7 +1178,9 @@ and `reviewed`.
 `ChangeExclusionService` records an administrator's decision that a change never
 ships, on the change itself (`excluded_by`, `excluder_name`, `excluded_at`,
 `exclusion_reason`, V29), and takes it back by clearing them; see
-[ADR-0033](adr/0033-change-exclusion.md). It locks the change row
+[ADR-0033](adr/0033-change-exclusion.md). It refuses anyone but an administrator itself,
+besides the URL rule, since the release page's **Exclude: already shipped** calls it too
+(ADR-0041, amended 2026-11-30). It locks the change row
 (`PESSIMISTIC_WRITE`), refuses a processing change, an excluded one, and one that any
 `release_changes` row holds, and never touches the classification or the review.
 `ChangeInboxService.releasableChanges` leaves excluded changes out, so neither the
@@ -1207,7 +1211,7 @@ checks and the service checks the release's changes and decisions.
 | Edit summary or upgrade guide | `DRAFT`, `IN_REVIEW`, `APPROVED` | once approved, the count of a re-translation beyond the summary echoed |
 | Remove a change (reject during review) | `DRAFT`, `IN_REVIEW` | |
 | Request review | `DRAFT` | at least one change; queues a read of its linked issues |
-| Accept a linked issue's status, decide a folding suggestion | `IN_REVIEW` (an acceptance also `APPROVED`) | an issue or suggestion of this release |
+| Accept a linked issue's status, decide a folding suggestion, fold by hand | `IN_REVIEW` (an acceptance also `APPROVED`) | an issue or suggestion of this release; a tracker and a code change of it |
 | Record a decision | `IN_REVIEW` | a change of this release |
 | Approve (writes the audience notes) | `IN_REVIEW` | a decision on every change |
 | Edit a change's summary | `IN_REVIEW`, `APPROVED` | a change of this release |
@@ -1335,6 +1339,23 @@ publication.
   non-blank reason), then records the decision. An issue the fold added queues the
   release's read again; a claim takes only the issues with no read at this review, so a
   retry or a fold asks the tracker for what is missing and nothing else.
+- **A fold takes a reason, and a reviewer may choose it** (ADR-0041, amended 2026-11-30).
+  `ReleaseService.accept` is the one acceptance both paths share, and refuses a reject or
+  an exclude without a reason. `chooseFold` (`POST …/folds`) takes the release lock, checks
+  that both changes are in the release, a tracker change and a code change, neither
+  processing, and not a pair a person dismissed; it decides a pending suggestion of that
+  pair with its own evidence, and otherwise records `CHOSEN`. A dismissal still ends a
+  tracker change's suggestions, since `foldingSuggestions` skips any tracker change with a
+  decision.
+- **Where a change went.** `ChangePlacements` (in `change`) reads, with two native queries
+  scoped by Organization and Project, each change's release (`release_changes` joined to
+  `releases`) and each accepted fold, and computes `shippedWith`: the code changes of
+  published releases that list a tracker change's key from its own tracker, or that a
+  confirmed duplicate pairs with it. It calls no provider and decides nothing. The changes
+  API, the Inbox, `available-changes`, and every `ReleaseView` place their changes through
+  it; `ChangeView.placement` is unwrapped into `release`, `folds`, and `shippedWith`.
+  `addChangesReporting` leaves out of `allAvailable` each tracker change with `shippedWith`
+  that no code change of the release, or among those added, holds, and the page names them.
 
 ## Audiences and release notes
 

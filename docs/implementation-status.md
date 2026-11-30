@@ -782,6 +782,28 @@ where it first appears; ADRs are linked from the slice they record.
     published release's notes cannot be written.
 - The review history of a change, #114's other part, is #143.
 
+### Folds after the release, and without evidence (V43)
+
+- [ADR-0041, amended 2026-11-30](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)
+  (#110, #74), with Flyway `V43`:
+  - a fold that rejects takes a reason, as one that excludes does: `400
+    invalid_fold_decision` without one, and a `NOT VALID` check from `V43` on, so the
+    rejects recorded before keep none and say "no reason recorded"; the suggestion says
+    what each removal leaves, and an administrator's first button excludes;
+  - a tracker change whose work shipped with a published code change, by a stored key
+    from its own tracker or a confirmed duplicate, is marked in **Available changes** and
+    in the release's own list, with **Exclude: already shipped** for administrators; the
+    changes API returns it as `shippedWith`;
+  - **Add all available** leaves such a change out unless a code change of the release, or
+    among those added, holds it, and the page names each one left out;
+  - an Inbox card names its change's release and each fold that took it out of one, and
+    the changes API returns `release` and `folds`;
+  - **Fold into…** on a tracker change of a release in review, and `POST …/folds`: a
+    reviewer chooses the code change, with every guarantee of an accepted suggestion and
+    the evidence `CHOSEN`; a pair dismissed as not the same work is refused; one decision
+    per pair, and one acceptance per release and tracker change; both fold paths take the
+    release lock first.
+
 ## In progress
 
 Nothing is in progress.
@@ -799,8 +821,8 @@ deliberately deferred list below, one reviewed slice at a time.
   Server or Data Center), Jira webhooks, and automatic AI retries.
 - GitLab group-level webhooks, Linear projects and cycles, linked context from
   more than one Jira source or Linear team per Project, Jira issue types and
-  statuses as classification signals, a reviewer's own "fold into…" action for a pair
-  nothing ties together, and queues or retries for work other than
+  statuses as classification signals, folding suggestions from a lower, release-scoped
+  similarity (ADR-0041, amended 2026-11-30), and queues or retries for work other than
   enrichment, imports, polls, translation, glossary syncs, reads at review, and the
   automation outbox and actions.
 - Validating a repository with GitHub when it is connected, recognising a renamed or

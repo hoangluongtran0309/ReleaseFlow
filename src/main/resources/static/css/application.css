@@ -198,6 +198,8 @@
     .label-text { @apply text-sm; color: var(--rf-text); }
     .label-text-alt { @apply text-xs; color: var(--rf-text-muted); }
     .field-error { @apply text-xs font-medium text-red-600; }
+    /* On a muted panel red-600 falls below 4.5:1 (4.41 on --rf-surface-muted); red-700 is 5.91. */
+    .subtle-panel .field-error { @apply text-red-700; }
     /* A required field says so beside its label. The mark is drawn, not read: the
        control's own required state already tells a screen reader, so the mark's
        alternative text is empty. */

@@ -125,6 +125,23 @@ nối** — bên cạnh [import lịch sử](sources.md#history-import) của m�
 
 ![Lọc Change Inbox để chỉ còn các thay đổi bị đánh giá là thiếu context](assets/changes/c-4-context-filter.webp)
 
+### Thay đổi đã đi đâu {#where-a-change-went}
+
+Một thẻ nêu release mà thay đổi của nó đang nằm trong, theo phiên bản và trạng thái, có liên kết
+tới release đó, như "Trong v1.4.0 (Nháp)". Một thay đổi nằm trong tối đa một release. Một thay đổi
+tracker đã được một lần gộp đưa ra khỏi một release nêu từng lần gộp như vậy: thay đổi mã mà nó
+được gộp vào, release, cách nó rời đi ("bị từ chối khỏi release đó, nên vẫn còn để thêm", hoặc
+"bị loại khỏi mọi release"), ai quyết định và lúc nào, và lý do họ đưa ra. Một lần từ chối ghi
+trước `V43` không có lý do, và thẻ ghi "không ghi lý do" chứ không gán cho nó một lý do. Xem
+[Gộp thay đổi tracker vào thay đổi mã](release-notes.md#folding-a-tracker-change-into-its-code-change).
+
+Mọi thay đổi mà API thay đổi trả về đều mang cùng thông tin: `release` (`id`, `version`,
+`status`), hoặc `null` khi nó không nằm trong release nào; `folds`, mỗi mục có `releaseId`,
+`version`, `codeChangeId`, `codeReference`, `removal` (`REJECTED` hoặc `EXCLUDED`), `reason`,
+`deciderName` và `decidedAt`, cũ nhất trước; và `shippedWith`, các thay đổi mã đã publish mang
+phần việc của một thay đổi tracker (xem [Sau khi phát hành](release-notes.md#after-the-release)).
+Chúng được đọc từ dữ liệu đã lưu và không thay đổi gì.
+
 ## Phân loại và tóm tắt bằng AI {#ai-classification-and-summaries}
 
 AI không bắt buộc. Để bật nó, chọn một nhà cung cấp và cung cấp key cùng model trước khi khởi

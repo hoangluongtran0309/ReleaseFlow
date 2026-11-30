@@ -336,7 +336,9 @@ which "Not decided here" left open (#74).
   narratives) send the change's stored linked issues. After a fold, a chosen one included,
   they carry the folded issue, as they already do after an accepted suggestion. No replay
   starts either today.
-- **No request is added.** A chosen fold adds the one tracker read at review of section 4 of the decision above.
+- **No AI or DeepL request is added.** A chosen fold adds one tracker read at review
+  (section 4 of the decision above), for the issue it moves onto the code change, as an
+  accepted suggestion does.
 - **One migration, `V43`.**
   - `release_fold_decisions.evidence` allows `CHOSEN`.
   - Its key becomes (release, tracker change, code change), with a unique partial index
@@ -353,8 +355,9 @@ which "Not decided here" left open (#74).
     ever runs `VALIDATE CONSTRAINT` on it, since it would fail on those rows.
   - An update of an old row is checked like a new row, so an old reject could only be
     changed by giving it a reason. Nothing changes one: ReleaseFlow only inserts fold
-    decisions, each decided once (section 3 of the decision above), and `V43` rewrites no
-    row, because changing the key checks no constraint.
+    decisions, each decided once (section 3 of the decision above). Building `V43`'s new key
+    and partial index reads every row to check that each is unique, which they are, but
+    `V43` rewrites no row, so it never checks the `NOT VALID` rule on the old ones.
   - A `pg_dump` keeps the constraint `NOT VALID` and adds it after the data, so a copy of
     the lab restores with its four rejects as they are.
   - Nothing else is stored. The shipped mark, the left-out count, and the Inbox card are

@@ -163,6 +163,17 @@ public class ReleaseApiController {
         return releaseService.decideFold(principal, projectId, releaseId, trackerChangeId, request);
     }
 
+    // ADR-0041, amended 2026-11-30: a reviewer folds a tracker change into a code change they chose.
+    @PostMapping("/releases/{releaseId}/folds")
+    ReleaseView chooseFold(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId,
+            @Valid @RequestBody ChosenFoldRequest request
+    ) {
+        return releaseService.chooseFold(principal, projectId, releaseId, request);
+    }
+
     @PostMapping("/releases/{releaseId}/approve")
     ReleaseView approve(
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
