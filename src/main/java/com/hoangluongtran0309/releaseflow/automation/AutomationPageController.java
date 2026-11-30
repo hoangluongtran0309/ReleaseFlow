@@ -99,7 +99,7 @@ public class AutomationPageController {
             return render(principal, null, 0, model);
         }
         return save(principal, null, request, bindingResult, model, response, redirect,
-                () -> ruleService.create(principal.organizationId(), request));
+                () -> ruleService.create(principal, request));
     }
 
     @PostMapping("/automation/{ruleId}")
@@ -117,7 +117,7 @@ public class AutomationPageController {
             return render(principal, ruleService.get(principal.organizationId(), ruleId), 0, model);
         }
         return save(principal, ruleId, request, bindingResult, model, response, redirect,
-                () -> ruleService.update(principal.organizationId(), ruleId, request));
+                () -> ruleService.update(principal, ruleId, request));
     }
 
     /**
@@ -133,7 +133,7 @@ public class AutomationPageController {
             HttpServletResponse response
     ) {
         return save(principal, ruleId, null, null, model, response, redirect,
-                () -> ruleService.rotateWebhookSecret(principal.organizationId(), ruleId));
+                () -> ruleService.rotateWebhookSecret(principal, ruleId));
     }
 
     /** Answers what a schedule would do next, without keeping anything. */
@@ -170,7 +170,7 @@ public class AutomationPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "ui.automation.enabled",
-                () -> ruleService.enable(principal.organizationId(), ruleId));
+                () -> ruleService.enable(principal, ruleId));
     }
 
     @PostMapping("/automation/{ruleId}/disable")
@@ -182,7 +182,7 @@ public class AutomationPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "ui.automation.disabled",
-                () -> ruleService.disable(principal.organizationId(), ruleId));
+                () -> ruleService.disable(principal, ruleId));
     }
 
     @PostMapping("/automation/{ruleId}/archive")
@@ -194,7 +194,7 @@ public class AutomationPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "ui.automation.archived", () -> {
-            ruleService.archive(principal.organizationId(), ruleId);
+            ruleService.archive(principal, ruleId);
             return null;
         });
     }
@@ -322,7 +322,7 @@ public class AutomationPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "ui.automation.retried",
-                () -> runService.retry(principal.organizationId(), runId, request.isConfirmUnknown()));
+                () -> runService.retry(principal, runId, request.isConfirmUnknown()));
     }
 
     @PostMapping("/automation/runs/{runId}/cancel")
@@ -334,7 +334,7 @@ public class AutomationPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "ui.automation.cancelled",
-                () -> runService.cancel(principal.organizationId(), runId));
+                () -> runService.cancel(principal, runId));
     }
 
     /**

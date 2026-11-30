@@ -1,6 +1,5 @@
 package com.hoangluongtran0309.releaseflow.release;
 
-import com.hoangluongtran0309.releaseflow.account.AppUserRole;
 import com.hoangluongtran0309.releaseflow.account.OutputLanguageService;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
@@ -34,7 +33,6 @@ import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -673,8 +671,8 @@ public class ReleaseService {
         ReleaseFoldDecision.Removal removal = requested == FoldDecisionRequest.Removal.EXCLUDE
                 ? ReleaseFoldDecision.Removal.EXCLUDED
                 : ReleaseFoldDecision.Removal.REJECTED;
-        if (removal == ReleaseFoldDecision.Removal.EXCLUDED && person.role() != AppUserRole.ADMIN) {
-            throw new AccessDeniedException("Only an administrator excludes a change from releases.");
+        if (removal == ReleaseFoldDecision.Removal.EXCLUDED) {
+            person.requireAdministrator();
         }
         if (reason == null || reason.isBlank()) {
             throw new InvalidFoldDecisionException("error.invalid_fold_decision.reasonRequired");

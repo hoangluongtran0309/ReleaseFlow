@@ -29,6 +29,6 @@ public class OutputLanguageApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @Valid @RequestBody OutputLanguageRequest request
     ) {
-        return outputLanguageService.change(principal.organizationId(), request.getOutputLanguage());
+        return outputLanguageService.change(principal, request.getOutputLanguage());
     }
 }

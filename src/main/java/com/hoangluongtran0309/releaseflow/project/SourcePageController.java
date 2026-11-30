@@ -81,7 +81,7 @@ public class SourcePageController {
             RedirectAttributes redirect
     ) {
         try {
-            sourceService.disconnect(principal.organizationId(), principal.userId(), projectId, sourceId);
+            sourceService.disconnect(principal, projectId, sourceId);
             UiNotice.flash(redirect, UiNotice.success("ui.source.disconnectedNotice"));
         } catch (SourceLifecycleException exception) {
             UiNotice.flash(redirect, UiNotice.error(exception));
@@ -102,7 +102,7 @@ public class SourcePageController {
         if (!bindingResult.hasErrors()) {
             try {
                 IntegrationSourceCreated reconnected =
-                        sourceService.reconnect(principal.organizationId(), projectId, sourceId, request);
+                        sourceService.reconnect(principal, projectId, sourceId, request);
                 response.setHeader("Cache-Control", CacheControl.noStore().getHeaderValue());
                 model.addAttribute("source", reconnected);
                 model.addAttribute("reconnected", true);
@@ -143,7 +143,7 @@ public class SourcePageController {
             HttpServletResponse response
     ) {
         try {
-            IntegrationSourceCreated rotated = sourceService.generateSecret(principal.organizationId(), projectId, sourceId);
+            IntegrationSourceCreated rotated = sourceService.generateSecret(principal, projectId, sourceId);
             response.setHeader("Cache-Control", CacheControl.noStore().getHeaderValue());
             model.addAttribute("source", rotated);
             return "source-secret";
@@ -167,7 +167,7 @@ public class SourcePageController {
     ) {
         if (!bindingResult.hasErrors()) {
             try {
-                sourceService.replaceSecret(principal.organizationId(), projectId, sourceId, request);
+                sourceService.replaceSecret(principal, projectId, sourceId, request);
                 UiNotice.flash(redirect, UiNotice.success("ui.source.secretSaved"));
                 return "redirect:/projects/" + projectId + "/sources/" + sourceId;
             } catch (SourceCredentialInvalidException exception) {

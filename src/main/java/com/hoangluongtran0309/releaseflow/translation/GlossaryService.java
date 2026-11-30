@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.translation;
 
+import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,8 +97,11 @@ public class GlossaryService {
      *                                   pass {@value #MAX_ENTRIES} entries
      */
     @Transactional
-    public List<KeptTermView> addKeptTerms(UUID organizationId, UUID administratorId, String administratorName,
-                                           KeptTermsRequest request) {
+    public List<KeptTermView> addKeptTerms(ReleaseFlowPrincipal administrator, KeptTermsRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
+        UUID administratorId = administrator.userId();
+        String administratorName = administrator.displayName();
         List<String> terms = List.copyOf(new LinkedHashSet<>(request.getTerms()));
         keptTermRepository.findAllByOrganizationIdAndTermIn(organizationId, terms).stream()
                 .findFirst()
@@ -115,7 +119,9 @@ public class GlossaryService {
     }
 
     @Transactional
-    public void deleteKeptTerm(UUID organizationId, UUID termId) {
+    public void deleteKeptTerm(ReleaseFlowPrincipal administrator, UUID termId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         keptTermRepository.delete(keptTermRepository.findByIdAndOrganizationId(termId, organizationId)
                 .orElseThrow(GlossaryTermNotFoundException::new));
     }
@@ -127,8 +133,11 @@ public class GlossaryService {
      *                                   glossary is full
      */
     @Transactional
-    public FixedTranslationView addTranslation(UUID organizationId, UUID administratorId, String administratorName,
-                                               FixedTranslationRequest request) {
+    public FixedTranslationView addTranslation(ReleaseFlowPrincipal administrator, FixedTranslationRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
+        UUID administratorId = administrator.userId();
+        String administratorName = administrator.displayName();
         if (translationRepository.existsByOrganizationIdAndSourceLanguageAndTargetLanguageAndSourceTerm(
                 organizationId, request.getSourceLanguage(), request.getTargetLanguage(), request.getSourceTerm())) {
             throw GlossaryConflictException.taken(request.getSourceTerm());
@@ -147,7 +156,9 @@ public class GlossaryService {
     }
 
     @Transactional
-    public void deleteTranslation(UUID organizationId, UUID translationId) {
+    public void deleteTranslation(ReleaseFlowPrincipal administrator, UUID translationId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         translationRepository.delete(translationRepository.findByIdAndOrganizationId(translationId, organizationId)
                 .orElseThrow(GlossaryTermNotFoundException::new));
     }

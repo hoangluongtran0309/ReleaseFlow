@@ -41,7 +41,9 @@ public class OutputLanguageService {
     }
 
     @Transactional
-    public OutputLanguageSettings change(UUID organizationId, String value) {
+    public OutputLanguageSettings change(ReleaseFlowPrincipal administrator, String value) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         OutputLanguage outputLanguage = OutputLanguage.parse(value);
         find(organizationId).changeOutputLanguage(outputLanguage);
         return settings(outputLanguage);

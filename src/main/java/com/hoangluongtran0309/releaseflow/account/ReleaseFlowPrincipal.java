@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.account;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -52,6 +53,18 @@ public final class ReleaseFlowPrincipal implements UserDetails {
 
     public AppUserRole role() {
         return role;
+    }
+
+    /**
+     * Refuses anyone but an administrator, as the URL rule does, so an administrator-only write
+     * holds wherever it is called from (#159). The refusal travels to the security filter's
+     * access-denied handler, so a member gets exactly what the URL rule gives: 403
+     * {@code access_denied} from the API, the forbidden page in a browser.
+     */
+    public void requireAdministrator() {
+        if (role != AppUserRole.ADMIN) {
+            throw new AccessDeniedException("Administrator role required.");
+        }
     }
 
     @Override

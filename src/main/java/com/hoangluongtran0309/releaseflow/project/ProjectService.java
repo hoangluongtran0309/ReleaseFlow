@@ -76,6 +76,7 @@ public class ProjectService {
             UUID projectId,
             ProjectContextRequest request
     ) {
+        administrator.requireAdministrator();
         Project project = find(administrator.organizationId(), projectId);
         project.replaceContext(request.getContext(), administrator.userId(), administrator.displayName(), clock.instant());
         return contextView(projectRepository.saveAndFlush(project));

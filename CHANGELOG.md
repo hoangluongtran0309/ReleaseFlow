@@ -122,6 +122,16 @@ section into the version's entry, and the GitHub release is written from it.
   most stayed the same byte for byte, because each went through translating and back
   ([ADR-0047](docs/adr/0047-editing-an-approved-release.md), [#114](https://github.com/hoangluongtran0309/ReleaseFlow/issues/114)).
 
+### Security
+
+- Every administrator-only write now refuses a member in its own service, besides its URL rule:
+  audiences, release languages, categories and category suggestions, the glossary, sources and
+  their imports, sensitive paths, Project context, the output language, the Organization's slug,
+  automation rules and runs, and excluding a change. Until now most of them relied on the URL
+  rule alone, so a new page or path reaching one of them would have let a member make the
+  change. A member still gets the same `403 access_denied` and the same page as before
+  ([#159](https://github.com/hoangluongtran0309/ReleaseFlow/issues/159)).
+
 ## [1.3.1] - 2026-11-20
 
 ### Fixed

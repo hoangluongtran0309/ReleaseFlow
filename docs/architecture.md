@@ -51,8 +51,15 @@ by URL rule, for the pages and their REST counterparts alike:
 - writing the release note languages, the output language, and the slug;
 - all of automation (`/automation/**`, `/api/automation/**`).
 
-`InvitationService` and `MemberService` check the principal's role again. Every other
-authenticated path is open to members.
+Every write those paths reach checks the role again in its own service, first, through
+`ReleaseFlowPrincipal.requireAdministrator()` (#159), so it holds whatever page or path
+calls it. A method that took an Organization ID takes the principal and reads the
+Organization from it. The refusal is an `AccessDeniedException` that no controller advice
+handles, so it reaches the security filter's `ApiAccessDeniedHandler` exactly as the URL
+rule's refusal does: `403 access_denied` from the API, the forbidden page in a browser.
+Reads stay with the URL rule, since some of them, such as the audience list, also serve
+member pages. A refusal to exclude in a fold, and a note correction, use the same check.
+Every other authenticated path is open to members.
 
 `InvitationService` issues a 32-byte base64url token, stores only its SHA-256
 hash, and returns the raw token once with `Cache-Control: no-store`. An

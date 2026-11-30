@@ -57,14 +57,13 @@ public class GlossaryApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @Valid @RequestBody KeptTermsRequest request
     ) {
-        List<KeptTermView> added = glossaryService.addKeptTerms(principal.organizationId(), principal.userId(),
-                principal.displayName(), request);
+        List<KeptTermView> added = glossaryService.addKeptTerms(principal, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(added);
     }
 
     @DeleteMapping("/api/glossary/kept-terms/{termId}")
     ResponseEntity<Void> deleteKeptTerm(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID termId) {
-        glossaryService.deleteKeptTerm(principal.organizationId(), termId);
+        glossaryService.deleteKeptTerm(principal, termId);
         return ResponseEntity.noContent().build();
     }
 
@@ -73,8 +72,7 @@ public class GlossaryApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @Valid @RequestBody FixedTranslationRequest request
     ) {
-        FixedTranslationView added = glossaryService.addTranslation(principal.organizationId(), principal.userId(),
-                principal.displayName(), request);
+        FixedTranslationView added = glossaryService.addTranslation(principal, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(added);
     }
 
@@ -83,7 +81,7 @@ public class GlossaryApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @PathVariable UUID translationId
     ) {
-        glossaryService.deleteTranslation(principal.organizationId(), translationId);
+        glossaryService.deleteTranslation(principal, translationId);
         return ResponseEntity.noContent().build();
     }
 }

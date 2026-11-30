@@ -3,7 +3,6 @@ package com.hoangluongtran0309.releaseflow.account;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,7 +70,7 @@ public class InvitationService {
 
     @Transactional(readOnly = true)
     public List<MemberView> members(ReleaseFlowPrincipal admin) {
-        requireAdmin(admin);
+        admin.requireAdministrator();
         return appUserRepository.findAllByOrganizationIdAndRemovedAtIsNullOrderByCreatedAtAscIdAsc(admin.organizationId())
                 .stream()
                 .map(user -> new MemberView(
@@ -86,7 +85,7 @@ public class InvitationService {
 
     @Transactional(readOnly = true)
     public List<InvitationView> invitations(ReleaseFlowPrincipal admin) {
-        requireAdmin(admin);
+        admin.requireAdministrator();
         Instant now = clock.instant();
         Map<UUID, String> names = appUserRepository
                 .findAllByOrganizationIdOrderByCreatedAtAscIdAsc(admin.organizationId())
@@ -107,13 +106,13 @@ public class InvitationService {
 
     @Transactional
     public IssuedInvitation invite(ReleaseFlowPrincipal admin, InvitationRequest request) {
-        requireAdmin(admin);
+        admin.requireAdministrator();
         return issue(admin, EmailAddress.canonicalize(request.getEmail()), clock.instant());
     }
 
     @Transactional
     public IssuedInvitation reissue(ReleaseFlowPrincipal admin, UUID invitationId) {
-        requireAdmin(admin);
+        admin.requireAdministrator();
         Instant now = clock.instant();
         OrganizationInvitation current = find(admin, invitationId);
         if (current.isUsable(now)) {
@@ -127,7 +126,7 @@ public class InvitationService {
 
     @Transactional
     public void revoke(ReleaseFlowPrincipal admin, UUID invitationId) {
-        requireAdmin(admin);
+        admin.requireAdministrator();
         Instant now = clock.instant();
         OrganizationInvitation invitation = find(admin, invitationId);
         if (invitation.isUsable(now)) {
@@ -229,10 +228,4 @@ public class InvitationService {
         return Optional.of(InvitationToken.hash(rawToken));
     }
 
-    // Defense in depth: the URL rules already restrict these operations to administrators.
-    private static void requireAdmin(ReleaseFlowPrincipal principal) {
-        if (principal.role() != AppUserRole.ADMIN) {
-            throw new AccessDeniedException("Administrator role required.");
-        }
-    }
 }
