@@ -106,12 +106,21 @@ for (const language of ['en', 'vi']) {
       const exclude = page.locator('details[id^="exclude-shipped-"]', { hasText: 'OPS-7' });
       await exclude.locator('summary').click();
       await expect(exclude.getByRole('textbox')).toHaveValue(en
-        ? 'OPS-7 shipped in 1.0.0 with #1, which carries its release-note entry.'
-        : 'OPS-7 đã được phát hành trong 1.0.0 cùng #1, thay đổi mang mục release note của nó.');
+        ? 'OPS-7 shipped with #1 in 1.0.0, which carries its release-note entry.'
+        : 'OPS-7 đã được phát hành cùng #1 trong 1.0.0, thay đổi mang mục release note của nó.');
       await expectNoAccessibilityViolations(page, `Exclude: already shipped, open (${language})`);
       await exclude.getByRole('button').click();
       await expect(page.locator('p[id^="available-shipped-"]')).toHaveCount(1);
       expect(new URL(page.url()).hash).toBe('#available-changes');
+
+      // Excluded since its fold rejected it: the card says what the exclusion does.
+      await page.goto(`/changes?project=${project.id}`);
+      const excluded = page.locator('li[id^="change-"]', { hasText: 'OPS-7' }).locator('p[id^="folded-out-"]');
+      await expect(excluded).toContainText(en
+        ? 'Folded into #1 in 1.0.0 and rejected from it, then excluded from releases, so no release offers it again.'
+        : 'Đã gộp vào #1 trong 1.0.0 và bị từ chối khỏi release đó, rồi bị loại khỏi mọi release, nên không release nào đưa ra nó nữa.');
+      await expect(excluded).not.toContainText(en ? 'so it stays available' : 'nên vẫn còn để thêm');
+      await expectNoAccessibilityViolations(page, `Inbox card of a story excluded after its fold (${language})`);
     });
 }
 

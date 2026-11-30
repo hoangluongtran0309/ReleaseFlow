@@ -635,9 +635,10 @@ không gọi công cụ theo dõi nào, và chỉ là bằng chứng: nó không
   release này, hoặc trong số các thay đổi được thêm, vẫn được thêm, để gợi ý gộp của nó được đưa
   ra. Thêm một thay đổi theo tên vẫn thêm nó như trước.
 - **Loại: đã phát hành** (quản trị viên) loại một thay đổi còn có thể thêm, với lý do ReleaseFlow
-  điền sẵn, như "`DBV-49` đã được phát hành trong v1.3.0 cùng `#65`, thay đổi mang mục release
-  note của nó.". Thay đổi nằm trong release phải được bỏ ra hoặc từ chối trước, vì một thay đổi
-  đã bị loại thì không nằm trong release nào.
+  điền sẵn từ mọi thay đổi mã và release mang story đó, mới nhất trước, như "`DBV-49` đã được
+  phát hành cùng `#65` trong v1.3.0, `#63` trong v1.2.0, những thay đổi mang mục release note của
+  nó.". Thay đổi nằm trong release phải được bỏ ra hoặc từ chối trước, vì một thay đổi đã bị loại
+  thì không nằm trong release nào.
 - [Hộp thay đổi](changes.md#where-a-change-went) nói một thay đổi nằm trong release nào, và từng
   lần gộp đã đưa một thay đổi tracker ra khỏi một release.
 

@@ -205,7 +205,7 @@ class FoldsAfterReleaseIntegrationTest extends PostgreSqlIntegrationTest {
         mockMvc.perform(get(page).session(workspace.admin()))
                 .andExpect(content().string(containsString("id=\"exclude-shipped-" + story + "\"")))
                 .andExpect(content().string(containsString(
-                        "APP-12 shipped in 0.1.0 with #21, which carries its release-note entry.")));
+                        "APP-12 shipped with #21 in 0.1.0, which carries its release-note entry.")));
         mockMvc.perform(post(page + "/changes/" + story + "/exclusion").session(workspace.member()).with(csrf())
                         .param("reason", "Shipped."))
                 .andExpect(status().isForbidden());
@@ -213,10 +213,10 @@ class FoldsAfterReleaseIntegrationTest extends PostgreSqlIntegrationTest {
                         .param("reason", ""))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post(page + "/changes/" + story + "/exclusion").session(workspace.admin()).with(csrf())
-                        .param("reason", "APP-12 shipped in 0.1.0 with #21, which carries its release-note entry."))
+                        .param("reason", "APP-12 shipped with #21 in 0.1.0, which carries its release-note entry."))
                 .andExpect(redirectedUrl(page + "#available-changes"));
         assertThat(jdbcTemplate.queryForObject("SELECT exclusion_reason FROM changes WHERE id = ?", String.class, story))
-                .isEqualTo("APP-12 shipped in 0.1.0 with #21, which carries its release-note entry.");
+                .isEqualTo("APP-12 shipped with #21 in 0.1.0, which carries its release-note entry.");
     }
 
     // Point 3.
@@ -309,6 +309,44 @@ class FoldsAfterReleaseIntegrationTest extends PostgreSqlIntegrationTest {
         mockMvc.perform(get("/changes").param("project", workspace.projectId().toString()).session(workspace.member()))
                 .andExpect(content().string(containsString("id=\"folded-out-" + tracker + "-" + earlier + "\"")))
                 .andExpect(content().string(containsString("no reason recorded")));
+
+        // Excluded since: the card says what the exclusion does, not that the story stays available.
+        exclusionService.exclude(principal(workspace.admin()), workspace.projectId(), tracker,
+                exclusion("APP-12 shipped with #21, which carries its release-note entry."));
+        String excluded = mockMvc.perform(get("/changes").param("project", workspace.projectId().toString())
+                        .session(workspace.member()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(excluded).contains("Folded into #21 in 0.2.0 and rejected from it, then excluded from releases, "
+                        + "so no release offers it again. Folded by")
+                .doesNotContain("so it stays available");
+        mockMvc.perform(get("/changes").param("project", workspace.projectId().toString()).param("lang", "vi")
+                        .session(workspace.member()))
+                .andExpect(content().string(containsString("Đã gộp vào #21 trong 0.2.0 và bị từ chối khỏi release đó, "
+                        + "rồi bị loại khỏi mọi release, nên không release nào đưa ra nó nữa. Gộp bởi")))
+                .andExpect(content().string(not(containsString("nên vẫn còn để thêm"))));
+    }
+
+    // Point 2, for a story more than one published code change carries.
+    @Test
+    void theShippedReasonNamesEveryCodeChangeThatCarriesTheStoryLatestFirst() throws Exception {
+        Workspace workspace = workspace();
+        published(workspace, "0.1.0", code(workspace, 21, "feat(schedule): Quartz backup schedules", APP_12));
+        published(workspace, "0.2.0", code(workspace, 22, "feat(schedule): schedule time zones", APP_12));
+        tracker(workspace, "JIRA", "APP-12", "APP-12: Quartz schedules", "https://acme.atlassian.net/browse/APP-12");
+        String page = created(workspace, "0.3.0").substring("/api".length());
+
+        mockMvc.perform(get(page).session(workspace.admin()))
+                .andExpect(content().string(containsString("APP-12: its work shipped in 0.1.0 with #21.")))
+                .andExpect(content().string(containsString("APP-12: its work shipped in 0.2.0 with #22.")))
+                .andExpect(content().string(containsString(
+                        "APP-12 shipped with #22 in 0.2.0, #21 in 0.1.0, which carry its release-note entries.")));
+        mockMvc.perform(get(page).param("lang", "vi").session(workspace.admin()))
+                .andExpect(content().string(containsString("APP-12 đã được phát hành cùng #22 trong 0.2.0, #21 trong 0.1.0, "
+                        + "những thay đổi mang mục release note của nó.")));
+        // Add all available names the same carriers in the same order.
+        mockMvc.perform(post(page + "/changes").session(workspace.admin()).with(csrf()).param("allAvailable", "true"))
+                .andExpect(flash().attribute(UiNotice.FLASH_ATTRIBUTE, new UiNotice(UiNotice.Severity.INFO,
+                        "ui.release.leftOutShipped", List.of(1, "APP-12 (#22, 0.2.0; #21, 0.1.0)"))));
     }
 
     // Point 5.
@@ -414,7 +452,7 @@ class FoldsAfterReleaseIntegrationTest extends PostgreSqlIntegrationTest {
         Workspace workspace = workspace();
         UUID story = tracker(workspace, "JIRA", "APP-12", "APP-12: Quartz schedules", "https://acme.atlassian.net/browse/APP-12");
         ChangeExclusionRequest request = new ChangeExclusionRequest();
-        request.setReason("APP-12 shipped in 0.1.0 with #21, which carries its release-note entry.");
+        request.setReason("APP-12 shipped with #21 in 0.1.0, which carries its release-note entry.");
 
         assertThatThrownBy(() -> exclusionService.exclude(principal(workspace.member()), workspace.projectId(), story, request))
                 .isInstanceOf(AccessDeniedException.class);
@@ -576,6 +614,12 @@ class FoldsAfterReleaseIntegrationTest extends PostgreSqlIntegrationTest {
             request.contentType(MediaType.APPLICATION_JSON).content(new tools.jackson.databind.ObjectMapper().writeValueAsString(body));
         }
         return mockMvc.perform(request);
+    }
+
+    private static ChangeExclusionRequest exclusion(String reason) {
+        ChangeExclusionRequest request = new ChangeExclusionRequest();
+        request.setReason(reason);
+        return request;
     }
 
     // The signed-in person a session holds, as a controller receives them.

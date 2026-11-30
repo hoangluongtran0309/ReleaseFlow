@@ -663,8 +663,9 @@ reads stored data, calls no tracker, and is evidence only: it removes and blocks
   change is in this release, or among the changes added, is still added, so its folding
   suggestion is offered. Adding a change by name adds it as before.
 - **Exclude: already shipped** (administrators) excludes an available one, with a reason
-  ReleaseFlow fills in, such as "`DBV-49` shipped in v1.3.0 with `#65`, which carries its
-  release-note entry.". A change in the release is removed or rejected first, since an
+  ReleaseFlow fills in from every code change and release that carries the story, the latest
+  first, such as "`DBV-49` shipped with `#65` in v1.3.0, `#63` in v1.2.0, which carry its
+  release-note entries.". A change in the release is removed or rejected first, since an
   excluded change is in no release.
 - The [Change Inbox](changes.md#where-a-change-went) says which release a change is in, and
   each fold that took a tracker change out of one.

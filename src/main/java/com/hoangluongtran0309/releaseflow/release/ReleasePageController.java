@@ -240,7 +240,7 @@ public class ReleasePageController {
         // All available left these out: their work already shipped (ADR-0041, amended 2026-11-30).
         if (result.startsWith("redirect:") && !leftOut.get().isEmpty()) {
             String names = leftOut.get().stream()
-                    .map(change -> change.reference() + " (" + change.placement().shippedWith().stream()
+                    .map(change -> change.reference() + " (" + change.placement().shippedLatestFirst().stream()
                             .map(shipped -> shipped.reference() + ", " + shipped.version())
                             .collect(Collectors.joining("; ")) + ")")
                     .collect(Collectors.joining(", "));

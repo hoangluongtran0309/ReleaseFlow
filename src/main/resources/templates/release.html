@@ -331,7 +331,8 @@
                             <div class="mt-4 grid gap-3" th:if="${viewer != null and viewer.admin}">
                                 <details th:each="change : ${availableChanges}" th:if="${change.placement.shipped()}"
                                          th:id="|exclude-shipped-${change.id}|"
-                                         th:with="exclusionFailing=${failingExclusionId == change.id},first=${change.placement.shippedWith[0]}"
+                                         th:with="exclusionFailing=${failingExclusionId == change.id},
+                                                  carriers=${#strings.listJoin(change.placement.shippedLatestFirst().![#messages.msg('ui.release.shippedWithItem', reference, version)], ', ')}"
                                          th:open="${exclusionFailing}">
                                     <summary class="cursor-pointer text-sm font-semibold"
                                              th:text="|#{ui.release.excludeShipped} · ${change.reference()}|">Exclude: already shipped · DBV-49</summary>
@@ -342,7 +343,7 @@
                                             <textarea name="reason" rows="2" maxlength="500" required class="textarea textarea-bordered textarea-sm w-full"
                                                       th:classappend="${exclusionFailing and #fields.hasErrors('reason')} ? 'textarea-error'"
                                                       th:attr="aria-invalid=${exclusionFailing and #fields.hasErrors('reason')} ? 'true' : null,aria-describedby=${exclusionFailing and #fields.hasErrors('reason')} ? |exclude-shipped-${change.id}-reason-error| : null"
-                                                      th:text="${exclusionFailing} ? *{reason} : #{ui.release.excludeShippedReason(${change.reference()},${first.reference},${first.version})}"></textarea>
+                                                      th:text="${exclusionFailing} ? *{reason} : #{ui.release.excludeShippedReason(${change.reference()},${carriers},${change.placement.shippedWith.size()})}"></textarea>
                                             <th:block th:if="${exclusionFailing}"><th:block th:replace="~{fragments/form :: fieldError('reason', |exclude-shipped-${change.id}-reason-error|)}"></th:block></th:block>
                                         </label>
                                         <div><button type="submit" class="btn btn-outline btn-sm" th:text="#{ui.release.excludeShipped}">Exclude: already shipped</button></div>

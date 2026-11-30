@@ -275,8 +275,9 @@ which "Not decided here" left open (#74).
      v1.3.0 with `#65`"). It appears on the change in **Available changes** and in the
      release's own list, in draft and in review.
    - In **Available changes** an administrator also gets **Exclude: already shipped**, with
-     the reason prefilled as "`DBV-49` shipped in v1.3.0 with `#65`, which carries its
-     release-note entry." and editable. It uses the existing exclusion.
+     the reason prefilled with every code change and release that carries the story, the
+     latest first ("`DBV-49` shipped with `#65` in v1.3.0, `#63` in v1.2.0, which carry its
+     release-note entries."), and editable. It uses the existing exclusion.
    - In the release's own list the change is removed in draft or rejected in review, as any
      change is, and it can be excluded once it is out. An excluded change is never in a
      release (ADR-0033, `409 change_in_release`).
@@ -376,9 +377,10 @@ which "Not decided here" left open (#74).
 
 **Consequences.**
 
-- In dbvault v1.4.0, the four stories rejected in v1.3.0 are marked as shipped with `#65`,
-  `#66`, `#67`, and `!13`, and **Add all available** adds 8 changes and names the four it left
-  out.
+- In dbvault v1.4.0, the four stories rejected in v1.3.0 are marked as shipped: `DBV-49` with
+  `#65` in v1.3.0, whose fold named it, and with `#63` in v1.2.0, which lists its key too;
+  `DBV-50` with `#66`, `OPS-17` with `#67`, and `OPS-16` with `!13`. **Add all available** adds 8
+  changes and names the four it left out.
 - In v0.2.0, a reviewer folds `DBV-19` into `#27`. `#27` keeps `DBV-19` as a linked issue, and
   the read at review asks the tracker for `DBV-19` alone. The dba note prints it on `#27`'s
   item, and **E06** flips for that pair once a replay makes this fold.
