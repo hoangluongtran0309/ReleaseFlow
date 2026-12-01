@@ -74,9 +74,9 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Changed
 
-- Pages link the stylesheet, scripts, and images by a URL that carries the hash of their
-  content, and those URLs are cached for a year as immutable, so a page no longer downloads the
-  222 KB stylesheet again. Pages and the API stay uncached. A page cached before an upgrade
+- Pages, error pages included, link the stylesheet, scripts, and images by a URL that carries
+  the hash of their content, and those URLs are cached for a year as immutable, so a page no
+  longer downloads the 222 KB stylesheet again. Pages and the API stay uncached. A page cached before an upgrade
   still gets the current stylesheet. [Operations](docs/operations.md) says how a proxy should
   treat these paths ([#120](https://github.com/hoangluongtran0309/ReleaseFlow/issues/120)).
 - A fold that rejects the tracker change now takes a reason, as one that excludes it does: a
