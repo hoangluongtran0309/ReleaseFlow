@@ -825,7 +825,10 @@ where it first appears; ADRs are linked from the slice they record.
   immutable`; the plain path, every page, and the API keep `no-store`, and no asset sends
   `Last-Modified`;
   - a stale hash of a real asset, such as one a public revision page cached before an upgrade
-    names, gets the current file with `no-store`; anything else under those paths is `404`;
+    names, gets the current file with `no-store`; a trailing slash answers as the path without
+    it; anything else under those paths is `404`;
+  - error pages, such as a member's `403` or an expired form, link hashed assets too: the
+    filter that rewrites the links runs in the error dispatch as well as the request;
   - the browser suite checks that a second page takes its stylesheet and scripts from the cache.
 
 ## In progress

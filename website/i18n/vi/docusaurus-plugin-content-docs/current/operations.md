@@ -99,7 +99,8 @@ Mỗi stylesheet, script và hình ảnh mà một trang liên kết nằm dư�
 vì một tệp đã đổi sẽ có URL mới. Hãy chuyển `Cache-Control` đi đúng như ReleaseFlow gửi. Cùng
 đường dẫn đó mà không có hash vẫn trả lời, với `no-store`, và một trang được cache trước khi nâng
 cấp, nêu một hash mà phiên bản mới không còn, cũng vậy: nó nhận tệp hiện tại, nên một trang đã
-cache không bao giờ mất kiểu dáng. Mọi thứ khác dưới các đường dẫn đó là `404`.
+cache không bao giờ mất kiểu dáng. Một dấu gạch chéo ở cuối trả lời như chính đường dẫn đó khi
+không có nó, như trước nay vẫn vậy; mọi thứ khác dưới các đường dẫn đó là `404`.
 
 **Webhook.** ReleaseFlow cũng không giới hạn tần suất yêu cầu đến: một request webhook chỉ bị
 giới hạn bởi giới hạn body 1 MiB, được kiểm tra trước tiên. Một lần gửi bị từ chối tới đường dẫn

@@ -1,6 +1,8 @@
 package com.hoangluongtran0309.releaseflow.configuration;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -39,8 +41,8 @@ import java.util.regex.Pattern;
  * nothing of its own, so Spring Security keeps the {@code no-store} it puts on every page and
  * the API. A page cached before an upgrade names the hash of a file that has since changed:
  * that hash gets the current file with {@code no-store}, so the page never shows unstyled and
- * the old URL never caches the new content. Anything else, such as a hash of no real asset,
- * stays 404.
+ * the old URL never caches the new content. A trailing slash answers as the path without it,
+ * as it did before; anything else, such as a hash of no real asset, stays 404.
  *
  * <p>Registered before Spring Boot's own handlers, which then leave these paths alone. No
  * {@code Last-Modified} is sent: a reproducible JAR dates every entry 1980, which could only
@@ -76,10 +78,17 @@ class StaticAssetConfiguration implements WebMvcConfigurer {
                 .addTransformer(new CssLinkResourceTransformer());
     }
 
-    /** Rewrites every {@code @{…}} asset link a page renders to its hashed URL. */
+    /**
+     * Rewrites every {@code @{…}} asset link a page renders to its hashed URL, in the error
+     * dispatch as well: a request the security chain refuses, such as a member's 403 or an
+     * expired form, never reaches a filter behind it, and its page is rendered only there.
+     */
     @Bean
-    ResourceUrlEncodingFilter resourceUrlEncodingFilter() {
-        return new ResourceUrlEncodingFilter();
+    FilterRegistrationBean<ResourceUrlEncodingFilter> resourceUrlEncodingFilter() {
+        FilterRegistrationBean<ResourceUrlEncodingFilter> registration =
+                new FilterRegistrationBean<>(new ResourceUrlEncodingFilter());
+        registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ERROR);
+        return registration;
     }
 
     /** Decides the cache of a hashed URL, and answers a stale hash of a real asset. */

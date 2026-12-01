@@ -106,7 +106,8 @@ immutable`: a proxy or CDN may keep it as long as it likes, because a changed fi
 URL. Pass `Cache-Control` through as ReleaseFlow sends it. The same path without its hash
 still answers, with `no-store`, and so does a page cached before an upgrade that names a hash
 the new version no longer has: it gets the current file, so a cached page never loses its
-styles. Anything else under those paths is `404`.
+styles. A trailing slash answers as the same path without it, as it always has; anything else
+under those paths is `404`.
 
 **Webhooks.** ReleaseFlow has no inbound rate limit either: a webhook request is bounded
 only by the 1 MiB body limit, checked first. A refused delivery to a known source's path

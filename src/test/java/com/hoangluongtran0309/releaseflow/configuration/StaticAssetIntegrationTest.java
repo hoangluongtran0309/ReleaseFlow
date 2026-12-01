@@ -18,7 +18,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Static assets under content-hashed URLs (#120): only a hashed URL is cached, for a year and
  * immutable; the plain path, every page, and the API keep {@code no-store}; a stale hash of a
- * real asset gets its current file uncached, and anything else is 404.
+ * real asset gets its current file uncached, a trailing slash answers as the path without it,
+ * and anything else is 404.
  */
 class StaticAssetIntegrationTest extends PostgreSqlIntegrationTest {
 
@@ -85,6 +86,25 @@ class StaticAssetIntegrationTest extends PostgreSqlIntegrationTest {
             assertThat(response.getHeader("Cache-Control")).as(stale).isEqualTo("no-store");
             assertThat(response.getContentAsByteArray()).as(stale).isEqualTo(body);
         }
+    }
+
+    @Test
+    void aTrailingSlashAnswersAsThePathWithoutIt() throws Exception {
+        for (Matcher asset : assets(page("/login"))) {
+            String hashed = asset.group(1) + "-" + asset.group(2) + asset.group(3);
+            String stale = asset.group(1) + "-" + STALE + asset.group(3);
+            String plain = asset.group(1) + asset.group(3);
+            for (String path : List.of(hashed, stale, plain)) {
+                MockHttpServletResponse without = mockMvc.perform(get(path)).andReturn().getResponse();
+                MockHttpServletResponse with = mockMvc.perform(get(path + "/")).andReturn().getResponse();
+
+                assertThat(with.getStatus()).as(path + "/").isEqualTo(200);
+                assertThat(with.getHeader("Cache-Control")).as(path + "/").isEqualTo(without.getHeader("Cache-Control"));
+                assertThat(with.getContentAsByteArray()).as(path + "/").isEqualTo(without.getContentAsByteArray());
+            }
+        }
+        assertThat(mockMvc.perform(get("/css/missing-" + STALE + ".css/")).andReturn().getResponse().getStatus())
+                .isEqualTo(404);
     }
 
     @Test
