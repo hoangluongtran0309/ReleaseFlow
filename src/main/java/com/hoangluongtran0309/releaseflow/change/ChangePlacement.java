@@ -49,4 +49,10 @@ public record ChangePlacement(InRelease release, List<FoldedOut> folds, List<Shi
     public boolean shipped() {
         return !shippedWith.isEmpty();
     }
+
+    /** The code changes that carry this tracker change's work, the latest publication first. */
+    @JsonIgnore
+    public List<ShippedWith> shippedLatestFirst() {
+        return shippedWith.reversed();
+    }
 }

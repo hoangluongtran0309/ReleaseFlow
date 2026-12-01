@@ -136,7 +136,8 @@ A card names the release its change is in, by version and status, linked to it, 
 "In v1.4.0 (Draft)". A change is in at most one release. A tracker change that a fold took
 out of a release names each such fold: the code change it was folded into, the release, how it
 left ("rejected from it, so it stays available", or "excluded from releases"), who decided it
-and when, and the reason they gave. A reject recorded before `V43` has no reason, and the card
+and when, and the reason they gave. A story a fold rejected and someone excluded afterwards says
+so instead: "rejected from it, then excluded from releases, so no release offers it again". A reject recorded before `V43` has no reason, and the card
 says "no reason recorded" rather than give it one. See
 [Folding a tracker change into its code change](release-notes.md#folding-a-tracker-change-into-its-code-change).
 

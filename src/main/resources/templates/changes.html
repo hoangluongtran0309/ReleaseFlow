@@ -248,8 +248,10 @@
                 </p>
                 <p class="mt-2 text-xs text-slate-500" th:each="fold : ${change.placement.folds}"
                    th:id="|folded-out-${change.id}-${fold.releaseId}|">
+                    <!--/* A rejected story excluded since is no longer available, and the card says what the exclusion does. */-->
                     <span th:text="${fold.removal == 'EXCLUDED'} ? #{ui.changes.foldedOutExcluded(${fold.codeReference},${fold.version})}
-                                   : #{ui.changes.foldedOutRejected(${fold.codeReference},${fold.version})}">Folded into #65 in v1.3.0 and rejected from it, so it stays available, by</span>
+                                   : (${change.excluded()} ? #{ui.changes.foldedOutRejectedExcluded(${fold.codeReference},${fold.version})}
+                                   : #{ui.changes.foldedOutRejected(${fold.codeReference},${fold.version})})">Folded into #65 in v1.3.0 and rejected from it, so it stays available, by</span>
                     <span class="font-semibold" th:text="${fold.deciderName}">dbvault Lead</span>
                     <span th:text="#{ui.changes.on}">on</span>
                     <time th:datetime="${fold.decidedAt}"
