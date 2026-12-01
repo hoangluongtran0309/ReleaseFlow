@@ -349,6 +349,40 @@ class FoldsAfterReleaseIntegrationTest extends PostgreSqlIntegrationTest {
                         "ui.release.leftOutShipped", List.of(1, "APP-12 (#22, 0.2.0; #21, 0.1.0)"))));
     }
 
+    // The shipped marks above the form list the carriers in the order the prefilled reason does.
+    @Test
+    void theShippedMarksListTheCarriersLatestFirstWhereverTheStoryAppears() throws Exception {
+        Workspace workspace = workspace();
+        published(workspace, "0.1.0", code(workspace, 21, "feat(schedule): Quartz backup schedules", APP_12));
+        published(workspace, "0.2.0", code(workspace, 22, "feat(schedule): schedule time zones", APP_12));
+        UUID story = tracker(workspace, "JIRA", "APP-12", "APP-12: Quartz schedules", "https://acme.atlassian.net/browse/APP-12");
+        String latest = "APP-12: its work shipped in 0.2.0 with #22.";
+        String earliest = "APP-12: its work shipped in 0.1.0 with #21.";
+
+        String available = created(workspace, "0.3.0").substring("/api".length());
+        assertLatestFirst(page(workspace, available), "available-shipped-" + story, latest, earliest);
+
+        String included = draft(workspace, "0.4.0", story);
+        assertLatestFirst(page(workspace, included.substring("/api".length())), "included-shipped-" + story, latest, earliest);
+
+        send(workspace.admin(), post(included + "/request-review"), null).andExpect(status().isOk());
+        assertLatestFirst(page(workspace, included.substring("/api".length())), "review-shipped-" + story, latest, earliest);
+    }
+
+    private String page(Workspace workspace, String path) throws Exception {
+        return mockMvc.perform(get(path).session(workspace.admin())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    // The mark with this id names the latest carrier before the earliest.
+    private static void assertLatestFirst(String html, String id, String latest, String earliest) {
+        int start = html.indexOf("id=\"" + id + "\"");
+        assertThat(start).as("mark %s", id).isNotNegative();
+        String mark = html.substring(start, html.indexOf("</p>", start));
+        assertThat(mark).contains(latest, earliest);
+        assertThat(mark.indexOf(latest)).as("mark %s", id).isLessThan(mark.indexOf(earliest));
+    }
+
     // Point 5.
     @Test
     void aReviewerFoldsATrackerChangeIntoACodeChangeTheyChooseButNotIntoOneTheyDismissed() throws Exception {

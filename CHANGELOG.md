@@ -20,7 +20,8 @@ section into the version's entry, and the GitHub release is written from it.
   they dismissed as not the same work
   ([#74](https://github.com/hoangluongtran0309/ReleaseFlow/issues/74)).
 - A tracker change whose work already shipped with a published code change is marked in
-  **Available changes** and in the release, with **Exclude: already shipped** for
+  **Available changes** and in the release, naming each code change that carries it the latest
+  first, with **Exclude: already shipped** for
   administrators, and an Inbox card names the release its change is in and each fold that took
   it out of one. Every change the API returns carries `release`, `folds`, and `shippedWith`
   ([ADR-0041, amended](docs/adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence),

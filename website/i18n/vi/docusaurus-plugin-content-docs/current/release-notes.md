@@ -634,8 +634,9 @@ release trước tiên.
 
 Một lần gộp từ chối để thay đổi tracker vẫn còn để thêm, còn thay đổi mã của nó được phát hành
 cùng release. Một release sau đánh dấu thay đổi đó trong **Thay đổi có thể thêm** và trong danh
-sách của chính nó: "`DBV-49`: phần việc của nó đã được phát hành trong v1.3.0 cùng `#65`." Phần
-việc đã được phát hành khi một thay đổi mã của một release đã publish liệt kê key của thay đổi
+sách của chính nó: "`DBV-49`: phần việc của nó đã được phát hành trong v1.3.0 cùng `#65`.", mỗi thay đổi mã mang
+nó một câu, mới nhất trước, như lý do mà **Loại: đã phát hành** điền sẵn. Phần việc đã được
+phát hành khi một thay đổi mã của một release đã publish liệt kê key của thay đổi
 tracker, từ cùng công cụ theo dõi, trong số issue liên kết của nó (một lần gộp được chấp nhận sẽ
 thêm key đó), hoặc khi có người đã xác nhận hai thay đổi là trùng. Dấu này đọc dữ liệu đã lưu,
 không gọi công cụ theo dõi nào, và chỉ là bằng chứng: nó không bỏ ra hay chặn điều gì.

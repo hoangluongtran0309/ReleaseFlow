@@ -663,7 +663,9 @@ before `V43` has none of). A decision a fold made names the tracker change in
 
 A fold that rejects leaves the tracker change available, and its code change ships with the
 release. A later release marks such a change in **Available changes** and in its own list:
-"`DBV-49`: its work shipped in v1.3.0 with `#65`." Its work shipped when a code change of a
+"`DBV-49`: its work shipped in v1.3.0 with `#65`.", one sentence for each code change that
+carries it, the latest first, as in the reason **Exclude: already shipped** fills in. Its work
+shipped when a code change of a
 published release lists the tracker change's key from the same tracker among its linked
 issues (an accepted fold adds it), or a person confirmed the two as duplicates. The mark
 reads stored data, calls no tracker, and is evidence only: it removes and blocks nothing.
