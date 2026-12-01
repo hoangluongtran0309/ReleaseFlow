@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,11 +27,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * An entry nobody corrected is served exactly as it was before revisions existed. The
  * files under {@code changelog/as-today/} were captured from the code before ADR-0046's
  * part 4, from this same fixture, and are never regenerated from the code they test:
- * only the cache headers of an entry may differ from them.
+ * only the cache headers of an entry may differ from them, and the content hash each asset
+ * link has carried since #120.
  */
 class PublicChangelogAsTodayIntegrationTest extends PublicChangelogTestBase {
 
     static final String SLUG = "as-today";
+    // #120: a page links its stylesheet, scripts, and images by their content hash.
+    private static final Pattern ASSET_HASH =
+            Pattern.compile("(\"/(?:css|js|svg|webjars)/[^\"#]+?)-[0-9a-f]{32}(\\.[a-z]+[\"#])");
     static final Instant FIRST = Instant.parse("2031-01-01T00:00:00Z");
     static final String RICH_NOTE = """
             # Release 2.0.25
@@ -52,12 +57,12 @@ class PublicChangelogAsTodayIntegrationTest extends PublicChangelogTestBase {
     void servesAnEntryNobodyCorrectedExactlyAsBefore() throws Exception {
         asToday(registerAndLogin("owner@example.com", "Mai Tran"));
 
-        assertThat(body(get("/changelog/{slug}/releases/{id}", SLUG, entryId(49)))).isEqualTo(captured("entry-en.html"));
-        assertThat(body(get("/changelog/{slug}/releases/{id}", SLUG, entryId(49)).header("Accept-Language", "vi")))
+        assertThat(page(get("/changelog/{slug}/releases/{id}", SLUG, entryId(49)))).isEqualTo(captured("entry-en.html"));
+        assertThat(page(get("/changelog/{slug}/releases/{id}", SLUG, entryId(49)).header("Accept-Language", "vi")))
                 .isEqualTo(captured("entry-en-vi-reader.html"));
-        assertThat(body(get("/changelog/{slug}/releases/{id}", SLUG, entryId(50)))).isEqualTo(captured("entry-vi.html"));
-        assertThat(body(get("/changelog/{slug}", SLUG))).isEqualTo(captured("index.html"));
-        assertThat(body(get("/changelog/{slug}", SLUG).header("Accept-Language", "vi")))
+        assertThat(page(get("/changelog/{slug}/releases/{id}", SLUG, entryId(50)))).isEqualTo(captured("entry-vi.html"));
+        assertThat(page(get("/changelog/{slug}", SLUG))).isEqualTo(captured("index.html"));
+        assertThat(page(get("/changelog/{slug}", SLUG).header("Accept-Language", "vi")))
                 .isEqualTo(captured("index-vi-reader.html"));
         // Today's feed left every item open, so each was nested in the one before. The
         // only difference allowed is that each item now closes after its own description.
@@ -139,6 +144,14 @@ class PublicChangelogAsTodayIntegrationTest extends PublicChangelogTestBase {
         MockHttpServletResponse response = mockMvc.perform(request).andReturn().getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         return response.getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    // A page as it was captured: the same bytes once each asset link loses its hash, which it
+    // must carry.
+    private String page(MockHttpServletRequestBuilder request) throws Exception {
+        String page = body(request);
+        assertThat(page).containsPattern(ASSET_HASH);
+        return ASSET_HASH.matcher(page).replaceAll("$1$2");
     }
 
     static String captured(String name) throws IOException {

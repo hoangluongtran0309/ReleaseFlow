@@ -818,6 +818,16 @@ where it first appears; ADRs are linked from the slice they record.
     the characters it would send, counted as an edit's are, without sending anything;
   - the browser suite's stack sends DeepL to a stand-in with a key DeepL never issued.
 
+### Content-hashed static assets
+
+- #120, with no migration: every `@{…}` link to `/css/`, `/js/`, `/svg/`, or `/webjars/` names
+  the MD5 of the file's content, and only that URL answers `max-age=31536000, public,
+  immutable`; the plain path, every page, and the API keep `no-store`, and no asset sends
+  `Last-Modified`;
+  - a stale hash of a real asset, such as one a public revision page cached before an upgrade
+    names, gets the current file with `no-store`; anything else under those paths is `404`;
+  - the browser suite checks that a second page takes its stylesheet and scripts from the cache.
+
 ## In progress
 
 Nothing is in progress.

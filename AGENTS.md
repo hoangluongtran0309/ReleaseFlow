@@ -402,6 +402,11 @@ changing behavior.
   ancestor of `main` (a release candidate: not on its `release/` or `hotfix/`
   branch), or that `CHANGELOG.md` has no dated entry for, so a mistaken tag fails
   rather than ships. Releases are cut with `scripts/release.sh`, never by hand.
+- Pages and the API are never cached: they keep Spring Security's `no-store`, and only the
+  public changelog sets lifetimes of its own. Beside an earlier public revision, only a
+  content-hashed asset URL is immutable. Its plain path answers with `no-store`, a stale hash
+  of a real asset gets the current file with `no-store`, anything else under those paths is
+  `404`, and no asset sends `Last-Modified`.
 - The management port is not a product endpoint. It binds to loopback unless a
   deployment moves it onto a private network, it is never published, and it
   serves only health without component details and the Prometheus scrape; the
