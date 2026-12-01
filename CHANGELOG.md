@@ -12,6 +12,148 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
+### Added
+
+- **Fold into…** on a tracker change of a release in review, and `POST …/releases/{releaseId}/folds`:
+  a reviewer folds a Jira or Linear change into the code change of the release they choose, with
+  every guarantee of an accepted suggestion and the evidence `CHOSEN`, though never into a pair
+  they dismissed as not the same work
+  ([#74](https://github.com/hoangluongtran0309/ReleaseFlow/issues/74)).
+- A tracker change whose work already shipped with a published code change is marked in
+  **Available changes** and in the release, naming each code change that carries it the latest
+  first, with **Exclude: already shipped** for
+  administrators, and an Inbox card names the release its change is in and each fold that took
+  it out of one. Every change the API returns carries `release`, `folds`, and `shippedWith`
+  ([ADR-0041, amended](docs/adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence),
+  [#110](https://github.com/hoangluongtran0309/ReleaseFlow/issues/110)).
+- Before publishing, the approved release page and API show which publication actions
+  would skip or fail their note check, with the rule, action, audience, language, and
+  reason, and list the actions behind a failure in the same rule as `NOT_REACHED`, since
+  the run leaves them pending. Each result can be matched to the eventual run by rule action ID
+  ([#109](https://github.com/hoangluongtran0309/ReleaseFlow/issues/109)).
+- A published note has revisions: revision 1 is the note as published, and the API reads
+  each one at `GET …/notes/{noteId}/revisions` and `…/revisions/{revision}`. A note's
+  `revision` and each run action's `noteRevision` say which revision is meant. With no
+  correction, every note reads exactly as before
+  ([ADR-0046](docs/adr/0046-correcting-a-published-note.md), [#87](https://github.com/hoangluongtran0309/ReleaseFlow/issues/87)).
+- An administrator corrects a published note by hand: **Correct this note** shows the
+  difference from the latest revision and saves the text as the next revision, with a
+  reason. The release page lists each note's revisions with their differences and
+  downloads (`?revision=n`), and which revision each destination last received. Saving
+  delivers nothing ([ADR-0046](docs/adr/0046-correcting-a-published-note.md), [#87](https://github.com/hoangluongtran0309/ReleaseFlow/issues/87)).
+- **Render again** corrects a published note with today's writer, its own template, and the
+  translations it was published with, repaired as ADR-0040 repairs them, without asking DeepL
+  or the AI; the person reads the difference and saves it as a rendered revision, or edits it
+  into one by hand. A note a person wrote, and a retired audience's note, are corrected by
+  hand only, and a note whose latest revision was written by hand is delivered as written
+  ([ADR-0046](docs/adr/0046-correcting-a-published-note.md), [#87](https://github.com/hoangluongtran0309/ReleaseFlow/issues/87)).
+- A corrected public changelog entry shows its latest revision under a line in the entry's
+  language, such as "Corrected on 15 November 2026: {reason}", and links each earlier
+  revision, which keeps its own address at `…/releases/{entryId}/revisions/{n}`, cached for a
+  day and not indexed. The feed adds an item per correction and leaves the published one as
+  it was. Neither names the person. An entry is now cached for five minutes rather than a
+  day, so a correction reaches readers; an entry nobody corrected is otherwise served as
+  before ([ADR-0046](docs/adr/0046-correcting-a-published-note.md), [#87](https://github.com/hoangluongtran0309/ReleaseFlow/issues/87)).
+- An administrator delivers a corrected note to the public changelog with **Deliver a
+  correction**: the form offers each destination that holds an earlier revision, names every
+  other with why it is not offered, and the reason given is the line the corrected entry
+  shows. A correction is never skipped for having nothing to say, delivers the latest
+  revision once, and never replaces newer text with older. Corrections to GitHub, Confluence,
+  Notion, Slack, Teams, and email come later (#88), and Zendesk's are made there by hand
+  ([ADR-0046](docs/adr/0046-correcting-a-published-note.md), [#87](https://github.com/hoangluongtran0309/ReleaseFlow/issues/87)).
+- A release in review or approved can change its summary and upgrade guide without returning
+  to draft, so its decisions and approval stay. Once approved, the notes that follow their
+  template are written again, only the new summary is translated, and the release page and
+  API say who changed each after approval and when, and which notes edited by hand still
+  show the earlier text. An edit that would translate the whole release, because the Project
+  context or a glossary changed since approval, is held until the person, or the API caller
+  with `retranslationCharacters`, confirms the characters it sends to DeepL
+  (`409 release_edit_retranslates`). The version and the previous release still change only
+  in a draft. A note's `lastEditedAt` says when a person last edited it
+  ([ADR-0047](docs/adr/0047-editing-an-approved-release.md), [#114](https://github.com/hoangluongtran0309/ReleaseFlow/issues/114)).
+
+### Changed
+
+- Pages, error pages included, link the stylesheet, scripts, and images by a URL that carries
+  the hash of their content, and those URLs are cached for a year as immutable, so a page no
+  longer downloads the 222 KB stylesheet again. Pages and the API stay uncached. A page cached before an upgrade
+  still gets the current stylesheet. [Operations](docs/operations.md) says how a proxy should
+  treat these paths ([#120](https://github.com/hoangluongtran0309/ReleaseFlow/issues/120)).
+- A fold that rejects the tracker change now takes a reason, as one that excludes it does: a
+  `REJECT` without `reason` is `400 invalid_fold_decision`. The suggestion says what each removal
+  leaves, and for an administrator excluding is the first button. Rejects recorded before keep
+  no reason and show "no reason recorded" (Flyway `V43`)
+  ([#110](https://github.com/hoangluongtran0309/ReleaseFlow/issues/110)).
+- **Add all available**, and `{"allAvailable": true}`, leave out a tracker change whose work
+  already shipped, unless a code change of the release, or among those added, also holds it;
+  the page names each one left out, and they stay in **Available changes**
+  ([#110](https://github.com/hoangluongtran0309/ReleaseFlow/issues/110)).
+- Upgrade note: behind an HTTPS proxy, set `SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=web-server`,
+  Spring Boot 4.2.0's name for it. The old `SERVER_FORWARD_HEADERS_STRATEGY=native` still works
+  in 1.4.0 but is deprecated, and it logs no warning, so move to the new name now. A deployment
+  must not set both: startup stops if it does. Redirects now carry a relative `Location`, which
+  the browser resolves against the public address. See
+  [Deploying to production](docs/operations.md#deploying-to-production).
+- Upgrade note: with Spring Boot 4.2.0 and Micrometer 1.18, observations no longer create their
+  active long-task timers, so the Prometheus scrape loses every `*_active_seconds` series
+  (`_count`, `_sum`, and `_max` of `http_server_requests_active_seconds`,
+  `spring_security_authorizations_active_seconds`, `spring_security_filterchains_active_seconds`,
+  `spring_security_http_secured_requests_active_seconds`, and
+  `tasks_scheduled_execution_active_seconds`) and gains the JVM's
+  `jvm_memory_used_after_last_gc_bytes`. ReleaseFlow's four metric families keep their names and
+  labels. `management.metrics.observations.include-active-long-task-timer=true`
+  (`MANAGEMENT_METRICS_OBSERVATIONS_INCLUDE_ACTIVE_LONG_TASK_TIMER`) turns the timers back on.
+- Every run for a release, from publication, by hand, a schedule, a reminder, a signed call, or
+  a correction, is created with the release locked, so it carries each note as of a moment no
+  correction is half-way through.
+
+### Fixed
+
+- Two texts fell below the 4.5:1 contrast WCAG AA asks of them in the light theme: a field's
+  error inside a tinted panel, such as a folding suggestion's reason (4.41:1, now 5.91:1), and the
+  title, content, and files line of a possible duplicate in the Inbox (now the panel's darker
+  grey). The stylesheet and the Inbox template change; the dark theme is unchanged.
+- The approved-release edit and the published-note correction preview count the source
+  characters of a repeated text once per translation, even when several changes, fields,
+  or the release summary share it. Concurrent workers reuse the first job's cached answer.
+- The public changelog's RSS feed closes each item. Since the feed was added, every item was
+  left open, so with two entries or more each one sat inside the one before it, as 1.3.0 and
+  1.3.1 serve it, and most readers showed only the newest entry. Each item is now a child of
+  the channel, and its own content is unchanged.
+- A public changelog entry's `ETag` names the reader's interface language, so a reader who
+  switches between English and Vietnamese gets the page in the new language instead of a
+  `304` that kept the old one.
+- A release note's `updatedAt` moves only when its ready text changes. Editing one audience's
+  narrative used to move the update time of every note in each translated language, though
+  most stayed the same byte for byte, because each went through translating and back
+  ([ADR-0047](docs/adr/0047-editing-an-approved-release.md), [#114](https://github.com/hoangluongtran0309/ReleaseFlow/issues/114)).
+- A language where DeepL answered some texts in the source language with the glossary no
+  longer reads as if the glossary was not used at all: the release page says "Applied to 16
+  of 17 texts", why one went without it, and that a retry would most likely end the same way,
+  and the API returns the counts on each glossary (`texts`, `textsWithoutGlossary`), note, and
+  revision (`glossaryTexts`, `glossaryTextsWithoutGlossary`).
+  A release whose glossary sync failed offers **Retry translations**, naming the characters it
+  would send first. Notes written before this version keep no counts and read as before
+  ([ADR-0036, amended](docs/adr/0036-translation-glossary.md#amendment-2026-11-30-how-many-texts-used-the-glossary),
+  [#126](https://github.com/hoangluongtran0309/ReleaseFlow/issues/126)).
+- A language whose translations were partly done read as if its glossary was applied while
+  any of them still waited, though a waiting one could yet go without it. The language is now
+  pending until every translation is done, as ADR-0036 says: a note never claims a glossary it
+  did not use. Not applied still outranks pending
+  ([ADR-0036](docs/adr/0036-translation-glossary.md)).
+
+### Security
+
+- Every administrator-only write now refuses a member in its own service, besides its URL rule:
+  audiences, release languages, categories and category suggestions, the glossary, sources and
+  their imports, sensitive paths, Project context, the output language, the Organization's slug,
+  automation rules and runs, and excluding a change. Until now most of them relied on the URL
+  rule alone, so a new page or path reaching one of them would have let a member make the
+  change. A member still gets the same `403 access_denied` and the same page as before
+  ([#159](https://github.com/hoangluongtran0309/ReleaseFlow/issues/159)).
+
 ## [1.3.1] - 2026-11-20
 
 ### Fixed
@@ -357,7 +499,8 @@ section into the version's entry, and the GitHub release is written from it.
   self-hosting, community, and security pages, a REST API reference checked against the
   code on every build, a changelog page read from this file, and search.
 
-[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.4.0
 [1.3.1]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.1
 [1.3.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.0
 [1.2.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.2.0

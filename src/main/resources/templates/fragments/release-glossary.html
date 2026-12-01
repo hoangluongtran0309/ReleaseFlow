@@ -2,8 +2,10 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/* What the translations behind each note language did with the Organization's glossary
-       (ADR-0036). `retryHint` says that Retry translations tries the glossary again, which
-       only an approved release can do. */-->
+       (ADR-0036). A language where DeepL answered some texts in the source language says how
+       many texts used the glossary; a text is one field of a translation (amended 2026-11-30).
+       `retryHint` is true on an approved release, where Retry translations can try a glossary
+       that could not be synced again: it is offered there, after naming what it sends. */-->
 <div th:fragment="glossary(release, retryHint)" class="mt-4" id="release-glossary" th:unless="${#lists.isEmpty(release.glossaries)}">
     <h3 class="text-sm font-semibold" th:text="#{ui.release.glossaryHeading}">Glossary</h3>
     <ul class="mt-2 grid gap-1 text-sm">
@@ -11,16 +13,31 @@
             <span class="font-mono" th:text="${glossary.language}">vi</span>
             <span class="badge badge-sm"
                   th:classappend="${glossary.status.name() == 'APPLIED'} ? 'badge-success badge-soft' : (${glossary.notApplied()} ? 'badge-warning' : 'badge-ghost')"
-                  th:text="#{|ui.release.glossaryStatus.${glossary.status.name()}|}">Sent with every translation</span>
+                  th:text="${glossary.countedFallback()} ? #{ui.release.glossaryAppliedTo(${glossary.textsWith()},${glossary.texts})}
+                           : #{|ui.release.glossaryStatus.${glossary.status.name()}|}">Sent with every translation</span>
             <span class="text-slate-600" th:if="${glossary.notApplied()}"
-                  th:text="#{|ui.release.glossaryReason.${glossary.reason}|}">The glossary could not be synced to DeepL.</span>
+                  th:text="${glossary.countedFallback()} ? #{ui.release.glossaryFallback(${glossary.textsWithoutGlossary})}
+                           : #{|ui.release.glossaryReason.${glossary.reason}|}">The glossary could not be synced to DeepL.</span>
         </li>
     </ul>
     <p class="mt-2 text-xs text-slate-500" th:unless="${#lists.isEmpty(release.glossaries.?[status.name() == 'APPLIED'])}"
        th:text="#{ui.release.glossarySentHelp}">"Sent with every translation" means the glossary went with every translation into that language, not that DeepL kept every term.</p>
-    <p class="mt-2 text-xs text-slate-500"
-       th:if="${retryHint and !#lists.isEmpty(release.glossaries.?[notApplied() and reason != 'unsupported_language_pair'])}"
-       th:text="#{ui.release.glossaryRetry}">Retry translations to try the glossary again.</p>
+    <!--/* A retry sends a text DeepL answered in the source language with the glossary again, and it
+           usually comes back the same way: the page says so rather than suggest it. */-->
+    <p class="mt-2 text-xs text-slate-500" id="glossary-fallback-advice"
+       th:if="${retryHint and !#lists.isEmpty(release.glossaries.?[notApplied() and reason == 'glossary_answer_untranslated'])}"
+       th:text="#{ui.release.glossaryFallbackAdvice}">Retrying would send those texts to DeepL with the glossary again, and they usually come back the same way.</p>
+    <th:block th:if="${retryHint and !#lists.isEmpty(release.glossaries.?[notApplied() and reason == 'glossary_sync_failed'])}">
+        <p class="mt-2 text-xs text-slate-500" th:text="#{ui.release.glossaryRetry}">Retry translations to try the glossary again.</p>
+        <details class="mt-2" id="glossary-retry" th:if="${glossaryRetryCharacters != null}">
+            <summary class="cursor-pointer text-sm font-semibold text-indigo-700" th:text="#{ui.release.retryTranslations}">Retry translations</summary>
+            <p class="mt-2 text-sm text-slate-600" th:text="#{ui.release.glossaryRetryCost(${glossaryRetryCharacters})}">Retrying sends 1,240 characters to DeepL.</p>
+            <form class="mt-2" method="post"
+                  th:action="@{/projects/{projectId}/releases/{releaseId}/translations/retry(projectId=${release.projectId},releaseId=${release.id})}">
+                <button type="submit" class="btn btn-sm" th:text="#{ui.release.retryTranslations}">Retry translations</button>
+            </form>
+        </details>
+    </th:block>
 </div>
 </body>
 </html>

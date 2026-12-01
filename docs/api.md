@@ -72,6 +72,9 @@ Every failure under `/api` is `application/problem+json` with a stable `code`:
 `title` and `detail` are written in the reader's [interface
 language](workspace.md#interface-language); **`code` never changes**, so match on it.
 A validation failure adds `errors`, a map from field to message.
+MVC errors include the request path in `instance`, without its query string. An API
+failure dispatched to the error controller carries `/error`. Authentication and
+access refusals written directly by the security filters omit `instance`.
 
 | Status | Codes that can come from any endpoint |
 | --- | --- |
@@ -180,6 +183,7 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `POST /api/projects/{projectId}/releases/{releaseId}/request-review` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance` | member |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision` | member; `EXCLUDE` admin |
+| `POST /api/projects/{projectId}/releases/{releaseId}/folds` | member; `EXCLUDE` admin |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/decision` | member |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/summary` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/approve` | member |
@@ -190,6 +194,10 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes` | member |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}` | member |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/download` | member |
+| `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | member |
+| `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | admin |
+| `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | member |
+| `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | member |
 | `GET /api/projects/{projectId}/release-assignments` | member |
 | `GET /api/audiences`, `POST /api/audiences` | admin |
 | `GET`, `PUT`, `DELETE /api/audiences/{audienceId}` | admin |
@@ -203,6 +211,60 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `POST /api/glossary/kept-terms`, `DELETE /api/glossary/kept-terms/{termId}` | admin |
 | `POST /api/glossary/translations`, `DELETE /api/glossary/translations/{translationId}` | admin |
 
+The release detail includes `publicationActionWarnings`. On an `APPROVED` release, it lists
+the actions of enabled publication rules for this Project or the whole Organization that would
+skip or fail the worker's note check, and the actions behind such a failure that the run would
+never reach. Each row has `ruleId`, `ruleName`, `ruleActionId`, zero-based `position`,
+`actionType`, `audienceId`, `audienceName`, `language`, `outcome`, `reason`, and
+`stopsLaterActions`. Each rule's actions are decided in order, assuming the deliveries before
+them succeed, up to its first `FAILED` row, the only one with `stopsLaterActions: true`. Every
+later action of that rule is `NOT_REACHED`, whatever it would have done if reached, including
+one that would deliver. Rules appear in publication order and actions in rule order.
+
+| `outcome` | `reason` | When it applies |
+| --- | --- | --- |
+| `SKIPPED` | `audience_retired` | The audience has retired, including when it has no note. |
+| `FAILED` | `release_note_missing` | The active audience has no stored note in this language. The run of this rule stops here. |
+| `SKIPPED` | `nothing_for_audience` | The ready note follows its template and no included change concerns its audience. |
+| `NOT_REACHED` | `null` | An earlier action of the same rule fails. |
+
+A `NOT_REACHED` action is never attempted: its run ends `FAILED` and the action stays `PENDING`
+with no attempts. Retrying the run resets only the failed action, which has no note the second
+time either, because a run keeps the notes it took when it was created; the actions behind it
+are claimed only once it succeeds or is skipped. To have them delivered, edit the rule before
+publishing.
+
+The list is empty in other release states or when every action passes these checks.
+Publication already waits for an existing note whose translation is pending or failed.
+Manual, scheduled, reminder, and signed-call rules are outside the preview. A run action's
+`ruleActionId` identifies the same configured action. Its `id` identifies the action within that
+run, and its `status` and `errorCode` give the recorded outcome and reason.
+
+`PUT …/releases/{releaseId}` edits a draft, and the summary and `upgradeGuideUrl` of a release
+in review or approved ([ADR-0047](adr/0047-editing-an-approved-release.md)); outside a draft, a
+different `version` or `previousReleaseId` is `409 release_status_conflict`, and a published
+release is `409 release_published`. Once approved, an edit that would translate more than its
+new summary, because the Project context or a glossary changed since approval, is
+`409 release_edit_retranslates` with `characters` and `languages` until it is sent again with
+`"retranslationCharacters"` equal to the current `characters`; nothing is saved before. The
+release returns who last changed each field after approval as `summaryChange` and
+`upgradeGuideChange` (`name`, `at`, or `null`). A note's `lastEditedAt` is when a person last
+edited it, `null` for a note nobody edited and for one edited before Flyway `V42` on a release
+already published; its `updatedAt` moves only when its ready text changes, so not while its
+language is being translated. See [Editing an approved release](release-notes.md#editing-an-approved-release).
+
+A published note has revisions ([ADR-0046](adr/0046-correcting-a-published-note.md)).
+Revision 1 is the note as published: `origin` `PUBLISHED`, no `reason`, and the
+publisher's name and time. A later revision is a correction, with its `origin`, `reason`,
+`authorName`, and `createdAt`. Wherever a note is read without a number, its `notes`
+entry, the download, and what a new automation run carries, the latest revision is the
+note, and the note's `revision` says which one it is: `1` until it is corrected. A note of
+a release that is not published yet has no revisions (`409 release_status_conflict`), and a
+number the note does not have is `404 release_note_not_found`. An administrator corrects a
+note with `POST …/revisions` and `{"corrects", "content", "reason"}`, or renders it again from
+`GET …/correction-preview?origin=RENDERED` and saves `{"origin": "RENDERED", "corrects",
+"previewHash", "reason"}`, and the download takes `?revision={n}`; see [Correcting a published note](release-notes.md#correcting-a-published-note).
+
 ### Automation — [Automation](automation.md)
 
 | Method and path | Role |
@@ -211,6 +273,7 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `GET`, `PUT`, `DELETE /api/automation/rules/{ruleId}` | admin |
 | `POST /api/automation/rules/{ruleId}/enable`, `POST /api/automation/rules/{ruleId}/disable` | admin |
 | `POST /api/automation/rules/{ruleId}/execute` | admin |
+| `GET`, `POST /api/automation/rules/{ruleId}/corrections` | admin |
 | `POST /api/automation/rules/{ruleId}/webhook-secret/rotate` | admin |
 | `POST /api/automation/rules/cron-preview` | admin |
 | `GET /api/automation/runs`, `GET /api/automation/runs/{runId}` | admin |
@@ -236,8 +299,14 @@ Anything else under `/webhooks/` is refused.
 ### Public changelog
 
 Anonymous, `GET` only, and never given a session: `/changelog/{slug}`,
-`/changelog/{slug}/releases/{entryId}`, and `/changelog/{slug}/rss.xml`. See
-[Public changelog](automation.md#public-changelog).
+`/changelog/{slug}/releases/{entryId}`, `/changelog/{slug}/releases/{entryId}/revisions/{n}`,
+and `/changelog/{slug}/rss.xml`. They answer pages and a feed, never Problem Details: an
+address nobody answers, and a number that is not an earlier revision, is `404` with no public
+caching. An entry is `public, max-age=300` with an `ETag` of `"{entryId}-{revision}-{language}"`,
+the language being the reader's interface language, and `304` to a matching `If-None-Match`;
+an earlier revision is `public, max-age=86400, immutable` with `X-Robots-Tag: noindex`. See
+[Public changelog](automation.md#public-changelog) and
+[A corrected entry](automation.md#a-corrected-entry).
 
 ## Error codes by area
 
@@ -266,7 +335,7 @@ Anonymous, `GET` only, and never given a session: `/changelog/{slug}`,
 | Audiences | `409` | `audience_code_taken`, `audience_limit`, `audience_last`, `audience_last_active`, `audience_already_retired`, `audience_not_retired`, `audience_in_use`, `audience_not_preset` |
 | Glossary | `404` | `glossary_term_not_found` |
 | Glossary | `409` | `glossary_term_taken`, `glossary_limit` |
-| Releases | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision` |
+| Releases | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
 | Releases | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Releases | `409` | `release_status_conflict`, `release_published`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed` |
+| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete` |
 | Automation | `400`, `404`, `409` | See [Automation](automation.md#rest) |

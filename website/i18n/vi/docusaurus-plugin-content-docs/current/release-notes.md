@@ -2,7 +2,7 @@
 
 Một release gom các thay đổi đã review. Khi release được duyệt, ReleaseFlow viết một release
 note cho mỗi audience ở mỗi ngôn ngữ release note; khi release được publish, các release note
-đó được cố định lại.
+đó được cố định lại, và quản trị viên chỉ sửa một note bằng cách thêm một bản sửa đổi.
 
 ## Audience {#audiences}
 
@@ -395,8 +395,18 @@ thuật ngữ **Đã gửi kèm mọi bản dịch**, vẫn đang chờ, hay **C
 hỗ trợ, đồng bộ thất bại, hoặc DeepL trả lời bằng ngôn ngữ nguồn khi dùng bảng thuật ngữ. **Đã gửi
 kèm mọi bản dịch** nghĩa là bảng thuật ngữ đã được gửi cùng mọi bản dịch sang ngôn ngữ đó, không
 phải DeepL đã giữ đúng mọi thuật ngữ; đọc lại note, và thêm cụm mà DeepL đã dịch thành một thuật
-ngữ giữ nguyên riêng. **Chạy lại bản
-dịch** sẽ thử đồng bộ thất bại thêm lần nữa. Bảng thuật ngữ không bao giờ được gửi cho AI.
+ngữ giữ nguyên riêng. Bảng thuật ngữ không bao giờ được gửi cho AI.
+
+Khi DeepL trả lời một số đoạn bằng ngôn ngữ nguồn, trang cho biết bảng thuật ngữ đã được áp dụng
+cho bao nhiêu phần của ngôn ngữ đó, như "Đã áp dụng cho 16 trên 17 đoạn văn bản", kèm số đoạn được
+dịch không dùng nó và vì sao. Một đoạn văn bản ở đây là một trường mà một bản dịch chứa, như tóm
+tắt của một thay đổi, một narrative hay bản tóm tắt release, nên một đoạn mà hai thay đổi cùng có
+được tính một lần trong mỗi thay đổi; đây không phải số ký tự mà một lần sửa hay chạy lại gửi đi,
+vốn tính mỗi đoạn khác nhau một lần cho mỗi ngôn ngữ. Trang không đề nghị chạy lại vì lý do đó:
+chạy lại sẽ gửi các đoạn đó kèm bảng thuật ngữ thêm lần nữa, và thường kết quả vẫn như cũ, nên hãy
+sửa note nếu một thuật ngữ quan trọng. Khi đồng bộ thất bại, một release đã duyệt đề nghị **Chạy lại
+bản dịch**, trước hết cho biết số ký tự sẽ gửi, được đếm mà không gửi gì, và thử đồng bộ lại. Một
+release được duyệt trước thay đổi này không có số đếm và hiển thị như trước.
 
 ![Các note của một release đã duyệt: bảng thuật ngữ Đã gửi kèm mọi bản dịch sang vi](assets/release-notes/rn-11-glossary-state.webp)
 
@@ -477,14 +487,17 @@ tương thích, cảnh báo trong mọi note sẽ liên kết **đọc hướng 
 [phần cuối](#footer) cũng có thể liên kết tới nó. **Release trước** là một release đã publish của
 cùng Project mà các note so sánh release này với nó. Release mới theo release được publish gần
 nhất của Project, trừ khi một người chọn release khác hoặc không chọn release nào; lựa chọn đó
-giữ nguyên khi có release khác được publish sau. Cả hai đều sửa được khi release còn là nháp.
+giữ nguyên khi có release khác được publish sau. Release trước chỉ sửa được khi release còn là
+nháp; hướng dẫn nâng cấp, như bản tóm tắt, còn sửa được khi release đang review hoặc đã duyệt
+(xem [Sửa một release đã duyệt](#editing-an-approved-release)).
 
 Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
 
 1. **Nháp.** Thêm những thay đổi đã xử lý xong, từng cái một hoặc bằng **Thêm tất cả**. Thay đổi
    còn cần review vẫn thêm được; phần review của release sẽ quyết định nó. Thay đổi mà quản trị
-   viên đã [loại khỏi release](changes.md#excluding-a-change-from-releases) không được đề xuất. Sửa phiên bản và bản
-   tóm tắt, bỏ bớt thay đổi, rồi bấm **Yêu cầu review**, việc này cần ít nhất một thay đổi.
+   viên đã [loại khỏi release](changes.md#excluding-a-change-from-releases) không được đề xuất.
+   **Thêm tất cả** bỏ ra thay đổi tracker có phần việc đã được phát hành, và nêu tên từng cái
+   (xem [Sau khi phát hành](#after-the-release)). Sửa phiên bản và bản tóm tắt, bỏ bớt thay đổi, rồi bấm **Yêu cầu review**, việc này cần ít nhất một thay đổi.
 2. **Đang review.** Danh sách thay đổi được cố định, chỉ trừ việc từ chối. Trên tab **Review**,
    mỗi thay đổi nhận một quyết định: **Duyệt đúng như hiển thị** xác nhận category, cờ phá vỡ
    tương thích và cờ bảo mật của nó, **Sửa phân loại** sửa lại chúng, và **Từ chối** bỏ thay đổi khỏi release
@@ -545,16 +558,20 @@ một **thay đổi mã** trong cùng release khi thay đổi mã có key của 
 [issue liên kết](sources.md#linked-issues) của nó, hoặc khi có người đã xác nhận hai thay đổi là
 [có thể trùng](changes.md#review-signals). Mỗi gợi ý nói rõ là trường hợp nào.
 
-Gợi ý chỉ là bằng chứng, và không có gì tự được gộp. Một thành viên chọn:
+Gợi ý chỉ là bằng chứng, và không có gì tự được gộp. Gộp cần một lý do, ReleaseFlow điền sẵn,
+như "`OPS-7` được theo dõi trong `#30`, thay đổi mang mục release note.", và có thể sửa; lý do
+được lưu cùng lần gộp. Một thành viên chọn:
 
-- **Gộp, và từ chối … khỏi release này** đưa thay đổi tracker ra khỏi release như một quyết
-  định review, nên nó lại dùng được cho release khác.
-- **Gộp, và loại … khỏi mọi release** (quản trị viên) loại thay đổi tracker khỏi mọi release,
-  với lý do ReleaseFlow điền sẵn, như "`OPS-7` được theo dõi trong `#30`, thay đổi mang mục
-  release note.", và có thể sửa. Xem
+- **Gộp, và loại … khỏi mọi release** (quản trị viên, là nút đầu tiên với họ) loại thay đổi
+  tracker khỏi mọi release, nên không release nào đưa ra nó nữa. Xem
   [Loại một thay đổi khỏi release](changes.md#excluding-a-change-from-releases).
-- **Không phải cùng một việc** bỏ qua gợi ý: cả hai thay đổi được giữ, và gợi ý không được đưa
-  ra lại trong release này.
+- **Gộp, và từ chối … khỏi release này** đưa thay đổi tracker ra khỏi release như một quyết
+  định review. Nó vẫn còn cho các release sau, nơi nó được đánh dấu là đã phát hành cùng thay
+  đổi mã (xem [Sau khi phát hành](#after-the-release)).
+- **Không phải cùng một việc** bỏ qua gợi ý: cả hai thay đổi được giữ, và không gợi ý nào cho
+  thay đổi tracker đó được đưa ra lại trong release này.
+
+Gợi ý nói trước mỗi cách bỏ ra để lại điều gì, trước khi bạn chọn.
 
 ![Gợi ý gộp trên tab Review của một release: sáu thay đổi tracker, mỗi cái gộp vào thay đổi mã nêu nó hoặc được một người xác nhận là trùng; gợi ý cho OPS-17 nói #67 sẽ thành bảo mật, và mỗi gợi ý có Gộp rồi từ chối, Không phải cùng một việc, và Gộp rồi loại kèm lý do điền sẵn](assets/release-notes/rn-14-folding.webp)
 
@@ -565,8 +582,19 @@ trở thành phá vỡ tương thích hoặc bảo mật khi thay đổi tracker
 như "Chấp nhận sẽ đánh dấu #30 là bảo mật, như OPS-7", và việc chấp nhận được ghi thành lần review
 của thay đổi mã và thành quyết định cho nó trong release, có nêu thay đổi đã được gộp. Thay đổi mã
 còn Unknown cần được phân loại trước: `400 invalid_fold_decision`. Mỗi gợi ý được quyết định một lần, ghi lại ai quyết định và lúc
-nào; release đưa về nháp vẫn giữ các quyết định của nó. Một cặp không có gì ràng buộc thì không
-được gợi ý: hãy từ chối hoặc loại thay đổi tracker bằng tay.
+nào; release đưa về nháp vẫn giữ các quyết định của nó. Mục của thay đổi mã trên tab Review nêu
+từng thay đổi tracker đã gộp vào nó, ai gộp và vì sao.
+
+Một cặp không có gì ràng buộc, như một story và pull request được viết riêng cho nó, thì không
+được gợi ý. **Gộp vào…** trên mục của thay đổi tracker cho người review chọn thay đổi mã trong
+release này mang phần việc của nó: cùng lý do và các cách bỏ ra, mọi bảo đảm ở trên, và bằng
+chứng được ghi là do người đó chọn. Mỗi lựa chọn nói trước nó sẽ thêm cờ nào, như "`#27` docs: S3
+storage guide: sẽ thành bảo mật". Một cặp đã được đánh dấu là không phải cùng một việc thì không
+gộp theo cách này được, nhưng thay đổi tracker vẫn có thể được gộp vào thay đổi mã khác. Nếu cặp
+đó có một gợi ý chưa được quyết định, chọn nó là quyết định gợi ý đó. ReleaseFlow không gợi ý
+theo một ngưỡng tương đồng thấp hơn: trong các release của dbvault, story và pull request viết
+riêng không đạt điểm cao hơn các phần việc khác nhau
+([ADR-0041](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)).
 
 ![#67 sau khi OPS-17 được gộp vào: quyết định của nó là Đã sửa bởi dbvault Lead, và nó được đánh dấu bảo mật khi gộp OPS-17 vào](assets/release-notes/rn-15-folded-decision.webp)
 
@@ -575,13 +603,18 @@ POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance
      {"tracker": "JIRA" | "LINEAR", "key", "status"}
 PUT  /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision
      {"codeChangeId", "decision": "ACCEPT" | "DISMISS", "removal": "REJECT" | "EXCLUDE", "reason"}
+POST /api/projects/{projectId}/releases/{releaseId}/folds
+     {"trackerChangeId", "codeChangeId", "removal": "REJECT" | "EXCLUDE", "reason"}
 ```
 
-Cả hai trả về release, với `linkedIssueRead` là `PENDING`, `RUNNING`, `SUCCEEDED` hoặc `FAILED`
+Cả ba trả về release, với `linkedIssueRead` là `PENDING`, `RUNNING`, `SUCCEEDED` hoặc `FAILED`
 (không có trước khi yêu cầu review), và liệt kê `linkedIssues` (mỗi mục có `tracker`, `key`,
 `recordedStatus`, `statusAtReview`, `read`, `status`, `open`, `accepted`, `accepterName` và
 `acceptedAt`), `foldingSuggestions` (mỗi mục có `addsBreaking` và `addsSecurity`) và
-`foldDecisions`. Quyết định do một lần gộp tạo ra nêu thay đổi tracker trong `foldedChangeId`.
+`foldDecisions` (mỗi mục có `evidence`: `LINKED_KEY`, `CONFIRMED_DUPLICATE` hoặc `CHOSEN`, và
+`reason` của nó; một lần từ chối ghi trước `V43` không có lý do). Quyết định do một lần gộp tạo
+ra nêu thay đổi tracker trong `foldedChangeId`. Một lần gộp và quyết định cho một gợi ý đều khoá
+release trước tiên.
 
 | Tình huống | Phản hồi |
 | --- | --- |
@@ -589,8 +622,41 @@ Cả hai trả về release, với `linkedIssueRead` là `PENDING`, `RUNNING`, `
 | Chấp nhận trạng thái của một issue mà không thay đổi nào của release liên kết | `404 linked_issue_not_found` |
 | Chấp nhận trạng thái khi release là bản nháp hoặc đã publish | `409 release_status_conflict` |
 | Quyết định một gợi ý không được đưa ra, hoặc đã được quyết định | `404 folding_suggestion_not_found` |
-| Chấp nhận mà không có `removal`, loại mà không có lý do, hoặc gộp thêm cờ vào một thay đổi Unknown | `400 invalid_fold_decision` |
+| Chấp nhận mà không có `removal`, gộp mà không có lý do (từ chối hay loại), hoặc gộp thêm cờ vào một thay đổi Unknown | `400 invalid_fold_decision` |
+| Gộp bằng tay một thay đổi không nằm trong release này, hoặc đã rời release | `400 invalid_fold_decision` |
+| Gộp bằng tay thứ không phải thay đổi Jira hoặc Linear vào thay đổi GitHub hoặc GitLab | `400 invalid_fold_decision` |
+| Gộp bằng tay một cặp đã được đánh dấu là không phải cùng một việc | `400 invalid_fold_decision` |
+| Gộp bằng tay khi một trong hai thay đổi đang xử lý | `409 change_processing` |
+| Gộp khi release không ở trạng thái đang review | `409 release_status_conflict` |
 | Thành viên thực hiện loại | `403` |
+
+#### Sau khi phát hành {#after-the-release}
+
+Một lần gộp từ chối để thay đổi tracker vẫn còn để thêm, còn thay đổi mã của nó được phát hành
+cùng release. Một release sau đánh dấu thay đổi đó trong **Thay đổi có thể thêm** và trong danh
+sách của chính nó: "`DBV-49`: phần việc của nó đã được phát hành trong v1.3.0 cùng `#65`.", mỗi thay đổi mã mang
+nó một câu, mới nhất trước, như lý do mà **Loại: đã phát hành** điền sẵn. Phần việc đã được
+phát hành khi một thay đổi mã của một release đã publish liệt kê key của thay đổi
+tracker, từ cùng công cụ theo dõi, trong số issue liên kết của nó (một lần gộp được chấp nhận sẽ
+thêm key đó), hoặc khi có người đã xác nhận hai thay đổi là trùng. Dấu này đọc dữ liệu đã lưu,
+không gọi công cụ theo dõi nào, và chỉ là bằng chứng: nó không bỏ ra hay chặn điều gì.
+
+- **Thêm tất cả** bỏ ra thay đổi như vậy và nói rõ: "Đã bỏ ra 4 thay đổi tracker có phần việc đã
+  được phát hành: DBV-49 (#65, v1.3.0), …". Thay đổi tracker có một thay đổi mã khác nằm trong
+  release này, hoặc trong số các thay đổi được thêm, vẫn được thêm, để gợi ý gộp của nó được đưa
+  ra. Thêm một thay đổi theo tên vẫn thêm nó như trước.
+- **Loại: đã phát hành** (quản trị viên) loại một thay đổi còn có thể thêm, với lý do ReleaseFlow
+  điền sẵn từ mọi thay đổi mã và release mang story đó, mới nhất trước, như "`DBV-49` đã được
+  phát hành cùng `#65` trong v1.3.0, `#63` trong v1.2.0, những thay đổi mang mục release note của
+  nó.". Thay đổi nằm trong release phải được bỏ ra hoặc từ chối trước, vì một thay đổi đã bị loại
+  thì không nằm trong release nào.
+- [Hộp thay đổi](changes.md#where-a-change-went) nói một thay đổi nằm trong release nào, và từng
+  lần gộp đã đưa một thay đổi tracker ra khỏi một release.
+
+`GET …/available-changes`, `changes` của một release và API thay đổi trả về `shippedWith` của mỗi
+thay đổi: một danh sách `changeId`, `reference`, `releaseId` và `version`, rỗng với thay đổi mã và
+với thay đổi tracker có phần việc chưa được phát hành.
+
 
 Trước khi publish, một release có thể được đặt lịch hoặc bỏ lịch, đưa về nháp (từ trạng thái
 đang review hoặc đã duyệt; việc này xoá các quyết định và lần duyệt nhưng không xoá các lần
@@ -637,7 +703,8 @@ GET    /api/projects/{projectId}/releases
 POST   /api/projects/{projectId}/releases                                {"version", "summary", "plannedReleaseAt",
                                                                           "upgradeGuideUrl", "previousReleaseId"}
 GET    /api/projects/{projectId}/releases/{releaseId}
-PUT    /api/projects/{projectId}/releases/{releaseId}                    {"version", "summary", "upgradeGuideUrl", "previousReleaseId"}
+PUT    /api/projects/{projectId}/releases/{releaseId}                    {"version", "summary", "upgradeGuideUrl", "previousReleaseId",
+                                                                          "retranslationCharacters"}
 DELETE /api/projects/{projectId}/releases/{releaseId}
 PUT    /api/projects/{projectId}/releases/{releaseId}/schedule           {"plannedReleaseAt"} (null clears it)
 GET    /api/projects/{projectId}/releases/{releaseId}/available-changes
@@ -668,11 +735,15 @@ publish gần nhất, còn request cập nhật bỏ `upgradeGuideUrl` hoặc `p
 như bên gọi viết trước khi có trường này gửi; ngoài trường hợp đó, `APPROVE` phải gửi đúng cờ mà
 thay đổi đang có. Một release trả về `upgradeGuideUrl`, `previousReleaseId`, `previousVersion`, `changes`, `decisions` (`changeId`, `action`,
 `reviewerName`, `note`, `decidedAt`), `reviewedCount`, `plannedReleaseAt`, `approvedAt`,
-`approverName`, và `notes` (`id`, `audienceCode`, `audienceName`, `language`, `content`,
-`autoRerender`, `lastEditorName`, `updatedAt`, `translationStatus`: `READY`, `PENDING` hoặc
+`approverName`, `summaryChange` và `upgradeGuideChange` (mỗi trường là `null`, hoặc tên `name` và
+thời điểm `at` của lần đổi gần nhất sau khi duyệt), và `notes` (`id`, `audienceCode`,
+`audienceName`, `language`, `content`, `autoRerender`, `lastEditorName`, `lastEditedAt`,
+`updatedAt`, `translationStatus`: `READY`, `PENDING` hoặc
 `FAILED`, và `glossaryStatus`: `NONE`, `PENDING`, `APPLIED` hoặc `NOT_APPLIED` kèm
-`glossaryReason`), và `glossaries`: mỗi ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm
-`language`, `status` và `reason`. Tệp tải về có kiểu `text/markdown`, tên là
+`glossaryReason`, cùng `glossaryTexts` và `glossaryTextsWithoutGlossary`), và `glossaries`: mỗi
+ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm `language`, `status`, `reason`, `texts`
+và `textsWithoutGlossary`. Hai số đếm là số đoạn văn bản sau note và số đoạn được dịch không dùng
+bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. Tệp tải về có kiểu `text/markdown`, tên là
 `<version>-<audience code>-<language>.md`. `release-assignments` liệt kê release (theo ID,
 phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về. Các lỗi:
 
@@ -691,7 +762,8 @@ phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về
 | Thay đổi đang xử lý hoặc đã thuộc một release khác | `409 change_not_releasable` |
 | Thay đổi đã bị loại khỏi release | `409 change_excluded` |
 | Phiên bản đã được dùng trong Project này | `409 release_version_taken` |
-| Sửa bản tóm tắt hoặc release note ở trạng thái không cho phép | `409 release_status_conflict` |
+| Sửa bản tóm tắt hoặc release note ở trạng thái không cho phép, hoặc đổi phiên bản hay release trước khi release không còn là nháp | `409 release_status_conflict` |
+| Sửa một release đã duyệt mà sẽ dịch nhiều hơn bản tóm tắt mới, khi không gửi kèm số ký tự phải dịch hoặc gửi một số không còn đúng | `409 release_edit_retranslates` |
 | Template của audience không dựng được lúc duyệt | `409 release_note_render_failed` |
 | Publish một release đã duyệt nhưng không có release note | `409 release_notes_missing` |
 | Publish khi một release note vẫn đang dịch hoặc không dịch được | `409 translations_not_ready` |
@@ -699,6 +771,70 @@ phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về
 | Thay đổi không tồn tại hoặc thuộc Organization khác | `404 change_not_found` |
 | Release không tồn tại hoặc thuộc Organization khác | `404 release_not_found` |
 | Release note không tồn tại trong release này | `404 release_note_not_found` |
+
+### Trước khi Publish {#before-publishing}
+
+Ngay trên **Publish release này**, trang Release đã duyệt liệt kê các Action của quy tắc Publish
+đang bật sẽ bị bỏ qua hoặc thất bại, và các Action mà lần thất bại đó khiến không được chạy. Mỗi
+quy tắc liệt kê các Action liên quan theo thứ tự, kèm Audience, ngôn ngữ và lý do. Khi một Action
+bị bỏ qua, lượt chạy tiếp tục. Nếu thiếu Release note, quy tắc dừng tại đó: mọi Action sau nó, kể
+cả Action lẽ ra gửi được, được ghi là sẽ không chạy. Khi Release được Publish, lượt chạy của quy
+tắc đó kết thúc với trạng thái thất bại và để các Action này ở trạng thái chờ, không thử lần nào.
+Chạy lại lượt chạy sẽ gửi lại Action thất bại, vẫn không có Release note, vì lượt chạy giữ các
+Release note nó lấy lúc được tạo; các Action sau nó chỉ chạy khi Action đó thành công hoặc bị bỏ
+qua. Để các Action này được gửi, quản trị viên có thể mở và sửa quy tắc trước khi Publish: bỏ
+Action đang thất bại, hoặc chọn Audience và ngôn ngữ mà Release có Release note. Các cảnh báo
+này không cản trở Publish.
+
+Quy tắc có thể thay đổi, Audience có thể ngừng dùng, Release note có thể được sửa hoặc thay đổi
+có thể được Review lại trước khi Action chạy. Tải lại trang sau khi sửa. Danh sách chỉ xét quy
+tắc Publish. Quy tắc thủ công, theo lịch, nhắc trước giờ phát hành hoặc qua yêu cầu có chữ ký
+có thể chạy vào lúc khác. Sau khi Publish, xem lượt chạy để biết Action nào đã bị bỏ qua hoặc
+thất bại. Mục **Đã gửi tới đâu** cho biết mỗi nơi nhận đã nhận bản sửa đổi nào.
+
+### Sửa một release đã duyệt {#editing-an-approved-release}
+
+Bản tóm tắt và hướng dẫn nâng cấp của một release sửa được khi release đang review hoặc đã duyệt,
+không cần đưa nó về nháp: các thay đổi, quyết định của chúng và lần duyệt vẫn giữ nguyên. Trên
+trang của release, sửa chúng ở **Thông tin release** rồi chọn **Lưu thông tin**, hoặc **Lưu và
+dịch lại** khi trang yêu cầu. Phiên bản và release trước quyết định tag, các note và liên kết so
+sánh, nên chỉ đổi được ở bản nháp; muốn đổi một trong hai, dùng **Đưa về nháp**. Xem
+[ADR-0047](adr/0047-editing-an-approved-release.md).
+
+Bản tóm tắt là văn bản thuần, không phải Markdown: Markdown trong đó hiển thị đúng như đã viết,
+và một đoạn code trong đó được dịch như phần còn lại.
+
+Khi release đã duyệt:
+
+- **Release cho biết những gì đã đổi sau khi duyệt.** Bên cạnh lần duyệt, trang hiển thị **Tóm tắt
+  được** một người **đổi sau khi duyệt, lúc** một thời điểm, và tương tự cho hướng dẫn nâng cấp, để
+  người publish biết người duyệt chưa đọc nội dung đó. Thành viên bị xoá sau này vẫn giữ tên đã
+  ghi lúc đó. Đưa về nháp xoá cả hai, cùng với lần duyệt.
+- **Các note còn theo template được dựng lại** với nội dung mới. Note do người sửa giữ nội dung của
+  nó; trang liệt kê từng note được sửa trước lần thay đổi gần nhất là vẫn hiển thị bản tóm tắt
+  hoặc liên kết cũ, để có thể sửa cả note đó.
+- **Bản tóm tắt mới được dịch trước khi release có thể publish.** Lưu không bao giờ gọi DeepL:
+  bản dịch của bản tóm tắt được đưa vào hàng đợi, và việc publish chờ đến khi mọi note sẵn sàng
+  lại. Chỉ bản tóm tắt mới được gửi, một lần cho mỗi ngôn ngữ; hướng dẫn nâng cấp không được dịch,
+  nên đổi nó không gửi gì.
+- **Nếu ngữ cảnh Project hoặc một bảng thuật ngữ đã đổi kể từ lần duyệt,** việc dựng lại note sẽ
+  dịch mọi văn bản của release theo ngữ cảnh và bảng thuật ngữ mới, như khi sửa tóm tắt của một
+  thay đổi. Khi đó trang giữ lại lần sửa và cho biết sẽ gửi bao nhiêu ký tự tới DeepL. Với mỗi
+  ngôn ngữ, một đoạn văn xuất hiện ở nhiều thay đổi, nhiều trường hoặc trong tóm tắt release chỉ
+  được tính một lần nếu cùng ngữ cảnh và phiên bản bảng thuật ngữ. Lưu lần nữa để xác nhận.
+  Không có nhà cung cấp dịch thì không gửi gì và không giữ lại gì.
+
+Client REST gửi cùng `PUT …/releases/{releaseId}` như với bản nháp, bỏ phiên bản và release trước
+hoặc gửi đúng giá trị hiện tại. Một lần sửa bị giữ lại vì bản dịch trả về
+`409 release_edit_retranslates` kèm `characters`, số ký tự hiện tại, và `languages`; gửi lại với
+`"retranslationCharacters"` bằng đúng số đó. Một số không còn khớp, vì có gì đó đã đổi trong lúc
+đó, nhận lại cùng câu trả lời với số mới. Không có gì được lưu cho đến khi số khớp.
+
+`updatedAt` của một note là lúc nội dung của nó đổi lần gần nhất khi đã sẵn sàng: trong lúc ngôn
+ngữ của note đang được dịch, hoặc sau khi một bản dịch thất bại, note có thể hiển thị nội dung
+chưa dịch của các thay đổi, và `updatedAt` vẫn giữ nguyên. `lastEditedAt` là lúc một người sửa
+note lần gần nhất, hoặc `null` với note chưa ai sửa. Một note được người sửa trước Flyway `V42`
+trên một release đã publish không có `lastEditedAt`.
 
 ## Publish {#publishing}
 
@@ -711,8 +847,10 @@ GitHub Releases hoặc một changelog. Tệp tải về có tên `<version>-<au
 ![Release v1.3.0 đã publish: note Contributor · vi đã dịch, bảng thuật ngữ được gửi kèm mọi bản dịch, cùng nút Sao chép và Tải về Markdown](assets/release-notes/rn-9-publish.webp)
 
 Một release đã publish không sửa, đặt lịch, review, huỷ bỏ, gỡ publish hay đổi nội dung được, và
-các release note của nó cũng vậy. Các thay đổi của nó vẫn sửa được trong Hộp thay đổi, nhưng
-release note đã publish giữ nguyên những gì đã publish. Trigger của PostgreSQL bảo đảm điều này
+các release note như lúc publish của nó không bao giờ thay đổi. Các thay đổi của nó vẫn sửa được
+trong Hộp thay đổi, nhưng release note đã publish giữ nguyên những gì đã publish; quản trị viên sửa
+một note bằng cách thêm một bản sửa đổi
+([Sửa một release note đã publish](#correcting-a-published-note)). Trigger của PostgreSQL bảo đảm điều này
 kể cả khi chạy SQL trực tiếp. Xem
 [ADR-0005](adr/0005-immutable-release-note-snapshots.md) và
 [ADR-0011](adr/0011-audience-release-notes.md).
@@ -724,3 +862,62 @@ nhóm các thay đổi hiện có của release vào các section của release 
 trước Flyway `V13`. Publish một release
 chưa duyệt trả về `409 release_status_conflict`; mọi thao tác trên một release đã publish trả về
 `409 release_published`.
+
+### Sửa một release note đã publish {#correcting-a-published-note}
+
+Một release note đã publish không bao giờ bị sửa tại chỗ. Quản trị viên sửa nó bằng cách thêm
+một bản sửa đổi: note như lúc publish vẫn là bản sửa đổi 1, và mỗi lần sửa là số tiếp theo, kèm
+lý do, tên của người sửa như lúc đó, và thời điểm
+([ADR-0046](adr/0046-correcting-a-published-note.md)).
+
+Trên release đã publish, mở tab của note và chọn **Sửa note này**. Trang bắt đầu từ bản sửa đổi
+mới nhất của note. Sửa Markdown của nó, viết lý do bằng chính ngôn ngữ của note (tối đa 500 ký
+tự; lý do được lưu cùng bản sửa đổi và là điểm bắt đầu cho lý do của lần chạy gửi bản sửa, tức
+điều mà nơi nhận đã sửa hiển thị), rồi chọn **Xem khác biệt**. Nút **Lưu thành
+bản sửa đổi 3**, hay số tiếp theo nào đó, chỉ xuất hiện khi khác biệt đã được hiển thị, và việc
+lưu bị từ chối nếu nội dung đổi sau đó. Note của một audience đã ngừng dùng cũng được sửa như vậy.
+
+**Dựng lại** điền vào trình soạn thảo note do bộ viết hiện nay dựng: từ chính template và footer
+của nó như lúc duyệt, các thay đổi của release như hiện nay, và, với một note đã dịch, các bản dịch
+mà release đã được publish cùng, với placeholder, định danh viết thường có gạch nối và code span được
+viết như nguồn viết chúng ([ADR-0040](adr/0040-translation-placeholders.md)). Không có gì được gửi
+tới DeepL hay AI. Khác biệt so với bản sửa đổi mới nhất được hiển thị ngay. Lưu nguyên như vậy, nội
+dung được ghi là dựng lại và chỉ nhận đã dùng bảng thuật ngữ đúng như các bản dịch đó đã dùng; mọi
+chỉnh sửa sẽ biến nó thành một lần sửa tay. Một đoạn văn mà release không được publish cùng bản dịch
+của nó, chẳng hạn một tóm tắt được viết lại sau đó, vẫn chưa được dịch. Bản xem trước đánh dấu từng
+trường thiếu bản dịch và chỉ tính số ký tự của đoạn văn trùng nhau một lần cho mỗi bản dịch.
+Khi còn thiếu bản dịch, bạn có thể sửa note bằng tay. Note do một người viết, trước khi
+publish hay ở một lần
+sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa bằng tay. Một bản dịch cần một câu
+trả lời mới, chẳng hạn một thuật ngữ mà DeepL dịch sai, cũng cần sửa tay: dịch lại một note không nằm
+trong bản phát hành này.
+
+Sau khi lưu, bản sửa đổi mới nhất chính là note ở mọi nơi note được đọc mà không nêu số: tab của
+nó, **Sao chép**, **Tải về**, và nội dung một lần chạy automation mới gửi đi. Lưu không gửi gì đi,
+nên mỗi nơi nhận giữ những gì nó nhận lần cuối. Dưới mỗi note, **Các bản sửa đổi** liệt kê mọi bản
+sửa đổi, mới nhất trước, với cách nội dung được tạo ra, thời điểm, người sửa, lý do, khác biệt so
+với bản trước, Markdown của nó, và một tệp tải về tên `<version>-<audience>-<language>.r<n>.md`.
+**Đã gửi tới đâu** liệt kê mỗi action automation đã gửi note, cùng bản sửa đổi nó mang theo, và
+đánh dấu **Chưa cập nhật** khi note đã được sửa kể từ đó; nút **Gửi bản sửa** của quản trị viên
+bên cạnh mở biểu mẫu sửa của quy tắc ([Gửi một bản sửa](automation.md#delivering-a-correction)).
+Một bản sửa đổi không bao giờ bị đổi hay
+xoá; chỉ một bản mới hơn thay thế nó. Mọi thành viên đều đọc được các bản sửa đổi; chỉ quản trị
+viên được sửa.
+
+REST client gọi `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions`
+với `{"corrects", "content", "reason"}`, trong đó `corrects` là số của bản sửa đổi đang được sửa,
+và nhận `201` cùng bản sửa đổi mới. Để dựng lại, client đọc
+`GET …/notes/{noteId}/correction-preview?origin=RENDERED`, lời gọi trả về `content`, `previewHash`,
+`changed`, `missingTexts` và `missingCharacters`, rồi lưu nó với
+`{"origin": "RENDERED", "corrects", "previewHash", "reason"}`. Dựng lại bị từ chối với note do một
+người viết bằng `409 release_note_manual` và với một audience đã ngừng dùng bằng
+`409 audience_retired`; lưu một bản xem trước mà việc dựng lại không còn cho ra bị từ chối bằng
+`409 release_note_preview_changed`, và một bản có đoạn văn chưa dịch bằng
+`409 release_note_render_incomplete`. Mọi `origin` khác `RENDERED` ở bản xem trước là
+`400 release_note_correction_origin_invalid`. Một bản sửa đổi không còn là mới nhất bị từ chối với
+`409 release_note_revision_stale`, nội dung giống hệt bản mới nhất với
+`409 release_note_correction_unchanged`, note của một release chưa publish với
+`409 release_status_conflict`, và một thành viên với `403`.
+`GET …/notes/{noteId}/download?revision={n}` tải về một bản sửa đổi; một số mà note không có là
+`404 release_note_not_found`, và bất cứ gì không phải số nguyên dương là
+`400 release_note_revision_invalid`.

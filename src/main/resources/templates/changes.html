@@ -241,6 +241,25 @@
                     <span th:text="${change.exclusion.reason}">Duplicates its pull request.</span>
                 </p>
 
+                <!--/* ADR-0041, amended 2026-11-30: the release a change is in, and each fold that took it out of one. */-->
+                <p class="mt-2 text-xs text-slate-500" th:if="${change.placement.release != null}" th:id="|in-release-${change.id}|">
+                    <a class="link" th:href="@{/projects/{projectId}/releases/{releaseId}(projectId=${selectedProjectId},releaseId=${change.placement.release.id})}"
+                       th:text="#{ui.changes.inRelease(${change.placement.release.version},${#messages.msg(change.placement.release.statusKey())})}">In v1.4.0 (Draft)</a>
+                </p>
+                <p class="mt-2 text-xs text-slate-500" th:each="fold : ${change.placement.folds}"
+                   th:id="|folded-out-${change.id}-${fold.releaseId}|">
+                    <!--/* A rejected story excluded since is no longer available, and the card says what the exclusion does. */-->
+                    <span th:text="${fold.removal == 'EXCLUDED'} ? #{ui.changes.foldedOutExcluded(${fold.codeReference},${fold.version})}
+                                   : (${change.excluded()} ? #{ui.changes.foldedOutRejectedExcluded(${fold.codeReference},${fold.version})}
+                                   : #{ui.changes.foldedOutRejected(${fold.codeReference},${fold.version})})">Folded into #65 in v1.3.0 and rejected from it, so it stays available, by</span>
+                    <span class="font-semibold" th:text="${fold.deciderName}">dbvault Lead</span>
+                    <span th:text="#{ui.changes.on}">on</span>
+                    <time th:datetime="${fold.decidedAt}"
+                          th:text="|${#temporals.format(fold.decidedAt, 'd MMM yyyy, HH:mm', 'UTC')} UTC|">9 Nov 2026, 04:16 UTC</time><span
+                        th:text="#{ui.changes.exclusionReasonInline}">:</span>
+                    <span th:text="${fold.reason != null} ? ${fold.reason} : #{ui.changes.noReasonRecorded}">DBV-49 is tracked by #65.</span>
+                </p>
+
                 <div class="mt-3 flex flex-wrap gap-1.5" th:unless="${#lists.isEmpty(change.labels)}">
                     <span class="badge badge-outline badge-sm" th:each="label : ${change.labels}" th:text="${label}">enhancement</span>
                 </div>
@@ -283,7 +302,7 @@
                                 <th:block th:case="*" th:text="#{ui.changes.duplicateDismissed(${duplicate.deciderName})}">Dismissed</th:block>
                             </span>
                         </p>
-                        <p class="mt-1 text-xs text-slate-500"
+                        <p class="mt-1 text-xs text-slate-600"
                            th:text="#{ui.changes.duplicateEvidence(${duplicate.evidence.title},${duplicate.evidence.content},${duplicate.evidence.paths})}">Title 0.9 · content 0.8 · files 0.5</p>
                         <p class="mt-1 text-slate-600" th:if="${later and duplicate.duplicateOfWhatChanged != null}"
                            th:text="#{ui.changes.earlierChange(${duplicate.duplicateOfWhatChanged})}">Earlier change: Adds export.</p>

@@ -3,6 +3,7 @@ package com.hoangluongtran0309.releaseflow.release;
 import com.hoangluongtran0309.releaseflow.change.ChangeInboxService;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -21,15 +22,18 @@ public class ReleaseAccess {
     private final AudienceReleaseNoteRepository noteRepository;
     private final ReleaseChangeRepository releaseChangeRepository;
     private final ChangeInboxService changeService;
+    private final ReleaseNoteRevisions noteRevisions;
 
     ReleaseAccess(
             ReleaseRepository releaseRepository,
             AudienceReleaseNoteRepository noteRepository,
+            ReleaseNoteRevisions noteRevisions,
             ReleaseChangeRepository releaseChangeRepository,
             ChangeInboxService changeService
     ) {
         this.releaseRepository = releaseRepository;
         this.noteRepository = noteRepository;
+        this.noteRevisions = noteRevisions;
         this.releaseChangeRepository = releaseChangeRepository;
         this.changeService = changeService;
     }
@@ -39,20 +43,47 @@ public class ReleaseAccess {
         if (releaseId == null) {
             return Optional.empty();
         }
-        return releaseRepository.findById(releaseId)
-                .filter(release -> release.getOrganizationId().equals(organizationId))
-                .map(release -> new ReleaseSnapshot(
-                        release.getId(),
-                        release.getProjectId(),
-                        release.getVersion(),
-                        release.getStatus(),
-                        noteRepository
-                                .findAllByReleaseIdAndOrganizationIdOrderByAudienceNameAscAudienceCodeAscLanguageAsc(
-                                        release.getId(), organizationId)
-                                .stream()
-                                .map(AudienceReleaseNote::view)
-                                .toList()
-                ));
+        return releaseRepository.findByIdAndOrganizationId(releaseId, organizationId)
+                .map(this::snapshot);
+    }
+
+    /**
+     * The release for a run about to be created, its row locked first and held until the
+     * caller's transaction ends (#119, #122). A published note can change now (ADR-0046), and
+     * a correction saves its revision under this same lock, so the notes a run snapshots are
+     * the ones as of a moment no revision is half-way through, and a correction's offer and
+     * the run it starts read the same revisions. It joins the caller's transaction and refuses
+     * to run without one, since a lock released on return would protect nothing.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<ReleaseSnapshot> lockForRun(UUID organizationId, UUID releaseId) {
+        if (releaseId == null) {
+            return Optional.empty();
+        }
+        return releaseRepository.lockByIdAndOrganizationId(releaseId, organizationId).map(this::snapshot);
+    }
+
+    /**
+     * The reasons of a note's revisions after {@code after}, oldest first: what a destination
+     * holding revision {@code after} has not been told, for a person to write a correction's
+     * reason from.
+     */
+    @Transactional(readOnly = true)
+    public List<String> reasonsAfter(UUID organizationId, UUID noteId, int after) {
+        return noteRevisions.reasonsAfter(organizationId, noteId, after);
+    }
+
+    private ReleaseSnapshot snapshot(Release release) {
+        return new ReleaseSnapshot(
+                release.getId(),
+                release.getProjectId(),
+                release.getVersion(),
+                release.getStatus(),
+                // A note is its latest revision, so a new run delivers the corrected text.
+                noteRevisions.latest(release.getOrganizationId(), release.getId(), noteRepository
+                        .findAllByReleaseIdAndOrganizationIdOrderByAudienceNameAscAudienceCodeAscLanguageAsc(
+                                release.getId(), release.getOrganizationId()))
+        );
     }
 
     /**
@@ -60,22 +91,18 @@ public class ReleaseAccess {
      * still follows its template, and no change the release includes concerns its audience,
      * by the same rule the digest uses to choose a note's changes (ADR-0035, amended
      * 2026-11-19). The changes are read as they are now, never the note's text. A note a
-     * person wrote, or no note at all, is never one with nothing.
+     * person wrote, or no note at all, is never one with nothing; a note whose latest
+     * revision was written by hand is one a person wrote (ADR-0046, amended 2026-11-20).
      */
     @Transactional(readOnly = true)
     public boolean hasNothingFor(UUID organizationId, UUID releaseId, UUID audienceId, String language) {
-        Optional<Release> release = releaseRepository.findById(releaseId)
-                .filter(candidate -> candidate.getOrganizationId().equals(organizationId));
+        Optional<Release> release = releaseRepository.findByIdAndOrganizationId(releaseId, organizationId);
         if (release.isEmpty()) {
             return false;
         }
-        Optional<AudienceNoteView> note = noteRepository
-                .findAllByReleaseIdAndOrganizationIdOrderByAudienceNameAscAudienceCodeAscLanguageAsc(releaseId, organizationId)
-                .stream()
-                .map(AudienceReleaseNote::view)
-                .filter(candidate -> candidate.audienceId().equals(audienceId) && candidate.language().equals(language))
-                .findFirst();
-        if (note.isEmpty() || !note.get().autoRerender()) {
+        Optional<AudienceReleaseNote> note = noteRepository.findByReleaseIdAndOrganizationIdAndAudienceIdAndLanguage(
+                releaseId, organizationId, audienceId, language);
+        if (note.isEmpty() || noteRevisions.writtenByPerson(organizationId, note.get())) {
             return false;
         }
         List<UUID> ids = releaseChangeRepository.findAllByReleaseIdAndOrganizationId(releaseId, organizationId)
@@ -83,7 +110,7 @@ public class ReleaseAccess {
                 .map(ReleaseChange::getChangeId)
                 .toList();
         List<ChangeView> changes = changeService.changes(organizationId, release.get().getProjectId(), ids);
-        String audienceCode = note.get().audienceCode();
+        String audienceCode = note.get().getAudienceCode();
         return changes.stream().noneMatch(change -> ReleaseNoteDigest.concerns(change, audienceCode));
     }
 

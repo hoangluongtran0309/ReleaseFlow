@@ -61,6 +61,8 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
     private static final String TEAM = "11111111-1111-4111-8111-111111111111";
     private static final String WORKSPACE = "22222222-2222-4222-8222-222222222222";
     // An audience that prints each linked issue, its status only when there is one to show.
+    // A reject in a fold says why, as an exclusion does (ADR-0041, amended 2026-11-30).
+    private static final String REASON = "Tracked by the pull request, which carries the release-note entry.";
     private static final String TEMPLATE = "- {{whatChanged}}{{#linkedIssues}} [{{key}}]{{#status}} ({{status}}){{/status}}{{/linkedIssues}}";
 
     @Autowired
@@ -101,7 +103,7 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
     void clearDatabase() {
         JIRA.reset();
         LINEAR.reset();
-        jdbcTemplate.execute("TRUNCATE public_changelog_entries, automation_action_runs, automation_runs, "
+        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
                 + "automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, "
                 + "release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, "
                 + "release_linked_issues, release_fold_decisions, releases");
@@ -308,7 +310,7 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_fold_decision"));
         send(workspace.member(), put(release + "/folding-suggestions/" + tracker + "/decision"),
-                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT"))
+                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT", "reason", REASON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.changes.length()").value(1))
                 .andExpect(jsonPath("$.foldingSuggestions.length()").value(0))
@@ -339,7 +341,7 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.foldingSuggestions.length()").value(2));
         for (UUID[] fold : new UUID[][] {{firstTracker, firstCode}, {secondTracker, secondCode}}) {
             send(workspace.member(), put(release + "/folding-suggestions/" + fold[0] + "/decision"),
-                    Map.of("codeChangeId", fold[1].toString(), "decision", "ACCEPT", "removal", "REJECT"))
+                    Map.of("codeChangeId", fold[1].toString(), "decision", "ACCEPT", "removal", "REJECT", "reason", REASON))
                     .andExpect(status().isOk());
         }
 
@@ -430,7 +432,7 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
         jdbcTemplate.update("UPDATE changes SET category = 'UNKNOWN', category_display_name = 'Unknown', "
                 + "category_group = 'OTHER' WHERE id = ?", code);
         send(workspace.member(), put(release + "/folding-suggestions/" + tracker + "/decision"),
-                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT"))
+                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT", "reason", REASON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_fold_decision"));
         jdbcTemplate.update("UPDATE changes SET category = 'FEATURE', category_display_name = 'Feature', "
@@ -438,7 +440,7 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
 
         LINEAR.respondWithIdentifiedIssue("OPS-7", "Rotate S3 credentials", "Done", "completed", TEAM, WORKSPACE);
         send(workspace.member(), put(release + "/folding-suggestions/" + tracker + "/decision"),
-                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT"))
+                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT", "reason", REASON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.changes.length()").value(1))
                 .andExpect(jsonPath("$.changes[0].security").value(true))
@@ -541,6 +543,56 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(waited).as("the other side waited for the release's lock").isTrue();
     }
 
+    // #122: a fold is a write to the release, so it takes the release's lock before anything else.
+    @Test
+    void aChosenFoldMadeWhileTheReadIsBeingRecordedWaitsForTheReleasesLock() throws Exception {
+        Workspace workspace = workspace();
+        UUID code = code(workspace, 27, "docs: S3 storage guide", null);
+        UUID tracker = tracker(workspace, "JIRA", "APP-19", "APP-19: Document S3 storage",
+                "https://acme.atlassian.net/browse/APP-19");
+        String release = inReviewWithOpenIssueAnd(workspace, code, tracker);
+        Pause pause = holdRowsLoaded(2);
+
+        CompletableFuture<Boolean> read = pause.start(() -> readWorker.processOne());
+        pause.awaitHeld();
+        CompletableFuture<Integer> fold = alongside(() -> send(workspace.member(), post(release + "/folds"),
+                Map.of("trackerChangeId", tracker.toString(), "codeChangeId", code.toString(), "removal", "REJECT",
+                        "reason", REASON)).andReturn().getResponse().getStatus());
+        boolean waited = stillRunning(fold);
+        pause.release();
+
+        assertThat(read.get(15, TimeUnit.SECONDS)).isTrue();
+        assertThat(fold.get(15, TimeUnit.SECONDS)).isEqualTo(200);
+        assertThat(jdbcTemplate.queryForObject("SELECT evidence FROM release_fold_decisions", String.class))
+                .isEqualTo("CHOSEN");
+        assertThat(waited).as("the fold waited for the release's lock").isTrue();
+    }
+
+    @Test
+    void aSuggestionAcceptedWhileTheReadIsBeingRecordedWaitsForTheReleasesLock() throws Exception {
+        Workspace workspace = workspace();
+        UUID code = code(workspace, 21, "feat(schedule): Quartz backup schedules", """
+                [{"key":"APP-12","title":"Quartz schedules","type":"Story","status":"Done","url":"https://acme.atlassian.net/browse/APP-12","tracker":"JIRA","statusCategory":"done"}]""");
+        UUID tracker = tracker(workspace, "JIRA", "APP-12", "APP-12: Quartz schedules",
+                "https://acme.atlassian.net/browse/APP-12");
+        String release = inReviewWithOpenIssueAnd(workspace, code, tracker);
+        JIRA.respondWithIssue("APP-12", "Quartz schedules", "Story", "Done", "");
+        Pause pause = holdRowsLoaded(2);
+
+        CompletableFuture<Boolean> read = pause.start(() -> readWorker.processOne());
+        pause.awaitHeld();
+        CompletableFuture<Integer> fold = alongside(() -> send(workspace.member(),
+                put(release + "/folding-suggestions/" + tracker + "/decision"),
+                Map.of("codeChangeId", code.toString(), "decision", "ACCEPT", "removal", "REJECT", "reason", REASON))
+                .andReturn().getResponse().getStatus());
+        boolean waited = stillRunning(fold);
+        pause.release();
+
+        assertThat(read.get(15, TimeUnit.SECONDS)).isTrue();
+        assertThat(fold.get(15, TimeUnit.SECONDS)).isEqualTo(200);
+        assertThat(waited).as("the decision waited for the release's lock").isTrue();
+    }
+
     @Test
     void aReadRecordedOverAnExistingRowNeverWritesBackTheAcceptanceItLoaded() throws Exception {
         Workspace workspace = workspace();
@@ -603,6 +655,20 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
         UUID change = code(workspace, 1, "feat: preview a retention policy", """
                 [{"key":"APP-53","title":"Retention preview","type":"Story","status":"In Progress","url":"https://acme.atlassian.net/browse/APP-53","tracker":"JIRA","statusCategory":"open"}]""");
         String release = draft(workspace, "1.0.0", change);
+        send(workspace.admin(), post(release + "/request-review"), null).andExpect(status().isOk());
+        JIRA.respondWithIssue("APP-53", "Retention preview", "Story", "In Progress", "");
+        dueNow();
+        return release;
+    }
+
+    // A release in review with an open issue to read, and these changes besides.
+    private String inReviewWithOpenIssueAnd(Workspace workspace, UUID... changes) throws Exception {
+        UUID change = code(workspace, 1, "feat: preview a retention policy", """
+                [{"key":"APP-53","title":"Retention preview","type":"Story","status":"In Progress","url":"https://acme.atlassian.net/browse/APP-53","tracker":"JIRA","statusCategory":"open"}]""");
+        UUID[] all = new UUID[changes.length + 1];
+        all[0] = change;
+        System.arraycopy(changes, 0, all, 1, changes.length);
+        String release = draft(workspace, "1.0.0", all);
         send(workspace.admin(), post(release + "/request-review"), null).andExpect(status().isOk());
         JIRA.respondWithIssue("APP-53", "Retention preview", "Story", "In Progress", "");
         dueNow();

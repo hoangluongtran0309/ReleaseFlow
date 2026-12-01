@@ -71,6 +71,9 @@ Mọi lỗi dưới `/api` đều là `application/problem+json` với một `co
 `title` và `detail` được viết bằng [ngôn ngữ giao diện](workspace.md#interface-language) của
 người đọc; **`code` không bao giờ thay đổi**, nên bên gọi cần so khớp theo nó. Lỗi kiểm tra dữ liệu có
 thêm `errors`, một map từ tên trường tới thông báo.
+Lỗi MVC có trường `instance` chứa đường dẫn yêu cầu, bỏ phần query. Nếu yêu cầu API được
+chuyển tới controller xử lý lỗi, `instance` là `/error`. Lỗi xác thực và từ chối truy cập
+do bộ lọc bảo mật trả về trực tiếp không có trường `instance`.
 
 | Trạng thái | Mã có thể đến từ bất kỳ endpoint nào |
 | --- | --- |
@@ -178,6 +181,7 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `POST /api/projects/{projectId}/releases/{releaseId}/request-review` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance` | thành viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision` | thành viên; `EXCLUDE` quản trị viên |
+| `POST /api/projects/{projectId}/releases/{releaseId}/folds` | thành viên; `EXCLUDE` quản trị viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/decision` | thành viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/changes/{changeId}/summary` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/approve` | thành viên |
@@ -188,6 +192,10 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes` | thành viên |
 | `PUT /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}` | thành viên |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/download` | thành viên |
+| `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | thành viên |
+| `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | quản trị viên |
+| `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | thành viên |
+| `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | thành viên |
 | `GET /api/projects/{projectId}/release-assignments` | thành viên |
 | `GET /api/audiences`, `POST /api/audiences` | quản trị viên |
 | `GET`, `PUT`, `DELETE /api/audiences/{audienceId}` | quản trị viên |
@@ -201,6 +209,65 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `POST /api/glossary/kept-terms`, `DELETE /api/glossary/kept-terms/{termId}` | quản trị viên |
 | `POST /api/glossary/translations`, `DELETE /api/glossary/translations/{translationId}` | quản trị viên |
 
+Chi tiết Release trả về `publicationActionWarnings`. Khi Release ở trạng thái `APPROVED`,
+danh sách gồm những Action trong các quy tắc Publish đang bật cho Project này hoặc toàn bộ
+Organization mà worker sẽ bỏ qua hoặc đánh dấu thất bại khi kiểm tra Release note, và những
+Action sau một lần thất bại như vậy mà lượt chạy sẽ không bao giờ tới. Mỗi dòng có `ruleId`,
+`ruleName`, `ruleActionId`, `position` (bắt đầu từ 0), `actionType`, `audienceId`, `audienceName`,
+`language`, `outcome`, `reason` và `stopsLaterActions`. Các Action của mỗi quy tắc được xét theo
+thứ tự, giả định các lần gửi trước đó thành công, cho tới dòng `FAILED` đầu tiên, dòng duy nhất có
+`stopsLaterActions: true`. Mọi Action sau đó của quy tắc là `NOT_REACHED`, dù nếu được chạy tới
+thì nó sẽ làm gì, kể cả khi nó sẽ gửi được. Các quy tắc theo thứ tự Publish và các Action theo
+thứ tự trong quy tắc.
+
+| `outcome` | `reason` | Khi nào |
+| --- | --- | --- |
+| `SKIPPED` | `audience_retired` | Audience đã ngừng dùng, kể cả khi chưa có Release note. |
+| `FAILED` | `release_note_missing` | Audience đang dùng nhưng không có Release note bằng ngôn ngữ này. Lượt chạy của quy tắc này dừng tại đây. |
+| `SKIPPED` | `nothing_for_audience` | Release note đã sẵn sàng, vẫn theo Template và không có thay đổi nào liên quan tới Audience này. |
+| `NOT_REACHED` | `null` | Một Action trước đó trong cùng quy tắc thất bại. |
+
+Action `NOT_REACHED` không bao giờ được thử: lượt chạy của nó kết thúc `FAILED` và Action vẫn ở
+`PENDING`, chưa lần thử nào. Chạy lại lượt chạy chỉ đặt lại Action thất bại, và lần thứ hai nó
+vẫn không có Release note, vì lượt chạy giữ các Release note nó lấy lúc được tạo; các Action sau
+nó chỉ được nhận khi Action đó thành công hoặc bị bỏ qua. Để các Action này được gửi, hãy sửa quy
+tắc trước khi Publish.
+
+Danh sách rỗng ở các trạng thái Release khác hoặc khi mọi Action đều qua các bước kiểm tra này.
+Nếu một bản dịch đang chờ hoặc bị lỗi, Release phải đợi bản dịch sẵn sàng mới Publish được.
+Danh sách chỉ xét quy tắc Publish. Quy tắc chạy thủ công, theo lịch, nhắc trước giờ phát hành
+hoặc qua yêu cầu có chữ ký được xét khi chạy. Trong kết quả lượt chạy, `ruleActionId`
+xác định Action đã cấu hình, `id` xác định Action trong lượt chạy đó, còn `status`
+và `errorCode` cho biết kết quả và lý do đã ghi nhận.
+
+`PUT …/releases/{releaseId}` sửa một bản nháp, và sửa bản tóm tắt cùng `upgradeGuideUrl` của một
+release đang review hoặc đã duyệt ([ADR-0047](adr/0047-editing-an-approved-release.md)); khi
+release không còn là nháp, một `version` hoặc `previousReleaseId` khác là
+`409 release_status_conflict`, và một release đã publish là `409 release_published`. Khi đã
+duyệt, một lần sửa sẽ dịch nhiều hơn bản tóm tắt mới, vì ngữ cảnh Project hoặc một bảng thuật
+ngữ đã đổi kể từ lần duyệt, nhận `409 release_edit_retranslates` kèm `characters` và
+`languages` cho đến khi được gửi lại với `"retranslationCharacters"` bằng `characters` hiện tại;
+trước đó không có gì được lưu. Release trả về người đổi mỗi trường lần gần nhất sau khi duyệt ở
+`summaryChange` và `upgradeGuideChange` (`name`, `at`, hoặc `null`). `lastEditedAt` của một note
+là lúc một người sửa nó lần gần nhất, `null` với note chưa ai sửa và với note được sửa trước
+Flyway `V42` trên một release đã publish; `updatedAt` của note chỉ đổi khi nội dung đã sẵn sàng
+của nó đổi, nên không đổi trong lúc ngôn ngữ của nó đang được dịch. Xem
+[Sửa một release đã duyệt](release-notes.md#editing-an-approved-release).
+
+Một release note đã publish có các bản sửa đổi
+([ADR-0046](adr/0046-correcting-a-published-note.md)). Bản sửa đổi 1 là note như lúc
+publish: `origin` là `PUBLISHED`, không có `reason`, cùng tên người publish và thời điểm
+publish. Một bản sửa đổi sau đó là một lần sửa, có `origin`, `reason`, `authorName` và
+`createdAt` của nó. Ở mọi nơi note được đọc mà không nêu số, tức mục của nó trong `notes`,
+bản tải về và nội dung một run automation mới mang theo, bản sửa đổi mới nhất chính là
+note, và `revision` của note cho biết đó là bản nào: `1` cho tới khi note được sửa. Note của
+một release chưa publish không có bản sửa đổi (`409 release_status_conflict`), và một số mà
+note không có là `404 release_note_not_found`. Quản trị viên sửa một note bằng `POST …/revisions`
+với `{"corrects", "content", "reason"}`, hoặc dựng lại nó từ
+`GET …/correction-preview?origin=RENDERED` rồi lưu `{"origin": "RENDERED", "corrects",
+"previewHash", "reason"}`, và bản tải về nhận `?revision={n}`; xem
+[Sửa một release note đã publish](release-notes.md#correcting-a-published-note).
+
 ### Automation — [Automation](automation.md) {#automation--automation}
 
 | Phương thức và đường dẫn | Vai trò |
@@ -209,6 +276,7 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `GET`, `PUT`, `DELETE /api/automation/rules/{ruleId}` | quản trị viên |
 | `POST /api/automation/rules/{ruleId}/enable`, `POST /api/automation/rules/{ruleId}/disable` | quản trị viên |
 | `POST /api/automation/rules/{ruleId}/execute` | quản trị viên |
+| `GET`, `POST /api/automation/rules/{ruleId}/corrections` | quản trị viên |
 | `POST /api/automation/rules/{ruleId}/webhook-secret/rotate` | quản trị viên |
 | `POST /api/automation/rules/cron-preview` | quản trị viên |
 | `GET /api/automation/runs`, `GET /api/automation/runs/{runId}` | quản trị viên |
@@ -234,8 +302,14 @@ của riêng nó. Mọi thứ khác dưới `/webhooks/` đều bị từ chối
 ### Changelog công khai {#public-changelog}
 
 Ẩn danh, chỉ `GET`, và không bao giờ được cấp phiên đăng nhập: `/changelog/{slug}`,
-`/changelog/{slug}/releases/{entryId}` và `/changelog/{slug}/rss.xml`. Xem
-[Changelog công khai](automation.md#public-changelog).
+`/changelog/{slug}/releases/{entryId}`, `/changelog/{slug}/releases/{entryId}/revisions/{n}` và
+`/changelog/{slug}/rss.xml`. Chúng trả về trang và feed, không bao giờ là Problem Details: một địa
+chỉ không ai trả lời, và một số không phải bản sửa đổi trước, là `404` không được cache công khai.
+Một mục là `public, max-age=300` với `ETag` là `"{entryId}-{revision}-{language}"`, trong đó
+ngôn ngữ là ngôn ngữ giao diện của người đọc, và `304` khi `If-None-Match` khớp; một bản sửa đổi
+trước là `public, max-age=86400, immutable` với `X-Robots-Tag: noindex`. Xem
+[Changelog công khai](automation.md#public-changelog) và
+[Một mục đã sửa](automation.md#a-corrected-entry).
 
 ## Mã lỗi theo khu vực {#error-codes-by-area}
 
@@ -264,7 +338,7 @@ của riêng nó. Mọi thứ khác dưới `/webhooks/` đều bị từ chối
 | Audience | `409` | `audience_code_taken`, `audience_limit`, `audience_last`, `audience_last_active`, `audience_already_retired`, `audience_not_retired`, `audience_in_use`, `audience_not_preset` |
 | Bảng thuật ngữ | `404` | `glossary_term_not_found` |
 | Bảng thuật ngữ | `409` | `glossary_term_taken`, `glossary_limit` |
-| Release | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision` |
+| Release | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
 | Release | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Release | `409` | `release_status_conflict`, `release_published`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed` |
+| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete` |
 | Automation | `400`, `404`, `409` | Xem [Automation](automation.md#rest) |

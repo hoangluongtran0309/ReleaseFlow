@@ -1,7 +1,9 @@
 package com.hoangluongtran0309.releaseflow.release;
 
+import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.MissingNarrative;
+import com.hoangluongtran0309.releaseflow.source.SourceType;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
 import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 
@@ -10,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * A release as shown to users. {@code notes} holds the stored note of each audience,
@@ -24,7 +27,8 @@ import java.util.UUID;
  * {@code linkedIssueRead} the state of reading them ({@code null} before a review was
  * requested); {@code foldingSuggestions} holds, while in review, each tracker change a
  * code change of the release may carry, and {@code foldDecisions} what people decided
- * (ADR-0041).
+ * (ADR-0041). {@code summaryChange} and {@code upgradeGuideChange} say who last changed the
+ * summary or the upgrade guide link after approval, and when, or are null (ADR-0047).
  */
 public record ReleaseView(
         UUID id,
@@ -48,12 +52,15 @@ public record ReleaseView(
         String publisherName,
         String markdown,
         List<AudienceNoteView> notes,
+        List<PublicationActionPreview.Warning> publicationActionWarnings,
         List<ReleaseGlossaryView> glossaries,
         List<LinkedIssueStatusView> linkedIssues,
         String linkedIssueRead,
         List<FoldingSuggestion> foldingSuggestions,
         List<FoldDecisionView> foldDecisions,
-        List<MissingNarrative> missingNarratives
+        List<MissingNarrative> missingNarratives,
+        ChangeAfterApproval summaryChange,
+        ChangeAfterApproval upgradeGuideChange
 ) {
 
     public ReleaseView {
@@ -61,11 +68,52 @@ public record ReleaseView(
         decisions = List.copyOf(decisions);
         preview = List.copyOf(preview);
         notes = List.copyOf(notes);
+        publicationActionWarnings = List.copyOf(publicationActionWarnings);
         glossaries = List.copyOf(glossaries);
         linkedIssues = List.copyOf(linkedIssues);
         foldingSuggestions = List.copyOf(foldingSuggestions);
         foldDecisions = List.copyOf(foldDecisions);
         missingNarratives = List.copyOf(missingNarratives);
+    }
+
+    /** Keep the same rule and action order on the page as in the flat API list. */
+    public Map<UUID, List<PublicationActionPreview.Warning>> warningsByRule() {
+        return publicationActionWarnings.stream().collect(Collectors.groupingBy(
+                PublicationActionPreview.Warning::ruleId, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /** Who changed a field after the release was approved, under their name then, and when. */
+    public record ChangeAfterApproval(String name, Instant at) {
+
+        static ChangeAfterApproval of(String name, Instant at) {
+            return name == null ? null : new ChangeAfterApproval(name, at);
+        }
+    }
+
+    /**
+     * The notes a person edited that still show the text from before the latest change of the
+     * summary or the upgrade guide link (ADR-0047). A note edited by a person after that change
+     * was written from the new text, so it is not listed. The time compared is the person's own
+     * edit, never the note's update time, which a re-render also moves.
+     */
+    public List<AudienceNoteView> notesShowingEarlierText() {
+        Instant latest = latestChangeAfterApproval();
+        if (latest == null) {
+            return List.of();
+        }
+        return notes.stream()
+                .filter(note -> !note.autoRerender())
+                .filter(note -> note.lastEditedAt() == null || note.lastEditedAt().isBefore(latest))
+                .toList();
+    }
+
+    private Instant latestChangeAfterApproval() {
+        Instant summary = summaryChange == null ? null : summaryChange.at();
+        Instant link = upgradeGuideChange == null ? null : upgradeGuideChange.at();
+        if (summary == null) {
+            return link;
+        }
+        return link == null || summary.isAfter(link) ? summary : link;
     }
 
     /** The linked issues still open while their change ships, whose status nobody accepted (ADR-0041). */
@@ -86,10 +134,47 @@ public record ReleaseView(
         return foldingSuggestions.stream().filter(suggestion -> suggestion.trackerChangeId().equals(trackerChangeId)).toList();
     }
 
-    /** The decision that folded a tracker change into a code change, if there was one. */
+    /**
+     * The decision that folded a tracker change into a code change, if there was one. A tracker
+     * change may also have a dismissal (amended 2026-11-30); only the acceptance folded it.
+     */
     public FoldDecisionView foldDecisionFor(UUID trackerChangeId) {
-        return foldDecisions.stream().filter(decision -> decision.trackerChangeId().equals(trackerChangeId))
+        return foldDecisions.stream().filter(decision -> decision.trackerChangeId().equals(trackerChangeId)
+                        && decision.decision() == ReleaseFoldDecision.Decision.ACCEPTED)
                 .findFirst().orElse(null);
+    }
+
+    /** The accepted folds into one code change of this release, in the order they were decided. */
+    public List<FoldDecisionView> foldsInto(UUID codeChangeId) {
+        return foldDecisions.stream().filter(decision -> decision.codeChangeId().equals(codeChangeId)
+                && decision.decision() == ReleaseFoldDecision.Decision.ACCEPTED).toList();
+    }
+
+    /** Whether a change of this release is a tracker change, which a reviewer may fold. */
+    public boolean tracker(ChangeView change) {
+        return change.sourceType() == SourceType.JIRA || change.sourceType() == SourceType.LINEAR;
+    }
+
+    /** The code changes of this release, which a tracker change can be folded into. */
+    public List<ChangeView> codeChanges() {
+        return changes.stream().filter(change -> !tracker(change)).toList();
+    }
+
+    /**
+     * What folding this tracker change into that code change would do to its flags, as a bundle
+     * key, or null when it changes none. A code change still Unknown would need a category first.
+     */
+    public String foldChoiceKey(ChangeView tracker, ChangeView code) {
+        boolean breaking = tracker.breaking() && !code.breaking();
+        boolean security = tracker.security() && !code.security();
+        if (!breaking && !security) {
+            return null;
+        }
+        if (code.unknownCategory()) {
+            return "ui.release.foldChoiceClassifyFirst";
+        }
+        return breaking && security ? "ui.release.foldChoiceBoth"
+                : breaking ? "ui.release.foldChoiceBreaking" : "ui.release.foldChoiceSecurity";
     }
 
     /**
@@ -101,7 +186,8 @@ public record ReleaseView(
         for (AudienceNoteView note : notes) {
             if (note.autoRerender() && note.glossaryStatus() != GlossaryUse.Status.NONE) {
                 byLanguage.putIfAbsent(note.language(),
-                        new ReleaseGlossaryView(note.language(), note.glossaryStatus(), note.glossaryReason()));
+                        new ReleaseGlossaryView(note.language(), note.glossaryStatus(), note.glossaryReason(),
+                                note.glossaryTexts(), note.glossaryTextsWithoutGlossary()));
             }
         }
         return List.copyOf(byLanguage.values());

@@ -118,6 +118,15 @@ Phản hồi là `202` với `{"runId", "status", "statusPath"}`. Một lời g�
 lấy từ body. Body lớn hơn 64 KiB trả về `413`; đường dẫn không tồn tại, quy tắc đang tắt, thời
 điểm lệch quá năm phút, và chữ ký sai đều trả về `401`.
 
+[Trang Release đã duyệt](release-notes.md#before-publishing) liệt kê các Action của quy tắc
+Publish đang bật sẽ bị bỏ qua hoặc thất bại khi kiểm tra Release note, kèm lý do theo từng
+Audience và ngôn ngữ, và các Action sau một lần thất bại trong cùng quy tắc, mà lượt chạy không
+bao giờ tới. Một quy tắc vẫn bật sau khi Audience của nó ngừng dùng. Quy tắc cũng có
+thể chọn Audience hoặc ngôn ngữ được thêm sau khi duyệt, khi Release chưa có Release note
+tương ứng. Publish kiểm tra các Release note đã được tạo lúc duyệt. Danh sách chỉ xét quy tắc
+Publish. Quy tắc thủ công, theo lịch, nhắc trước giờ phát hành hoặc qua yêu cầu có chữ ký
+được xét khi Action chạy.
+
 ## Lần chạy {#runs}
 
 Publish một release chỉ ghi nhận rằng việc đó đã xảy ra, không làm gì thêm, nên một quy tắc
@@ -147,9 +156,9 @@ nói điều đó, và phần còn lại của lần chạy tiếp tục như v�
 chọn thay đổi cho một note (xem
 [Release Note](release-notes.md#what-each-audience-reads)), không bao giờ từ nội dung của note.
 Các bước kiểm tra theo thứ tự này: audience đã ngừng dùng được bỏ qua với `audience_retired`; action
-không có note sẵn sàng thất bại với `release_note_missing`; note do một người sửa được gửi đúng như
-đã viết, dù các thay đổi của nó nói gì; và chỉ sau đó note không có gì cho audience của nó mới bị
-bỏ qua. Muốn gửi một note như vậy có chủ ý, hãy sửa nó trước khi publish. Bật một quy tắc không
+không có note sẵn sàng thất bại với `release_note_missing`; note do một người sửa, hoặc note có bản
+sửa đổi mới nhất do một người viết tay, được gửi đúng như đã viết, dù các thay đổi của nó nói gì; và
+chỉ sau đó note không có gì cho audience của nó mới bị bỏ qua. Muốn gửi một note như vậy có chủ ý, hãy sửa nó trước khi publish. Bật một quy tắc không
 bao giờ bị từ chối vì lý do này, vì một quy tắc tồn tại lâu hơn mọi release.
 
 Các thay đổi được đọc theo trạng thái lúc action chạy, nên một note đã publish và việc bỏ qua nó
@@ -157,7 +166,9 @@ có thể không khớp nhau. Nếu sau khi publish, một lần review bỏ c�
 đổi, hoặc AI được nhờ viết một narrative còn thiếu, thì một thay đổi mà note liệt kê có thể không
 còn liên quan tới audience, và chạy lại quy tắc sẽ bỏ qua một note vốn có nội dung. Ngược lại, một
 note nói rằng không có gì liên quan tới audience của nó sẽ được gửi khi một thay đổi của nó trở nên
-liên quan. Xem
+liên quan. Dựng lại note
+([Sửa một release note đã publish](release-notes.md#correcting-a-published-note)) đưa nội dung của
+nó về khớp với các thay đổi, nên việc bỏ qua và note lại khớp nhau. Xem
 [amendment của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-11-19-an-action-whose-note-has-nothing-for-its-audience).
 
 ![Lần chạy của một quy tắc cho một release, Thành công: mười lần gửi theo thứ tự, lần thứ sáu là Email Đã bỏ qua với audience_retired và câu giải thích không gửi gì và các action sau vẫn chạy](assets/automation/a-11-skipped-action.webp)
@@ -177,6 +188,45 @@ nhận liệt kê các quy tắc đang bật mà nó để lại không có toke
 quy tắc **Chưa kết nối nguồn GitHub** cho tới khi project có lại một nguồn.
 
 ![Một action không rõ kết quả: chạy lại có thể gửi hai lần](assets/automation/a-8-run-unknown.webp)
+
+## Gửi một bản sửa {#delivering-a-correction}
+
+Một [note đã sửa](release-notes.md#correcting-a-published-note) không tới đâu cả cho tới khi
+một người gửi nó: lưu một bản sửa đổi không gửi gì, và việc publish, một lịch, một lời nhắc hay
+một lời gọi có chữ ký không bao giờ bắt đầu một bản sửa
+([ADR-0046](adr/0046-correcting-a-published-note.md#amendment-2026-11-21-the-correction-run)).
+Quản trị viên mở **Gửi bản sửa** trên một quy tắc, hoặc **Gửi bản sửa** bên cạnh một nơi nhận mà
+trang release đánh dấu **Chưa cập nhật**, rồi chọn một release đã publish. Biểu mẫu liệt kê mọi
+action của quy tắc:
+
+- **Được đề xuất:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản mà lần gửi đó
+  mang theo. Các action changelog công khai được chọn sẵn, và dòng của nó cho biết bản sửa đổi
+  nào sẽ được gửi và nơi nhận đang giữ bản nào.
+- **Không được đề xuất**, với lý do đầu tiên đúng, theo thứ tự này: audience của nó đã ngừng
+  dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; việc sửa GitHub Release,
+  Confluence, Notion, Slack, Microsoft Teams và email sẽ có sau
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)); không ai biết lần gửi gần
+  nhất của nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó
+  chỉ từng bị bỏ qua; nó chưa từng gửi release này; hoặc nó đã giữ bản sửa đổi mới nhất. Một
+  action chỉ từng bị bỏ qua hoặc chưa từng gửi thì không có gì để sửa: hãy gửi nó qua một quy tắc
+  chạy bằng tay có cùng action đó, tức một lần gửi đầu tiên của bản sửa đổi mới nhất
+  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135) đề xuất một cách trực
+  tiếp). Action có lần chạy thất bại cũng có thể được chạy lại, việc này gửi bản sửa đổi mà lần
+  chạy đó mang theo; sau đó sẽ có đề xuất sửa.
+
+**Lý do** là điều mọi nơi nhận được chọn hiển thị dưới dòng "Đã sửa vào". Ban đầu nó là lý do của
+các bản sửa đổi mà chúng chưa nhận; hãy sửa nó để nói người đọc sẽ thấy gì thay đổi. Tối đa 500
+ký tự, bằng ngôn ngữ của note, và một bản sửa chỉ dùng một ngôn ngữ: hãy gửi mỗi ngôn ngữ bằng một
+bản sửa riêng.
+
+Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action cho
+biết bản sửa đổi nó gửi và bản nó thay thế. Nó chỉ gồm các action được chọn, theo thứ tự của quy
+tắc, và ngoài ra chạy như mọi lần chạy khác: action đầu tiên không thành công sẽ chặn các action
+sau nó, một kết quả không rõ chỉ được lặp lại khi một người xác nhận, và action có audience đã
+ngừng dùng trong lúc đó bị bỏ qua với `audience_retired`. Nó không bao giờ bị bỏ qua với
+`nothing_for_audience`: một bản sửa thay thế thứ mà nơi nhận đang giữ, và bỏ qua nó sẽ để lại một
+nội dung mà note không còn nói. Một action changelog công khai thêm một bản sửa đổi vào mục; xem
+[Một mục đã sửa](#a-corrected-entry).
 
 ## REST {#rest}
 
@@ -211,6 +261,8 @@ DELETE /api/automation/rules/{ruleId}                          (archives it)
 POST   /api/automation/rules/{ruleId}/enable
 POST   /api/automation/rules/{ruleId}/disable
 POST   /api/automation/rules/{ruleId}/execute                  {"releaseId", "requestId"} (202)
+GET    /api/automation/rules/{ruleId}/corrections?releaseId=   (những gì một bản sửa có thể gửi)
+POST   /api/automation/rules/{ruleId}/corrections              {"releaseId", "requestId", "ruleActionIds", "reason"} (202)
 POST   /api/automation/rules/{ruleId}/webhook-secret/rotate    (the new secret, once)
 POST   /api/automation/rules/cron-preview                      {"cronExpression", "cronTimeZone"}
 GET    /api/automation/runs?page=0&size=20
@@ -232,7 +284,20 @@ secret của nó một lần nữa.
 lần lặp lại là cùng một lần chạy chứ không phải một lần gửi thứ hai.
 `DELETE /api/automation/rules/{id}` lưu trữ một quy tắc, việc này huỷ các lần chạy chưa xong của
 nó và giải phóng tên của nó. `GET /api/automation/runs` trả về
-`{"items", "page", "size", "total"}`, với `size` từ 1 đến 100.
+`{"items", "page", "size", "total"}`, với `size` từ 1 đến 100. Mỗi action của một lần chạy có
+`noteRevision`, là bản sửa đổi của note mà nó mang theo
+([ADR-0046](adr/0046-correcting-a-published-note.md)), hoặc `null` khi nó không mang note nào;
+một lần chạy có từ trước khi có bản sửa đổi đã mang bản sửa đổi `1`.
+
+`GET /{id}/corrections?releaseId=` trả về `{"ruleId", "releaseId", "releaseVersion", "items",
+"suggestedReason"}`. Mỗi mục là `{"ruleActionId", "position", "actionType", "audienceName",
+"language", "unavailable", "picked", "carriedRevision", "latestRevision"}`, trong đó
+`unavailable` là `null` với một action được đề xuất, hoặc `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
+`LATER`, `UNKNOWN`, `IN_PROGRESS`, `ONLY_SKIPPED`, `NEVER_DELIVERED` hay `NOTHING_NEWER`.
+`POST /{id}/corrections` trả về `202` kèm lần chạy, có `triggerType` là `CORRECTION` và `reason`
+là lý do đã nhập; request ID làm một lần lặp lại thành cùng một lần chạy, như với `execute`. Mỗi
+action của một bản sửa có `correctsRevision`, bản sửa đổi mà lần gửi nó thay thế đã mang theo, và
+`null` ở mọi lần chạy khác. `triggerType` của một quy tắc không bao giờ là `CORRECTION`.
 
 Lời từ chối của action changelog công khai là `public_changelog_conflict`, được ghi trên action
 chứ không trả về cho ai; xem [Changelog công khai](#public-changelog). Tương tự, một action mà
@@ -247,8 +312,9 @@ Các lời từ chối mang mã cố định:
 | Trạng thái | Mã |
 | --- | --- |
 | `404` | `automation_rule_not_found`, `automation_run_not_found` — kể cả với quy tắc hoặc lần chạy của Organization khác, không bao giờ là `403`, và với quy tắc đã lưu trữ: `GET`, `PUT`, bật, tắt và `DELETE` một quy tắc như vậy đều trả `404 automation_rule_not_found` |
-| `409` | `automation_rule_name_taken`, `automation_rule_unavailable`, `automation_github_source_missing`, `automation_email_not_configured`, `automation_run_not_retryable`, `automation_unknown_needs_confirmation`, `automation_release_not_published`, `automation_scheduled_action_unsupported`, `automation_webhook_rule_required`, `automation_audience_retired` |
-| `400`, quy tắc | `automation_action_required`, `automation_project_not_found`, `automation_audience_not_found`, `automation_language_not_configured`, `automation_secret_not_allowed`, `automation_request_id_required`, `invalid_automation_run_page` |
+| `409` | `automation_rule_name_taken`, `automation_rule_unavailable`, `automation_github_source_missing`, `automation_email_not_configured`, `automation_run_not_retryable`, `automation_unknown_needs_confirmation`, `automation_release_not_published`, `automation_scheduled_action_unsupported`, `automation_webhook_rule_required`, `automation_audience_retired`, `automation_correction_not_offered` (phần chi tiết nêu action và lý do) |
+| `400`, quy tắc | `automation_action_required`, `automation_project_not_found`, `automation_audience_not_found`, `automation_language_not_configured`, `automation_secret_not_allowed`, `automation_request_id_required`, `automation_trigger_invalid`, `invalid_automation_run_page` |
+| `400`, bản sửa | `automation_correction_action_unknown`, `automation_correction_languages_mixed`, và lỗi kiểm tra khi thiếu hay quá dài `reason` hoặc không có `ruleActionIds`; một quy tắc đang tắt, hoặc của project khác, là `409 automation_rule_unavailable` |
 | `400`, lịch | `automation_cron_invalid`, `automation_cron_time_zone_invalid`, `automation_cron_no_occurrence`, `automation_cron_release_required`, `automation_reminder_days_invalid` |
 | `400`, Slack và email | `automation_slack_webhook_required`, `automation_slack_webhook_invalid`, `automation_email_recipients_required`, `automation_email_recipient_invalid` |
 | `400`, Notion và Confluence | `automation_notion_parent_required`, `automation_notion_parent_invalid`, `automation_notion_token_required`, `automation_confluence_site_required`, `automation_confluence_site_invalid`, `automation_confluence_email_required`, `automation_confluence_email_invalid`, `automation_confluence_space_required`, `automation_confluence_space_invalid`, `automation_confluence_parent_invalid`, `automation_confluence_token_required` |
@@ -267,8 +333,9 @@ ReleaseFlow phục vụ, cho những người không có tài khoản:
 | Địa chỉ | Là gì |
 | --- | --- |
 | `/changelog/{slug}` | Các release note của Organization, mới nhất trước, cache trong năm phút |
-| `/changelog/{slug}/releases/{entry}` | Một release note, cố định vĩnh viễn, cache trong một ngày kèm ETag |
-| `/changelog/{slug}/rss.xml` | RSS 2.0 với 50 release note mới nhất |
+| `/changelog/{slug}/releases/{entry}` | Một release note ở bản sửa đổi mới nhất, cố định vĩnh viễn, cache trong năm phút kèm ETag |
+| `/changelog/{slug}/releases/{entry}/revisions/{n}` | Một bản sửa đổi đã bị một lần sửa thay thế, cache trong một ngày và không bao giờ được lập chỉ mục |
+| `/changelog/{slug}/rss.xml` | RSS 2.0 với 50 mục mới nhất: các release note, và các lần sửa chúng |
 
 `{slug}` là địa chỉ của Organization: một nhãn DNS, tạo từ tên của nó khi bạn đăng ký. Thẻ
 **Changelog công khai** trên trang Project hiển thị nó và cho phép quản trị viên đổi nó — việc
@@ -277,7 +344,8 @@ này dời changelog đi chỗ khác, nên các liên kết đã chia sẻ sẽ 
 hoặc `409 organization_slug_taken`.
 
 Mỗi mục là một bản chụp: tên Organization, project, phiên bản, audience, và release note đúng như
-lúc được publish. Sau đó không có gì sửa hay xoá được nó, kể cả SQL trực tiếp. Publish lại đúng
+lúc được publish. Sau đó không có gì sửa hay xoá được nó, kể cả SQL trực tiếp; một lần sửa là
+một bản sửa đổi nằm bên cạnh nó (xem [Một mục đã sửa](#a-corrected-entry)). Publish lại đúng
 release note đó không tốn gì — action tìm thấy mục của chính nó và thành công — còn một quy tắc
 định publish nội dung *khác* cho một release, audience và ngôn ngữ đã công khai sẽ thất bại với
 `public_changelog_conflict`, thay vì viết đè lên thứ mà ai đó có thể đã đọc. Action changelog
@@ -288,10 +356,12 @@ công khai không cần secret hay cấu hình, và không dùng được cho qu
 Một release được publish cho một audience bằng nhiều ngôn ngữ, mỗi ngôn ngữ một action, là một
 thẻ duy nhất trên `/changelog/{slug}`: thẻ mở bằng ngôn ngữ được publish trước, và liệt kê mọi
 ngôn ngữ dưới dạng liên kết gọi bằng chính ngôn ngữ đó, như *English* và *Tiếng Việt*, kèm
-`hreflang` và `lang`. Trang riêng của một mục ghi rõ ngôn ngữ của nó. Trang đó không liệt kê các
-ngôn ngữ khác: nó được cache dạng bất biến, nên một ngôn ngữ publish sau sẽ không có mặt trên đó.
-Phần khung quanh một release note theo ngôn ngữ giao diện của người đọc, nên `<html lang>` là
-ngôn ngữ đó, còn bản thân release note mang ngôn ngữ của mục.
+`hreflang` và `lang`, và được đánh dấu **Đã sửa** khi mục đó có một lần sửa. Trang riêng của một
+mục ghi rõ ngôn ngữ của nó và không liệt kê các ngôn ngữ khác. Phần khung quanh một release note
+theo ngôn ngữ giao diện của người đọc, nên `<html lang>` là ngôn ngữ đó, còn bản thân release note
+mang ngôn ngữ của mục. `ETag` của một mục ghi mục đó, bản sửa đổi của nó, và ngôn ngữ giao diện
+đó, như `"{entry}-1-en"`: người đọc đổi ngôn ngữ sẽ nhận trang bằng ngôn ngữ mới, chứ không phải
+`304` cho ngôn ngữ cũ.
 
 ![Changelog công khai bằng tiếng Việt, mới nhất trước: mỗi release một thẻ với liên kết English và Tiếng Việt](assets/automation/a-9-public-changelog.webp)
 
@@ -300,6 +370,44 @@ ngôn ngữ đó, còn bản thân release note mang ngôn ngữ của mục.
 báo lại — đều được dựng từ nó, không bao giờ từ header `Host` của request.
 
 Đặt thêm `RELEASEFLOW_PUBLIC_CHANGELOG_BASE_DOMAIN` sẽ phục vụ mỗi Organization tại
-`https://{slug}.{that domain}/`, với `/releases/{entry}` và `/rss.xml` bên dưới. Chỉ GET được
+`https://{slug}.{that domain}/`, với `/releases/{entry}`, `/releases/{entry}/revisions/{n}` và
+`/rss.xml` bên dưới. Chỉ GET được
 định tuyến theo cách đó, chỉ cho đúng một nhãn ngay dưới domain, và bạn tự lo wildcard DNS cùng
 TLS. Để trống thì changelog chỉ trả lời theo đường dẫn.
+
+### Một mục đã sửa {#a-corrected-entry}
+
+Một release note đã publish có thể được sửa bằng một bản sửa đổi mới
+([ADR-0046](adr/0046-correcting-a-published-note.md);
+xem [Sửa một release note đã publish](release-notes.md#correcting-a-published-note)). Chỉ một lần
+chạy sửa mới thêm được bản sửa đổi vào một mục công khai, và bản thân mục không bao giờ thay đổi:
+văn bản đã sửa, lý do mà lần chạy sửa đưa ra, và thời điểm là một bản sửa đổi nằm bên cạnh nó, còn
+bản sửa đổi 1 là mục đúng như lúc được publish. Xem [Gửi một bản sửa](#delivering-a-correction).
+
+- **Gửi nó.** Một bản sửa thêm bản sửa đổi tiếp theo vào mục mà lần gửi gần nhất của quy tắc đã
+  tạo. Cùng một bản sửa đổi được gửi hai lần, hoặc một lần chạy lại của action đã ghi bản sửa đổi
+  của nó, chính là bản sửa đổi đã có. Một mục đã hiển thị bản sửa đổi này bằng câu chữ khác, hoặc
+  một bản mới hơn, thất bại với `public_changelog_conflict`, nên người đọc không bao giờ nhận nội
+  dung cũ hơn. Mọi lần chạy khác gặp một mục đã sửa được so với bản sửa đổi mới nhất của nó: cùng
+  câu chữ là chính mục đó, còn câu chữ khác thất bại với `public_changelog_conflict`.
+
+- **Địa chỉ của mục hiển thị bản sửa đổi mới nhất**, dưới một dòng bằng chính ngôn ngữ của mục,
+  như *Đã sửa vào ngày 15 tháng 11 năm 2026: {lý do}* hoặc *Corrected on 15 November 2026:
+  {reason}*, ghi ngày theo UTC như ngày publish. Bên dưới release note, **Các bản sửa đổi trước**
+  liên kết tới từng bản mà nó đã thay thế. Trang được cache dạng `public, max-age=300`, nên một
+  lần sửa đến với người đọc trong vòng năm phút, kèm `ETag` là `"{entry}-{revision}-{language}"`.
+- **Một bản sửa đổi trước** trả lời tại `…/releases/{entry}/revisions/{n}` với mọi `n` nhỏ hơn bản
+  mới nhất. Nó cho biết bản sửa đổi nào đã thay thế nó và vào lúc nào, không bao giờ cho biết bản
+  nào là mới nhất lúc này, nên nó không bao giờ thay đổi: `public, max-age=86400, immutable`. Nó
+  yêu cầu công cụ tìm kiếm không lập chỉ mục nó, bằng `<meta name="robots" content="noindex">` và
+  `X-Robots-Tag: noindex`, để tìm kiếm dẫn tới mục. Mọi số khác, kể cả bản mới nhất, một số quá
+  lớn để đếm, hay một số viết với số 0 ở đầu, đều là `404` không được cache công khai: nó có thể
+  trở thành một bản sửa đổi sau lần sửa tiếp theo.
+- **Feed có thêm một mục cho mỗi lần sửa**, với *(corrected)* trong tiêu đề, liên kết tới mục,
+  thời điểm sửa làm `pubDate`, và phần mô tả bắt đầu bằng dòng sửa. `guid` của nó là
+  `{địa chỉ của mục}#revision-{n}` với `isPermaLink="false"`. Mục mà feed đã có từ lúc publish vẫn
+  giữ nguyên: RSS 2.0 không có cách nói một mục đã thay đổi, và trình đọc đã thấy một `guid`
+  sẽ không hiển thị nó lần nữa.
+- **Lý do là văn bản của một người**, và được hiển thị dưới dạng văn bản: được escape trên trang,
+  và được escape một lần vào HTML của phần mô tả, rồi feed mã hoá HTML đó như mọi phần mô tả khác.
+- **Không trang nào nêu tên người** đã yêu cầu lần sửa.

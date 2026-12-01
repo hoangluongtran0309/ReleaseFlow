@@ -41,6 +41,7 @@ public class ProjectSensitivePathService {
 
     @Transactional
     public SensitivePathsView replace(ReleaseFlowPrincipal administrator, UUID projectId, SensitivePathsRequest request) {
+        administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         projectService.get(organizationId, projectId);
         List<String> additions = SensitivePathAdditions.normalize(request.getAdditions());

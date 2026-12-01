@@ -4,46 +4,61 @@
 import { test, expect } from '@playwright/test';
 import { createProject, expectNoAccessibilityViolations, registerAndSignIn, signIn, unique } from './support.js';
 
-test.describe('workspace pages', () => {
-  test('open, stay usable, and break no accessibility rule', async ({ page, context, baseURL }) => {
+// Every page in both languages, one test each, so no test runs near its limit (#76). One
+// Organization and Project serve them all: registering is the slow part, and each test only
+// reads. The session is added to every test's own context, which keeps its size and theme.
+const TOUR = [
+  ['overview', () => '/'],
+  ['change inbox', (project) => `/changes?project=${project.id}`],
+  ['releases', (project) => `/releases?project=${project.id}`],
+  ['projects', () => '/projects'],
+  ['sensitive paths', (project) => `/projects/${project.id}/sensitive-paths`],
+  ['project context', (project) => `/projects/${project.id}/context`],
+  ['members', () => '/members'],
+  ['audiences', () => '/audiences'],
+  ['new audience', () => '/audiences/new'],
+  ['categories', () => '/categories'],
+  ['glossary', () => '/glossary'],
+  ['automation', () => '/automation'],
+];
+
+test.describe('workspace page tour', () => {
+  let session;
+  let project;
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
     await registerAndSignIn(page);
-    const project = await createProject(page);
-
-    const pages = [
-      ['overview', '/'],
-      ['change inbox', `/changes?project=${project.id}`],
-      ['releases', `/releases?project=${project.id}`],
-      ['projects', '/projects'],
-      ['sensitive paths', `/projects/${project.id}/sensitive-paths`],
-      ['project context', `/projects/${project.id}/context`],
-      ['members', '/members'],
-      ['audiences', '/audiences'],
-      ['new audience', '/audiences/new'],
-      ['categories', '/categories'],
-      ['glossary', '/glossary'],
-      ['automation', '/automation'],
-    ];
-
-    for (const language of ['en', 'vi']) {
-      await context.addCookies([{ name: 'releaseflow_lang', value: language, url: baseURL }]);
-      for (const [name, path] of pages) {
-        await page.goto(path);
-        await expect(page.locator('main#page-content')).toBeVisible();
-        // A toast answers something just done; a page opened plainly has nothing to say.
-        await expect(page.locator('.toast-item'), `toasts on ${name}`).toHaveCount(0);
-        const horizontalOverflow = await page.evaluate(() =>
-          Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
-        expect(horizontalOverflow, `horizontal overflow on ${name} (${language})`).toBeLessThanOrEqual(1);
-        const shortSummaries = await page.locator('details > summary').evaluateAll((summaries) => summaries
-          .filter((summary) => summary.getClientRects().length > 0)
-          .map((summary) => summary.getBoundingClientRect().height)
-          .filter((height) => height < 44));
-        expect(shortSummaries, `short disclosure targets on ${name} (${language})`).toEqual([]);
-        await expectNoAccessibilityViolations(page, `${name} (${language})`);
-      }
-    }
+    project = await createProject(page);
+    session = (await context.storageState()).cookies;
+    await context.close();
   });
 
+  for (const language of ['en', 'vi']) {
+    for (const [name, path] of TOUR) {
+      test(`${name} (${language}) opens, stays usable, and breaks no accessibility rule`,
+        async ({ page, context, baseURL }) => {
+          await context.addCookies([...session, { name: 'releaseflow_lang', value: language, url: baseURL }]);
+          await page.goto(path(project));
+          await expect(page.locator('main#page-content')).toBeVisible();
+          // A toast answers something just done; a page opened plainly has nothing to say.
+          await expect(page.locator('.toast-item'), `toasts on ${name}`).toHaveCount(0);
+          const horizontalOverflow = await page.evaluate(() =>
+            Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
+          expect(horizontalOverflow, `horizontal overflow on ${name} (${language})`).toBeLessThanOrEqual(1);
+          const shortSummaries = await page.locator('details > summary').evaluateAll((summaries) => summaries
+            .filter((summary) => summary.getClientRects().length > 0)
+            .map((summary) => summary.getBoundingClientRect().height)
+            .filter((height) => height < 44));
+          expect(shortSummaries, `short disclosure targets on ${name} (${language})`).toEqual([]);
+          await expectNoAccessibilityViolations(page, `${name} (${language})`);
+        });
+    }
+  }
+});
+
+test.describe('workspace pages', () => {
   test('the public pages break no accessibility rule either', async ({ page }) => {
     for (const [name, path] of [['home', '/'], ['sign in', '/login'], ['register', '/register']]) {
       await page.goto(path);

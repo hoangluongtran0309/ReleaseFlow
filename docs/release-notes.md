@@ -2,7 +2,7 @@
 
 A release collects reviewed changes. When it is approved, ReleaseFlow writes one note
 for every audience in every release note language; when it is published, those notes
-are frozen.
+are frozen, and an administrator corrects one only by adding a revision.
 
 ## Audiences
 
@@ -411,8 +411,18 @@ the glossary was **Sent with every translation**, is still being waited for, or 
 applied**, and why: the pair is unsupported, the sync failed, or DeepL answered in the
 source language with the glossary. **Sent with every translation** means the glossary went
 with every translation into that language, not that DeepL kept every term; read the note,
-and add a phrase DeepL translated as its own kept term. Retry translations tries a failed sync again. The glossary never reaches the
-AI.
+and add a phrase DeepL translated as its own kept term. The glossary never reaches the AI.
+
+When DeepL answered some texts in the source language, the page says how much of the language
+used the glossary, such as "Applied to 16 of 17 texts", with how many were translated without it
+and why. A text here is one field a translation holds, such as a change's summary, a narrative,
+or the release summary, so a text two changes share counts once in each; it is not the count of
+characters an edit or a retry sends, which takes each distinct text once per language. The page
+offers no retry for that reason: a retry sends those texts with the glossary again, and they
+usually come back the same way, so edit the note if a term matters. For a sync that failed, an
+approved release offers **Retry translations**, which first names the characters it would send,
+counted without sending anything, and tries the sync again. A release approved before this
+change has no counts and reads as before.
 
 ![The notes of an approved release: the glossary was Sent with every translation into vi](assets/release-notes/rn-11-glossary-state.webp)
 
@@ -494,8 +504,9 @@ release has breaking changes, the warning in every note links **read the upgrade
 to it, and the [footer](#footer) may link it too. The **previous release** is a published
 release of the same Project that the notes compare this one with. A new release follows
 the Project's most recently published release unless a person chooses another or none;
-the choice stays when another release is published later. Both can be changed while the
-release is a draft.
+the choice stays when another release is published later. The previous release can be
+changed only while the release is a draft; the upgrade guide, like the summary, also while it
+is in review or approved (see [Editing an approved release](#editing-an-approved-release)).
 
 A release moves through four steps, shown at the top of its page:
 
@@ -503,7 +514,9 @@ A release moves through four steps, shown at the top of its page:
    **Add all available**. A change that still needs review can be added; the
    release's review settles it. A change an administrator
    [excluded from releases](changes.md#excluding-a-change-from-releases) is not
-   offered. Edit the version and summary, remove changes,
+   offered. **Add all available** leaves out a tracker change whose work already shipped,
+   and names each one (see [After the release](#after-the-release)). Edit the version and
+   summary, remove changes,
    then **Request review**, which needs at least one change.
 2. **In review.** The change list is fixed except for rejections. On the
    **Review** tab, each change gets a decision: **Approve as shown** confirms
@@ -572,16 +585,20 @@ change lists the tracker change's key among its [linked issues](sources.md#linke
 or when a person confirmed the two as a
 [possible duplicate](changes.md#review-signals). Each suggestion says which.
 
-A suggestion is evidence only, and nothing is folded on its own. A member chooses:
+A suggestion is evidence only, and nothing is folded on its own. Folding takes a reason,
+which ReleaseFlow fills in, such as "`OPS-7` is tracked by `#30`, which carries the
+release-note entry.", and which can be edited; it is kept with the fold. A member chooses:
 
-- **Fold, and reject … from this release** takes the tracker change out of the release as a
-  review decision would, so it is available for another release.
-- **Fold, and exclude … from releases** (administrators) excludes the tracker change from
-  every release, with a reason ReleaseFlow fills in, such as "`OPS-7` is tracked by `#30`,
-  which carries the release-note entry.", which can be edited. See
+- **Fold, and exclude … from releases** (administrators, the first button for them)
+  excludes the tracker change from every release, so no release offers it again. See
   [Excluding a change from releases](changes.md#excluding-a-change-from-releases).
-- **Not the same work** dismisses the suggestion: both changes stay, and it is not
-  offered again in this release.
+- **Fold, and reject … from this release** takes the tracker change out of the release as a
+  review decision would. It stays available to later releases, which mark it as shipped
+  with the code change (see [After the release](#after-the-release)).
+- **Not the same work** dismisses the suggestion: both changes stay, and no suggestion for
+  that tracker change is offered again in this release.
+
+The suggestion says what each removal leaves before you choose.
 
 ![Folding suggestions on a release's Review tab: six tracker changes, each to fold into the code change that names it or that a person confirmed as its duplicate; the one for OPS-17 says #67 would become security, and each offers Fold and reject, Not the same work, and Fold and exclude with a prefilled reason](assets/release-notes/rn-14-folding.webp)
 
@@ -593,8 +610,20 @@ suggestion says so first, such as "Accepting marks #30 security, as OPS-7 is", a
 accepting records it as the review of the code change and as its decision in the release,
 which names the folded change. A code change still Unknown needs a category first:
 `400 invalid_fold_decision`. Each suggestion is decided once,
-with who decided and when; a release returned to draft keeps its decisions. A pair with
-nothing that ties them is not suggested: reject or exclude the tracker change by hand.
+with who decided and when; a release returned to draft keeps its decisions. The code
+change's item on the Review tab says each tracker change folded into it, by whom, and why.
+
+A pair with nothing that ties them, such as a story and the pull request written for it on
+its own, is not suggested. **Fold into…** on the tracker change's item lets a reviewer choose
+the code change of this release that carries its work: the same reason and removals, and
+every guarantee above, with the evidence recorded as chosen by that person. Each choice
+says first which flag it would add, such as "`#27` docs: S3 storage guide: becomes
+security". A pair dismissed as not the same work cannot be folded this way, but the tracker
+change can still be folded into another code change. If the pair has a suggestion not yet
+decided, choosing it decides that suggestion. ReleaseFlow does not suggest pairs by a lower
+similarity: inside dbvault's releases, the story and pull request written apart score no
+higher than different work does
+([ADR-0041](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)).
 
 ![#67 after OPS-17 was folded into it: its decision is Edited by dbvault Lead, and it was marked security when OPS-17 was folded in](assets/release-notes/rn-15-folded-decision.webp)
 
@@ -603,14 +632,18 @@ POST /api/projects/{projectId}/releases/{releaseId}/linked-issues/acceptance
      {"tracker": "JIRA" | "LINEAR", "key", "status"}
 PUT  /api/projects/{projectId}/releases/{releaseId}/folding-suggestions/{trackerChangeId}/decision
      {"codeChangeId", "decision": "ACCEPT" | "DISMISS", "removal": "REJECT" | "EXCLUDE", "reason"}
+POST /api/projects/{projectId}/releases/{releaseId}/folds
+     {"trackerChangeId", "codeChangeId", "removal": "REJECT" | "EXCLUDE", "reason"}
 ```
 
-Both answer with the release, whose `linkedIssueRead` is `PENDING`, `RUNNING`,
+All three answer with the release, whose `linkedIssueRead` is `PENDING`, `RUNNING`,
 `SUCCEEDED`, or `FAILED` (absent before review is requested), and which lists
 `linkedIssues` (each with `tracker`, `key`, `recordedStatus`, `statusAtReview`, `read`,
 `status`, `open`, `accepted`, `accepterName`, and `acceptedAt`), `foldingSuggestions` (each
-with `addsBreaking` and `addsSecurity`), and `foldDecisions`. A decision a fold made names
-the tracker change in `foldedChangeId`.
+with `addsBreaking` and `addsSecurity`), and `foldDecisions` (each with `evidence`:
+`LINKED_KEY`, `CONFIRMED_DUPLICATE`, or `CHOSEN`, and its `reason`, which a reject recorded
+before `V43` has none of). A decision a fold made names the tracker change in
+`foldedChangeId`. A fold and a suggestion's decision each take the release's lock first.
 
 | Situation | Response |
 | --- | --- |
@@ -618,8 +651,41 @@ the tracker change in `foldedChangeId`.
 | Accepting a status of an issue no change of the release links | `404 linked_issue_not_found` |
 | Accepting a status while the release is a draft or published | `409 release_status_conflict` |
 | Deciding a suggestion that is not offered, or was decided | `404 folding_suggestion_not_found` |
-| Accepting without `removal`, excluding without a reason, or a fold that adds a flag to an Unknown change | `400 invalid_fold_decision` |
+| Accepting without `removal`, folding without a reason (a reject or an exclude), or a fold that adds a flag to an Unknown change | `400 invalid_fold_decision` |
+| Folding by hand a change that is not in this release, or one that already left it | `400 invalid_fold_decision` |
+| Folding by hand anything but a Jira or Linear change into a GitHub or GitLab change | `400 invalid_fold_decision` |
+| Folding by hand a pair dismissed as not the same work | `400 invalid_fold_decision` |
+| Folding by hand while either change is processing | `409 change_processing` |
+| Folding while the release is not in review | `409 release_status_conflict` |
 | A member excluding | `403` |
+
+#### After the release
+
+A fold that rejects leaves the tracker change available, and its code change ships with the
+release. A later release marks such a change in **Available changes** and in its own list:
+"`DBV-49`: its work shipped in v1.3.0 with `#65`.", one sentence for each code change that
+carries it, the latest first, as in the reason **Exclude: already shipped** fills in. Its work
+shipped when a code change of a
+published release lists the tracker change's key from the same tracker among its linked
+issues (an accepted fold adds it), or a person confirmed the two as duplicates. The mark
+reads stored data, calls no tracker, and is evidence only: it removes and blocks nothing.
+
+- **Add all available** leaves such a change out and says so: "Left out 4 tracker changes
+  whose work already shipped: DBV-49 (#65, v1.3.0), …". A tracker change whose other code
+  change is in this release, or among the changes added, is still added, so its folding
+  suggestion is offered. Adding a change by name adds it as before.
+- **Exclude: already shipped** (administrators) excludes an available one, with a reason
+  ReleaseFlow fills in from every code change and release that carries the story, the latest
+  first, such as "`DBV-49` shipped with `#65` in v1.3.0, `#63` in v1.2.0, which carry its
+  release-note entries.". A change in the release is removed or rejected first, since an
+  excluded change is in no release.
+- The [Change Inbox](changes.md#where-a-change-went) says which release a change is in, and
+  each fold that took a tracker change out of one.
+
+`GET …/available-changes`, a release's `changes`, and the changes API give each change's
+`shippedWith`: a list of `changeId`, `reference`, `releaseId`, and `version`, empty for a code
+change and for a tracker change whose work has not shipped.
+
 
 Until it is published, a release can be scheduled or unscheduled, returned to
 draft (from review or approval, clearing its decisions and approval but not
@@ -670,7 +736,8 @@ GET    /api/projects/{projectId}/releases
 POST   /api/projects/{projectId}/releases                                {"version", "summary", "plannedReleaseAt",
                                                                           "upgradeGuideUrl", "previousReleaseId"}
 GET    /api/projects/{projectId}/releases/{releaseId}
-PUT    /api/projects/{projectId}/releases/{releaseId}                    {"version", "summary", "upgradeGuideUrl", "previousReleaseId"}
+PUT    /api/projects/{projectId}/releases/{releaseId}                    {"version", "summary", "upgradeGuideUrl", "previousReleaseId",
+                                                                          "retranslationCharacters"}
 DELETE /api/projects/{projectId}/releases/{releaseId}
 PUT    /api/projects/{projectId}/releases/{releaseId}/schedule           {"plannedReleaseAt"} (null clears it)
 GET    /api/projects/{projectId}/releases/{releaseId}/available-changes
@@ -702,12 +769,17 @@ either. A decision that leaves `security` out confirms the change's current flag
 callers written before it do; `APPROVE` must otherwise send the flag the change has.
 A release returns `upgradeGuideUrl`, `previousReleaseId`, `previousVersion`, its `changes`, its
 `decisions` (`changeId`, `action`, `reviewerName`, `note`, `decidedAt`),
-`reviewedCount`, `plannedReleaseAt`, `approvedAt`, `approverName`, and its
+`reviewedCount`, `plannedReleaseAt`, `approvedAt`, `approverName`, `summaryChange` and
+`upgradeGuideChange` (each `null`, or the `name` and time `at` of the last change after
+approval), and its
 `notes` (`id`, `audienceCode`, `audienceName`, `language`, `content`,
-`autoRerender`, `lastEditorName`, `updatedAt`, `translationStatus`:
+`autoRerender`, `lastEditorName`, `lastEditedAt`, `updatedAt`, `translationStatus`:
 `READY`, `PENDING`, or `FAILED`, and `glossaryStatus`: `NONE`, `PENDING`, `APPLIED`, or
-`NOT_APPLIED` with a `glossaryReason`), and `glossaries`: one entry per note language whose
-pair has a [glossary](#glossary), with its `language`, `status`, and `reason`. The
+`NOT_APPLIED` with a `glossaryReason`, and `glossaryTexts` and `glossaryTextsWithoutGlossary`), and
+`glossaries`: one entry per note language whose pair has a [glossary](#glossary), with its
+`language`, `status`, `reason`, `texts`, and `textsWithoutGlossary`. The two counts are the texts
+behind the note and those translated without the glossary, and null when not counted, before
+V44 or while a translation waits. The
 download is `text/markdown`, named
 `<version>-<audience code>-<language>.md`.
 `release-assignments` lists which release, by ID, version, and status, each
@@ -728,7 +800,8 @@ of the Project's changes belongs to. Errors:
 | A change still processing or already in another release | `409 change_not_releasable` |
 | A change excluded from releases | `409 change_excluded` |
 | The version is already used in this Project | `409 release_version_taken` |
-| A summary or note edit outside the allowed status | `409 release_status_conflict` |
+| A summary or note edit outside the allowed status, or a change of the version or previous release outside a draft | `409 release_status_conflict` |
+| An edit of an approved release that would translate more than its new summary, without the count it costs or with one that is no longer current | `409 release_edit_retranslates` |
 | An audience template that cannot render at approval | `409 release_note_render_failed` |
 | Publishing an approved release that has no notes | `409 release_notes_missing` |
 | Publishing while a note is still translating or could not be translated | `409 translations_not_ready` |
@@ -736,6 +809,72 @@ of the Project's changes belongs to. Errors:
 | An unknown or foreign change | `404 change_not_found` |
 | An unknown or foreign release | `404 release_not_found` |
 | An unknown note of this release | `404 release_note_not_found` |
+
+### Before publishing
+
+Above **Publish release**, an approved release lists actions of enabled publication rules
+that would skip a note or fail, and the actions such a failure keeps from running. Each rule
+lists its affected actions in order, with the audience, language, and reason. A skip lets the
+run continue. A missing note stops the rule there: every action after it, even one that would
+have delivered, is listed as won't run. When the release is published, that rule's run ends as
+failed and leaves those actions pending without attempting them. Retrying the run sends the
+failed action again, still without a note, because a run keeps the notes it took when it was
+created; the actions after it run only once it succeeds or is skipped. To have them delivered,
+an administrator can open the rule and edit it before publishing: remove the failing action,
+or choose an audience and language the release has a note for. The warnings themselves do not
+block publication.
+
+A rule can change, an audience can retire, and a note or its changes can be reviewed before
+the action runs. Refresh the page after an edit. Only rules triggered by publication appear.
+Manual, scheduled, reminder, and signed-call rules can run at other times. After publication,
+read the actual run for skipped or failed actions and **Where it went** for deliveries,
+including the revision each destination received.
+
+### Editing an approved release
+
+A release's summary and upgrade guide can be corrected while it is in review or approved,
+without returning it to draft: its changes, their decisions, and its approval stay as they
+are. On the release's page, change them under **Release details** and select **Save details**,
+or **Save and translate again** when the page asks. The version and
+the previous release name the tag, the notes, and the compare link, so they change only in a
+draft; to change either, use **Return to draft**. See
+[ADR-0047](adr/0047-editing-an-approved-release.md).
+
+The summary is plain text, not Markdown: Markdown in it is shown as written, and a code
+span in it is translated like the rest of the text.
+
+Once the release is approved:
+
+- **The release says what changed after its approval.** Beside the approval, the page shows
+  **Summary changed after approval by** a person **on** a date, and the same for the upgrade
+  guide, so whoever publishes knows the approver did not see that text. A member removed
+  later keeps the name recorded then. Returning to draft clears both, with the approval.
+- **The notes that follow their template are rendered again** with the new text. A note a
+  person edited keeps its own; the page lists each one edited before the latest change, as
+  still showing the earlier summary or link, so it can be edited too.
+- **The new summary is translated before the release can be published.** Saving never calls
+  DeepL: the summary's translation is queued, and publication waits until every note is ready
+  again. Only the new summary is sent, once for each language; an upgrade guide is not
+  translated, so changing it sends nothing.
+- **If the Project context or a glossary changed since the approval,** rendering the notes
+  again translates every text of the release under the new context and glossary, as editing a
+  change's summary does. The page then holds the edit and says how many characters it would
+  send to DeepL. For each language, a text shared by several changes, fields, or the release
+  summary counts once under the same context and glossary version. Saving again confirms it.
+  Without a translation provider nothing is sent and nothing is held.
+
+REST clients send the same `PUT …/releases/{releaseId}` as for a draft, with the version and
+previous release left out or unchanged. An edit held for its translation returns
+`409 release_edit_retranslates` with `characters`, the current count, and `languages`; send it
+again with `"retranslationCharacters"` set to that count. A count that no longer matches,
+because something changed meanwhile, returns the same answer with the new count. Nothing is
+saved until the count matches.
+
+A note's `updatedAt` is when its text last changed once ready: while its language is being
+translated, or after a translation failed, a note may show its changes' text untranslated, and
+its `updatedAt` stays as it was. `lastEditedAt` is when a person last edited it, or `null` for
+a note nobody edited. A note a person edited before Flyway `V42` on a release already
+published has no `lastEditedAt`.
 
 ## Publishing
 
@@ -749,9 +888,10 @@ changelog. Downloaded files are named `<version>-<audience>-<language>.md`.
 ![Publishing approved v1.3.0: it becomes Published, an immutable snapshot whose glossary went with every translation, and the Contributor note downloads as Markdown](assets/release-notes/rn-9-publish.webp)
 
 A published release cannot be edited, scheduled, reviewed, discarded,
-unpublished, or changed in content, and neither can its notes. Its changes can
-still be corrected in the Change Inbox, but the published notes keep what was
-published. PostgreSQL triggers enforce this even for direct SQL. See [ADR-0005](adr/0005-immutable-release-note-snapshots.md) and
+unpublished, or changed in content, and its notes as published never change. Its changes
+can still be corrected in the Change Inbox, but the published notes keep what was
+published; an administrator corrects a note by adding a revision
+([Correcting a published note](#correcting-a-published-note)). PostgreSQL triggers enforce this even for direct SQL. See [ADR-0005](adr/0005-immutable-release-note-snapshots.md) and
 [ADR-0011](adr/0011-audience-release-notes.md).
 
 REST clients call `POST /api/projects/{projectId}/releases/{releaseId}/publish`.
@@ -761,3 +901,63 @@ note's sections; after it, `preview` is empty and the notes are in `notes`. `mar
 null, except for a release published before Flyway `V13`. Publishing a release that is not
 approved returns `409 release_status_conflict`; any operation on a published
 release returns `409 release_published`.
+
+### Correcting a published note
+
+A published note is never changed in place. An administrator corrects one by adding a
+revision: the note as published stays revision 1, and each correction is the next number,
+with its reason, the corrector's name as it was then, and the time
+([ADR-0046](adr/0046-correcting-a-published-note.md)).
+
+On the published release, open the note's tab and choose **Correct this note**. The page
+starts from the note's latest revision. Edit its Markdown, write the reason in the note's
+own language (at most 500 characters; it is kept with the revision and starts the reason a
+correction run gives, which is what a corrected destination shows), and
+choose **Show the difference**. **Save as revision 3**, or whichever number is next, appears
+only once the difference is shown, and saving is refused if the text changed after that.
+A retired audience's note is corrected the same way.
+
+**Render again** fills the editor with the note as today's writer renders it: its own
+template and footer as they were at approval, the release's changes as they read now, and,
+for a translated note, the translations the release was published with, with placeholders,
+lowercase hyphenated identifiers, and code spans written as their source writes them
+([ADR-0040](adr/0040-translation-placeholders.md)). Nothing is sent to DeepL or to the AI.
+The difference from the latest revision is shown at once. Saved unchanged, the text is
+recorded as rendered again and claims the glossary only as those translations used it; any
+edit makes it a correction by hand. A text whose translation the release was not published
+with, such as a summary rewritten since, stays untranslated. The preview marks each missing
+field and counts the characters of each distinct missing text once per translation. A note
+with missing translations can be corrected by hand. A note a person wrote, before publication or
+in a later correction, and a retired audience's note, are corrected by hand only. A
+translation that needs a new answer, such as a glossary term DeepL got wrong, needs a hand
+too: translating a note again is not part of this release.
+
+Once saved, the latest revision is the note wherever a note is read without a number: its
+tab, **Copy**, **Download**, and what a new automation run delivers. Saving delivers
+nothing, so each destination keeps what it last received. Under each note, **Revisions**
+lists every revision, newest first, with how its text was made, when, by whom, its reason,
+its difference from the one before, its Markdown, and a download named
+`<version>-<audience>-<language>.r<n>.md`. **Where it went** lists each automation action
+that delivered the note, with the revision it carried, and marks one **Behind** when the
+note has been corrected since; an administrator's **Deliver the correction** beside it opens
+the rule's correction form ([Delivering a correction](automation.md#delivering-a-correction)).
+A revision is never changed or removed; only a newer one
+supersedes it. Every member reads revisions; only administrators correct.
+
+REST clients call `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions`
+with `{"corrects", "content", "reason"}`, where `corrects` is the number of the revision being
+corrected, and get `201` with the new revision. To render again, they read
+`GET …/notes/{noteId}/correction-preview?origin=RENDERED`, which answers `content`,
+`previewHash`, `changed`, `missingTexts`, and `missingCharacters`, and save it with
+`{"origin": "RENDERED", "corrects", "previewHash", "reason"}`. Rendering again is refused for
+a note a person wrote with `409 release_note_manual` and for a retired audience with
+`409 audience_retired`; saving a preview that rendering no longer gives with
+`409 release_note_preview_changed`, and one with untranslated texts with
+`409 release_note_render_incomplete`. Any `origin` but `RENDERED` in the preview is
+`400 release_note_correction_origin_invalid`. A revision that is no longer the latest is
+refused with `409 release_note_revision_stale`, text identical to the latest with
+`409 release_note_correction_unchanged`, a note of a release that is not published with
+`409 release_status_conflict`, and a member with `403`.
+`GET …/notes/{noteId}/download?revision={n}` downloads one revision; a number the note does
+not have is `404 release_note_not_found`, and anything but a positive whole number is
+`400 release_note_revision_invalid`.

@@ -40,7 +40,10 @@ public class ChangeExclusionService {
         return ChangeView.from(change);
     }
 
+    // Only an administrator excludes or includes, whichever page or path asks: the URL rule is
+    // not the only guard (ADR-0033; the release page's Exclude: already shipped, ADR-0041; #159).
     private Change lock(ReleaseFlowPrincipal administrator, UUID projectId, UUID changeId) {
+        administrator.requireAdministrator();
         return changeRepository.lockByIdAndOrganizationIdAndProjectId(changeId, administrator.organizationId(), projectId)
                 .orElseThrow(ChangeNotFoundException::new);
     }

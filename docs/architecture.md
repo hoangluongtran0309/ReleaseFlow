@@ -4,8 +4,13 @@
 
 ReleaseFlow is one Spring Boot application built from one Maven module and packaged as
 one executable JAR, with no separately deployed frontend: the compiled stylesheet ships
-inside it. Code is grouped by product capability, and a capability starts with direct,
-readable classes and gains internal layers only when implemented behavior needs them.
+inside it, and every page, an error page included, links it, the scripts, and the images by
+a URL that carries the hash of their content. Such a URL is cached for a year as immutable;
+its plain path, every page but the public changelog's, and the API keep Spring Security's
+`no-store`, and a hash a page cached before an upgrade still names gets the current file
+uncached (`StaticAssetConfiguration`). Code is grouped by product capability, and a capability
+starts with direct, readable classes and gains internal layers only when implemented behavior
+needs them.
 
 | Package | Capability |
 | --- | --- |
@@ -51,8 +56,15 @@ by URL rule, for the pages and their REST counterparts alike:
 - writing the release note languages, the output language, and the slug;
 - all of automation (`/automation/**`, `/api/automation/**`).
 
-`InvitationService` and `MemberService` check the principal's role again. Every other
-authenticated path is open to members.
+Every write those paths reach checks the role again in its own service, first, through
+`ReleaseFlowPrincipal.requireAdministrator()` (#159), so it holds whatever page or path
+calls it. A method that took an Organization ID takes the principal and reads the
+Organization from it. The refusal is an `AccessDeniedException` that no controller advice
+handles, so it reaches the security filter's `ApiAccessDeniedHandler` exactly as the URL
+rule's refusal does: `403 access_denied` from the API, the forbidden page in a browser.
+Reads stay with the URL rule, since some of them, such as the audience list, also serve
+member pages. A refusal to exclude in a fold, and a note correction, use the same check.
+Every other authenticated path is open to members.
 
 `InvitationService` issues a 32-byte base64url token, stores only its SHA-256
 hash, and returns the raw token once with `Cache-Control: no-store`. An
@@ -265,6 +277,8 @@ translation_jobs (V17, V28)
   input (jsonb), context (V30, the Project's context it was asked with), output (jsonb, exactly when SUCCEEDED)
   glossary_version (V33, the pair's glossary version it asked for; empty for none)
   glossary_outcome (V33: applied | unsupported_language_pair | glossary_sync_failed | glossary_answer_untranslated)
+  glossary_texts_without (V44: the input fields translated without the glossary asked for; only with an
+    outcome, 0 when applied; null before V44)
   status (PENDING | RUNNING | SUCCEEDED | FAILED), attempts, next_attempt_at, claimed_at
   last_error, created_at, completed_at
 
@@ -302,6 +316,10 @@ releases
     releases_previous_release_published: only a published release, never itself)
   approved_at, approved_by (composite FK -> app_users), approver_name
   published_at, published_by (composite FK -> app_users), publisher_name
+  summary_changed_by, summary_changer_name, summary_changed_at (V42; composite FK -> app_users;
+    all or none: the last change of the summary after approval)
+  upgrade_guide_changed_by, upgrade_guide_changer_name, upgrade_guide_changed_at (V42; the same
+    for the upgrade guide; releases_changes_after_approval_only: only APPROVED or PUBLISHED)
 
 release_changes
   release_id + change_id (PK); change_id unique
@@ -328,12 +346,14 @@ release_linked_issues (V35; each linked issue of a release as of its review)
   status, status_category (open | done), read_at (together; null until read)
   accepted_status, accepted_by (composite FK -> app_users), accepter_name, accepted_at (together)
 
-release_fold_decisions (V35; once per release and tracker change)
-  release_id + tracker_change_id (PK); FK -> releases, ON DELETE CASCADE
+release_fold_decisions (V35; once per release and pair since V43, one ACCEPTED per release
+                        and tracker change: unique partial index)
+  release_id + tracker_change_id + code_change_id (PK, V43); FK -> releases, ON DELETE CASCADE
   tracker_change_id, code_change_id (composite FKs -> changes; never equal)
-  evidence (LINKED_KEY | CONFIRMED_DUPLICATE), issue_key
+  evidence (LINKED_KEY | CONFIRMED_DUPLICATE | CHOSEN, V43), issue_key
   decision (ACCEPTED | DISMISSED); removal (REJECTED | EXCLUDED) exactly when ACCEPTED;
-  reason exactly when EXCLUDED
+  no reason on a dismissal, a reason on every EXCLUDED; a reason on every ACCEPTED row written
+  since V43 (a NOT VALID check: the rejects recorded before keep none)
   adds_breaking, adds_security (V36; only on ACCEPTED: the flags the fold added)
   decided_by (composite FK -> app_users), decider_name, decided_at
 
@@ -343,9 +363,22 @@ release_audience_notes (written while APPROVED, immutable once PUBLISHED)
   (audience_id, organization_id) FK -> audience_definitions (blocks deleting a used audience)
   audience_code, audience_name, language, template_body_snapshot, footer_template_snapshot (V34)
   content, auto_rerender, last_edited_by (composite FK -> app_users), last_editor_name
+  last_edited_at (V42; only with last_edited_by; none for a note edited before V42 on a
+    release already published)
+  ready_content_sha256 (V42; lowercase hex SHA-256 of the content when last READY)
   translation_status (READY | PENDING | FAILED, V17)
   glossary_status (NONE | PENDING | APPLIED | NOT_APPLIED, V33), glossary_reason (exactly when NOT_APPLIED)
+  glossary_texts, glossary_texts_without (V44: the texts behind the note and those without the glossary;
+    both or neither, only with APPLIED or NOT_APPLIED, 0 without when APPLIED; null when not counted)
   created_at, updated_at
+
+release_note_revisions (V40, only ever inserted; revision 1 is the release_audience_notes row)
+  id (UUID PK); note_id + revision unique; revision >= 2, and only the next number
+  (note_id, release_id, organization_id, project_id) FK -> release_audience_notes, no action on delete
+  content, origin (MANUAL | RENDERED | TRANSLATED), reason (1-500 characters)
+  author_id (composite FK -> app_users), author_name (the name they had then)
+  glossary_status (NONE | APPLIED | NOT_APPLIED; NONE when MANUAL), glossary_reason, created_at
+  glossary_texts, glossary_texts_without (V44, as on the note)
 
 release_notes (legacy, immutable; releases published before V13)
   release_id (PK; composite FK with organization_id, project_id -> releases)
@@ -355,7 +388,7 @@ automation_rules (V22, V23)
   id (UUID PK), organization_id, project_id (null: every project)
   name (unique per Organization ignoring case while active), enabled, active
   trigger_type (RELEASE_PUBLISHED | MANUAL | SCHEDULED_CRON | UPCOMING_RELEASE_REMINDER
-    | EXTERNAL_WEBHOOK), with a CHECK per trigger for the columns it uses:
+    | EXTERNAL_WEBHOOK; never CORRECTION), with a CHECK per trigger for the columns it uses:
   trigger_release_id, cron_expression, cron_time_zone (SCHEDULED_CRON)
   reminder_days_before (UPCOMING_RELEASE_REMINDER)
   webhook_id, webhook_secret_nonce + webhook_secret_ciphertext (EXTERNAL_WEBHOOK)
@@ -371,9 +404,10 @@ automation_rule_actions (V22)
 
 automation_runs (V22)
   id (UUID PK), rule_id, organization_id, project_id, release_id
-  rule_name_snapshot, release_version_snapshot, trigger_type
-  request_id (MANUAL and EXTERNAL_WEBHOOK), scheduled_for (cron and reminder)
-  initiated_by + initiator_name (MANUAL only)
+  rule_name_snapshot, release_version_snapshot, trigger_type (a rule's, or CORRECTION since V40)
+  request_id (MANUAL, EXTERNAL_WEBHOOK, and CORRECTION), scheduled_for (cron and reminder)
+  initiated_by + initiator_name (MANUAL, and always for CORRECTION)
+  reason (V41; exactly for CORRECTION, never blank: the line a corrected destination shows)
   status (PENDING | RUNNING | SUCCEEDED | FAILED | UNKNOWN | CANCELLED)
   cancellation_requested, created_at, started_at, completed_at
 
@@ -381,6 +415,8 @@ automation_action_runs (V22)
   id (UUID PK), run_id, organization_id, rule_action_id; run_id + position unique
   action_type, audience_id, audience_name_snapshot, language_snapshot
   note_content_snapshot, configuration_snapshot, secret_nonce_snapshot + secret_ciphertext_snapshot
+  note_revision (V40; the revision it carried, only with a note; null before V40 reads as 1)
+  corrects_action_run_id (V41; the delivery a correction replaces, same Organization, never itself)
   status (as runs, plus SKIPPED since V39), external_reference
   error_code (exactly when FAILED, UNKNOWN, or SKIPPED)
   attempts, claimed_at, started_at, completed_at
@@ -395,6 +431,13 @@ public_changelog_entries (V24, immutable)
   organization_slug_snapshot, organization_name_snapshot, project_name_snapshot
   release_version_snapshot, audience_name_snapshot, language, content_snapshot, published_at
   organization_id + release_id + audience_name_snapshot + language unique
+
+public_changelog_entry_revisions (V40, immutable; revision 1 is the entry row)
+  id (UUID PK); entry_id + revision unique; revision >= 2, and only the next number
+  (entry_id, organization_id) FK -> public_changelog_entries
+  (action_run_id, organization_id) FK -> automation_action_runs (unique: one per delivery)
+  note_revision (the note revision it copied), content_snapshot, reason, corrected_at
+  no person: a public page never names who corrected it
 ```
 
 Authenticated `ReleaseFlowPrincipal` contains both user ID and Organization ID.
@@ -1152,7 +1195,9 @@ and `reviewed`.
 `ChangeExclusionService` records an administrator's decision that a change never
 ships, on the change itself (`excluded_by`, `excluder_name`, `excluded_at`,
 `exclusion_reason`, V29), and takes it back by clearing them; see
-[ADR-0033](adr/0033-change-exclusion.md). It locks the change row
+[ADR-0033](adr/0033-change-exclusion.md). It refuses anyone but an administrator itself,
+besides the URL rule, since the release page's **Exclude: already shipped** calls it too
+(ADR-0041, amended 2026-11-30). It locks the change row
 (`PESSIMISTIC_WRITE`), refuses a processing change, an excluded one, and one that any
 `release_changes` row holds, and never touches the classification or the review.
 `ChangeInboxService.releasableChanges` leaves excluded changes out, so neither the
@@ -1179,10 +1224,11 @@ checks and the service checks the release's changes and decisions.
 
 | Operation | Allowed in | Also requires |
 | --- | --- | --- |
-| Edit version or summary, add changes | `DRAFT` | a processed change that is in no other release |
+| Edit version or previous release, add changes | `DRAFT` | a processed change that is in no other release |
+| Edit summary or upgrade guide | `DRAFT`, `IN_REVIEW`, `APPROVED` | once approved, the count of a re-translation beyond the summary echoed |
 | Remove a change (reject during review) | `DRAFT`, `IN_REVIEW` | |
 | Request review | `DRAFT` | at least one change; queues a read of its linked issues |
-| Accept a linked issue's status, decide a folding suggestion | `IN_REVIEW` (an acceptance also `APPROVED`) | an issue or suggestion of this release |
+| Accept a linked issue's status, decide a folding suggestion, fold by hand | `IN_REVIEW` (an acceptance also `APPROVED`) | an issue or suggestion of this release; a tracker and a code change of it |
 | Record a decision | `IN_REVIEW` | a change of this release |
 | Approve (writes the audience notes) | `IN_REVIEW` | a decision on every change |
 | Edit a change's summary | `IN_REVIEW`, `APPROVED` | a change of this release |
@@ -1220,6 +1266,36 @@ that no longer exists, so discarding an approved release still cascades.
 `releases_approval_recorded` keeps the approval columns together, requires
 them on `APPROVED`, and forbids them on `DRAFT` and `IN_REVIEW`. Releases
 published before `V12` have no approval.
+
+### Editing after approval
+
+ADR-0047 lets a release in review or approved change its summary and upgrade guide through the
+same `ReleaseService.edit`, which locks the release first and then refuses a published one
+(`409 release_published`). Outside a draft, a different version or previous release is
+`release_status_conflict` (`notDraft`). `Release.editText` records who changed each field and
+when only once the release is approved and only when the value differs; returning to draft
+clears both records with the approval, and `V8` freezes them with the release. Once approved,
+the edit renders the notes again through the same path as a change's summary edit.
+
+- **The hold.** Before saving an approved edit, `requireRetranslationConfirmed` asks
+  `ReleaseNoteWriter.charactersToSend` for each language of the notes that follow their
+  template. It collects the missing texts across all changes and the release summary, using
+  the same selection as the worker. Each distinct text contributes its source code points
+  when no job with the same input covers it and the cache has no answer under the Project
+  context and glossary version the job would use. Counting calls no provider and gives `0` without one. When texts other than
+  the summary would be sent, the edit needs `retranslationCharacters` equal to the total, or
+  it is `ReleaseEditTranslationException`, `409 release_edit_retranslates` with `characters`
+  and `languages`. The page renders the warning and the count into the form it returns.
+- **Notes still showing the earlier text.** `ReleaseView.notesShowingEarlierText` lists the
+  notes a person edited whose `last_edited_at` is missing or before the latest of the two
+  change times. `V42` set `last_edited_at` from `updated_at` for those of approved releases,
+  which no re-render had written.
+- **The update time.** `AudienceReleaseNote.rerender` writes the content, translation status,
+  and glossary use it is given, and moves `updated_at` only when the note is `READY` and the
+  SHA-256 of its content differs from `ready_content_sha256`, which it then stores. A person's
+  edit moves both. So the interim text a note shows while its language translates, or after a
+  translation failed, never moves it. `V42` set the digest of each ready note of an approved
+  release; a published release's notes are never rendered again.
 
 The planned release time is optional and must lie in the future. REST clients
 send an ISO-8601 instant with an offset; the page's `datetime-local` input
@@ -1280,6 +1356,23 @@ publication.
   non-blank reason), then records the decision. An issue the fold added queues the
   release's read again; a claim takes only the issues with no read at this review, so a
   retry or a fold asks the tracker for what is missing and nothing else.
+- **A fold takes a reason, and a reviewer may choose it** (ADR-0041, amended 2026-11-30).
+  `ReleaseService.accept` is the one acceptance both paths share, and refuses a reject or
+  an exclude without a reason. `chooseFold` (`POST …/folds`) takes the release lock, checks
+  that both changes are in the release, a tracker change and a code change, neither
+  processing, and not a pair a person dismissed; it decides a pending suggestion of that
+  pair with its own evidence, and otherwise records `CHOSEN`. A dismissal still ends a
+  tracker change's suggestions, since `foldingSuggestions` skips any tracker change with a
+  decision.
+- **Where a change went.** `ChangePlacements` (in `change`) reads, with two native queries
+  scoped by Organization and Project, each change's release (`release_changes` joined to
+  `releases`) and each accepted fold, and computes `shippedWith`: the code changes of
+  published releases that list a tracker change's key from its own tracker, or that a
+  confirmed duplicate pairs with it. It calls no provider and decides nothing. The changes
+  API, the Inbox, `available-changes`, and every `ReleaseView` place their changes through
+  it; `ChangeView.placement` is unwrapped into `release`, `folds`, and `shippedWith`.
+  `addChangesReporting` leaves out of `allAvailable` each tracker change with `shippedWith`
+  that no code change of the release, or among those added, holds, and the page names them.
 
 ## Audiences and release notes
 
@@ -1439,6 +1532,45 @@ content and the edit record, and deletes are rejected once the release is
 published. `release_audience_notes_edit_recorded` ties `auto_rerender` to the
 editor columns.
 
+A published note is corrected by a new revision, never in place
+([ADR-0046](adr/0046-correcting-a-published-note.md)). The note row is revision 1 and
+stays as published; `release_note_revisions` holds revisions 2 and up.
+`release_note_revisions_immutable` refuses every update and delete of one, and
+`release_note_revisions_next_number` refuses an insert unless the release is published and
+the number is the next, after locking the note's row so two corrections cannot both write
+the same number. No foreign key above a revision cascades into it, and nothing can remove a
+published note in the first place: `releases_published_immutable` refuses deleting a
+published release, which is the only path that cascades to its notes; a published note's
+own delete is refused by its trigger; an audience with notes cannot be deleted; and no
+Project or Organization is ever deleted. `TRUNCATE` bypasses row triggers, as it does for
+every immutable table here, and only the tests use it. `ReleaseNoteRevisions` reads a note
+as its latest revision for the release page, the notes API, the download, and the snapshot
+a new automation run takes, which records the revision it carried in
+`automation_action_runs.note_revision`.
+
+`ReleaseNoteCorrectionService` writes a correction by hand: it requires an administrator,
+locks the release first like every other write to it, refuses a revision that is no longer
+the latest and text equal to it, and inserts the next `MANUAL` revision; the database's
+own check of the number backs it. `NoteCorrectionPageController` shows the difference
+(`LineDiff`, a line diff of the two texts) before it offers to save, and saves only the text
+whose difference it showed. The published release page reads each note's revisions, and
+`NoteDeliveries` (automation) gives each rule action's latest successful delivery of the
+release with the revision it carried, so the page marks a destination that is behind.
+
+Rendering again (`ReleaseService.renderAgain`) reads and writes nothing it was not given: it
+refuses a retired audience's note (`409 audience_retired`) and a note a person wrote, edited
+before publication or whose latest revision is `MANUAL` (`409 release_note_manual`), then
+renders the note's own template and footer snapshots from the release's changes as they
+read now and its stored links and statuses. `ReleaseNoteWriter.localizePublished` asks
+`TranslationService.published` for each text the note uses: the latest `SUCCEEDED` job of
+the change, or of the release for its summary, into the note's language that completed by
+publication gives the context and glossary version, the cache is read under that version and
+then under none, and each answer is repaired with `SourceForms`. No job is created and no
+provider is called; a text with no answer is counted. A rendered revision is saved only with
+the hash of the preview a person read, rendered again inside the release's lock.
+`ReleaseAccess.hasNothingFor` treats a note whose latest revision is `MANUAL` as a person's,
+so it is delivered as written.
+
 ## Security changes and release-wide note structure
 
 ADR-0037 adds a security flag beside breaking and a footer per audience; see
@@ -1511,8 +1643,11 @@ ADR-0015 writes a note per audience and **release note language**; see
   (`translation_jobs.context`, Flyway `V30`):
   `SUCCEEDED` when every text is in `translation_cache`, `FAILED`
   (`translation_disabled`) without a provider, and `PENDING` otherwise.
-- **Worker.** `TranslationWorker` runs every second. It claims one due job with
-  `FOR UPDATE SKIP LOCKED`, looks its texts up in the cache, and sends only the
+- **Worker.** `TranslationWorker` runs every second. Each short claim locks the Organization
+  and checks for a running job of the same language pair. A worker can claim the next job of
+  that pair once the first commits its result and cache entries. Other pairs can translate
+  concurrently. The worker claims a due job with `FOR UPDATE SKIP LOCKED`, looks its texts up
+  in the cache, and sends only the
   missing ones, each once and in the order of their keys, so every run sends the same
   list, to `DeepLTranslator` outside any transaction: `POST
   /v2/translate` with `DeepL-Auth-Key`, the job's context as `context` when it has
@@ -1582,9 +1717,16 @@ ADR-0015 writes a note per audience and **release note language**; see
   cache keeps DeepL's answer, and a lost placeholder or unpaired spans are only logged. `ReleaseNoteWriter` combines the jobs' outcomes per
   language (`NOT_APPLIED` over `PENDING` over `APPLIED` over `NONE`) into
   `release_audience_notes.glossary_status`, and `ReleaseView.glossaries` reports it per
-  language. `retryTranslations` also restarts a failed sync and re-translates jobs that went
-  without their glossary for a reason other than an unsupported pair. The glossary never
-  reaches the AI request.
+  language. `GlossaryUse.combine` also adds up each job's texts and those translated without
+  the glossary (`glossary_texts_without`, which the worker counts as the fields whose text went
+  without it), once per job, and null when any job has no count or still waits; the note and
+  its revisions keep both (ADR-0036, amended 2026-11-30). `retryTranslations` also restarts a
+  failed sync and re-translates jobs that went without their glossary for a reason other than
+  an unsupported pair (`TranslationJob.restartsOnRetry`). The page offers it for a failed sync
+  only, after `ReleaseService.retryCharacters` names what it sends: `TranslationService.textsToRetry`
+  takes the texts a restarted job lacks under the glossary's version, and
+  `MissingTranslation.characters` counts each distinct one once per language, as an edit's
+  count does, sending nothing. The glossary never reaches the AI request.
 - **Publication.** `publish` refuses a release with a note that is not ready
   (`409 translations_not_ready`), and the `releases_publish_ready_notes`
   trigger refuses it in the database too. Notes are unique per release,
@@ -1661,6 +1803,31 @@ inside its own transaction. `ReleasePublishedListener` writes one
 per action carrying the note, configuration, and encrypted secret as they were. A
 publication fires each rule once, and a repeated manual request returns the same run.
 
+Every transaction that creates a run for a release locks the release's row first, through
+`ReleaseAccess.lockForRun`, which refuses to run outside a transaction (#119, #122, ADR-0046
+amended 2026-11-21): publication's runs in the worker, a manual run, a schedule's, a
+reminder's, a signed call's, and a correction's. A revision is saved under the same lock, so a
+run carries each note as of a moment no revision is half-way through. A schedule locks its rule
+first and then the release; nothing locks a release and then a rule. A manual, signed, or
+correction request looks for its request ID again after the lock, so a repeat that waited on it
+is the run already there.
+
+### Corrections
+
+`AutomationCorrectionService` is the only place a `CORRECTION` run is made (ADR-0046, part 5,
+amended 2026-11-21); no rule is written with the trigger (`TriggerType.isRuleTrigger`). For a
+rule and a published release it builds a `CorrectionOffer`: each rule action, offered when its
+last successful delivery for the release carried an older revision than the note's latest, or
+with the first `CorrectionOffer.Unavailable` reason that holds, type first. It reads each
+action's history with `findAllForRuleActionsAndRelease`. Starting one takes an administrator,
+a request ID, the picked actions of one language, and a reason (V41's `automation_runs.reason`);
+`AutomationRunFactory.createCorrection` writes only the picked actions, each with
+`corrects_action_run_id`, the delivery it replaces. The worker never asks
+`hasNothingFor` of a correction, and passes `ActionCommand.Correction` (that delivery, the
+audience's name as it delivered it, the revision, the reason) to the executor. Slice A
+corrects the public changelog alone; any other action in a correction fails as
+`correction_not_supported`, which nothing can offer.
+
 ### Schedules and reminders
 
 `AutomationTriggerWorker` ticks every fifteen seconds and
@@ -1713,6 +1880,18 @@ concerns its audience. `ReleaseAccess.hasNothingFor` decides it in one read-only
 transaction, from the release's changes as they are then and `ReleaseNoteDigest.concerns`,
 the rule that chose the note's changes; the note's text is never read, and a note a person
 edited is always delivered (ADR-0035 and ADR-0044, amended 2026-11-19).
+
+An approved `ReleaseView` includes `publicationActionWarnings`. The preview and outbox use
+the same matching enabled publication rules. For each audience and language the preview
+uses the run factory's ready-note lookup and the worker's ordered `NoteDelivery` check,
+including `ReleaseAccess.hasNothingFor`. A stored translation that is still pending or
+failed already prevents publication, so it does not produce a missing-note warning. The
+preview reads current state without creating a run. Like `lockNextPending`, which claims
+an action only when everything before it succeeded or was skipped, the preview stops deciding
+a rule at its first `FAILED` row and lists every later action as `NOT_REACHED` with no reason;
+the run leaves those actions `PENDING` with no attempts. The preview's outcome is its own enum,
+not `ExecutionStatus`, which has no such state. Each row names the rule action ID that
+a subsequent run records. Once published, the run and revision history record what happened.
 
 ### Outcomes
 
@@ -1813,25 +1992,48 @@ who have no account. See [ADR-0022](adr/0022-public-changelog.md).
   also why it is the only executor that opens a transaction rather than calling out.
 - **Reading is anonymous and cached.** `PublicChangelogController` serves
   `GET /changelog/{slug}` (`public, max-age=300`),
-  `GET /changelog/{slug}/releases/{entryId}` (`public, max-age=86400, immutable`, with the
-  entry's identifier as its ETag and `304` for a reader who has it), and
-  `GET /changelog/{slug}/rss.xml` (RSS 2.0, at most 50 entries). `/changelog/**` has its
+  `GET /changelog/{slug}/releases/{entryId}` (`public, max-age=300`, with
+  `"{entryId}-{revision}-{language}"` as its ETag and `304` for a reader who has it),
+  `GET /changelog/{slug}/releases/{entryId}/revisions/{n}` (`public, max-age=86400,
+  immutable`, `X-Robots-Tag: noindex`), and `GET /changelog/{slug}/rss.xml` (RSS 2.0, at
+  most 50 items). The ETag carries the reader's resolved interface language because the
+  page around the note follows it (`Vary: Accept-Language, Cookie`). Caching headers are
+  set only once a page is found, so a `404` is never cached publicly. `/changelog/**` has its
   own security chain: GET only, no request cache, and no session, so looking never earns a
   cookie. Nothing there is excused from CSRF, and nothing needs to be: the chain denies
   every method a token would have been required for. An address nobody answers is `404`, and an Organization with nothing published
   looks the same as one that does not exist.
 - **The list groups languages.** `PublicChangelogService.findFeed` turns the 50 newest
   entries into one card per release and audience, holding each language in publication
-  order and named by `EntryView.languageName()` in that language. An entry page names its
-  own language only, because its immutable cache would keep a sibling published later
-  off it.
+  order and named by `EntryView.languageName()` in that language, and marks a corrected
+  language. An entry page names its own language only.
+- **A correction is a revision beside the entry** (ADR-0046, part 4).
+  `PublicChangelogEntryRevision` maps `public_changelog_entry_revisions` read-only; only a
+  correction run appends a row. `findEntry` shows the latest revision's text under its
+  `CorrectionLine`, the line from the `release-note` bundle in the entry's language, dated in
+  UTC, and links each earlier revision. `findEarlierRevision` answers only a number below the
+  latest, because what a page says about its successor must never change; the latest is
+  read at the entry's address. The feed merges the newest entries and the newest
+  corrections by time: an entry's own item is written as it always was, and a correction is
+  an item of its own whose `guid` (`{entry}#revision-{n}`, `isPermaLink="false"`) is no
+  address. Neither page nor feed names the person.
 - **The note is rendered by `MarkdownHtml`**, the same renderer the application's own
   pages use: raw HTML escaped, link targets sanitized, images turned into plain links. The
   RSS `description` carries that HTML, escaped into the document by the JDK's XML writer.
+  A correction's reason is HTML-escaped once into its description's first paragraph, and
+  the writer encodes that HTML like any other.
+- **A correction run appends a revision** through `PublicChangelogService.correct`, which locks
+  the entry row first. A revision its own action run wrote is the delivery, and so is an entry
+  whose latest revision already says the same; an entry already showing that note revision in
+  other words, or a later one, is `public_changelog_conflict`; otherwise the next revision is
+  written with the run's reason. The entry is the one the corrected delivery wrote, the one
+  whose revision it wrote, or the entry of its release, audience as it named it, and
+  language. `publish` compares any other delivery that meets an entry with the entry's latest
+  revision, and the entry's own action with what it wrote.
 - **Links come from configuration.** `releaseflow.public.base-url` is where this
   deployment is reached; `releaseflow.public.changelog-base-domain`, when set, serves each
   Organization at `{slug}.{domain}` through `PublicChangelogHostRoutingFilter`, which
-  rewrites exactly three paths for exactly one label, for GET only, before Spring Security
+  rewrites exactly four paths for exactly one label, for GET only, before Spring Security
   sees the request. A `Host` header chooses which slug to look up and decides nothing
   else; no link ReleaseFlow writes ever comes from a request.
 
@@ -1874,6 +2076,10 @@ refusals Spring MVC raises before a controller runs: a method the address does n
 (`method_not_allowed`), a body type it does not read (`unsupported_media_type`), and a
 missing or unconvertible parameter (`invalid_parameter`). A browser asking for a page
 gets the error page for that status instead.
+
+An MVC error response interceptor fills an absent `instance` with the current servlet
+request URI, preserving the path returned before Spring Framework 7.1. On an error
+dispatch that URI is `/error`. Security filters write their own bodies before MVC.
 
 A page that names something the Organization does not have — a Project, release, change,
 audience, rule, run, invitation, or any other `ResourceNotFoundException` — is the same

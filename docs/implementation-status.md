@@ -17,7 +17,8 @@ where it first appears; ADRs are linked from the slice they record.
 - Session authentication, tenant-bearing principal, form login, POST logout,
   and CSRF protection shared by REST and UI.
 - Authenticated session identity and a public CSRF-token endpoint.
-- Problem Details responses with stable codes for implemented API failures.
+- Problem Details responses with stable codes for implemented API failures. MVC preserves
+  the request path in `instance`, including `/error` on an error dispatch.
 - Project creation/listing through shared REST and Thymeleaf application
   behavior.
 - One canonical GitHub repository per Project, unique inside an Organization (V2;
@@ -662,6 +663,10 @@ where it first appears; ADRs are linked from the slice they record.
     lock on the Organization's audience rows and backed by a deferred constraint trigger,
     and deleting the last active one with `409 audience_last`;
   - the summary edit keeps a retired audience's narrative instead of erasing it;
+  - an approved release and its detail API list the publication actions that would skip
+    or fail their note check, by rule, action ID, audience, language, and reason, and list
+    every later action of a rule whose action would fail as `NOT_REACHED`. Run actions
+    expose the same rule action ID for comparison;
   - an automation action for a retired audience is `SKIPPED` with `audience_retired` and
     the run goes on; enabling such a rule is refused with
     `409 automation_audience_retired`, and the Automation page marks it;
@@ -685,9 +690,150 @@ where it first appears; ADRs are linked from the slice they record.
   - the browser suite reaches it through `tests/e2e/provider-stand-in.mjs`, a Jira and
     GitHub stand-in that only the suite runs.
 
+### Correcting a published note, Slice A (V40–V41)
+
+- #87, Slice A of [ADR-0046](adr/0046-correcting-a-published-note.md), in five pull
+  requests. The first, with Flyway `V40`:
+  - `release_note_revisions` and `public_changelog_entry_revisions`, only ever inserted,
+    each number the next, and the revision an automation action run carried; `CORRECTION`
+    is allowed as a run trigger and never as a rule's;
+  - a published note reads as its latest revision in the notes API, the release view, the
+    download, and what a new automation run carries, and a note's `revision` says which;
+  - `GET …/notes/{noteId}/revisions` and `…/revisions/{revision}`, revision 1 being the
+    note as published, and `noteRevision` on each action of a run;
+  - with no correction, every note, every API field that existed, and every DeepL request
+    are as they were.
+- The second, with no migration:
+  - an administrator corrects a published note by hand, on the release page's
+    **Correct this note** or through `POST …/notes/{noteId}/revisions`, saving only text
+    whose difference was shown; a stale revision is `409 release_note_revision_stale`,
+    unchanged text `409 release_note_correction_unchanged`, and a member `403`;
+  - a retired audience's note is corrected the same way, a removed member's revision keeps
+    their name, and saving delivers nothing;
+  - the published release lists each note's revisions with their differences, Markdown, and
+    downloads (`?revision=n`, `400 release_note_revision_invalid` for anything but a positive
+    whole number), and each destination with the revision it last received, marked when
+    it is behind;
+- The third, with no migration, under ADR-0046's amendment of 2026-11-20:
+  - rendering a published note again, on the correction page's **Render again** or through
+    `GET …/correction-preview?origin=RENDERED`, and saving it as a `RENDERED` revision with the
+    preview's hash; a note a person wrote is `409 release_note_manual`, a retired audience
+    `409 audience_retired`, a preview that no longer renders `409 release_note_preview_changed`,
+    and untranslated texts `409 release_note_render_incomplete`;
+  - each translated text read from the cache under the job the release was published with,
+    and repaired as ADR-0040 repairs it, with no provider call;
+  - a note whose latest revision a person wrote is delivered as written, and a rendered one
+    is skipped or delivered by the changes it was rendered from;
+  - `GoldenRevisionsIntegrationTest` renders dbvault v1.2.0's six Vietnamese notes again
+    against the workspace's second package.
+- The fourth, with no migration and no new error code:
+  - a corrected public entry shows its latest revision under a correction line in the
+    entry's language, with links to earlier revisions, each at
+    `…/releases/{entryId}/revisions/{n}`, cached for a day and never indexed; any other
+    number is an uncached `404`;
+  - an entry is cached for five minutes, with an ETag of its revision and the reader's
+    interface language, which also ends a `304` for a page in the language the reader
+    left;
+  - the feed adds an item per correction, with a `guid` that is no permalink, and closes
+    each item, which it never did; an entry nobody corrected is otherwise served byte for
+    byte as before, as `PublicChangelogAsTodayIntegrationTest` proves against pages
+    captured from the code before it;
+  - only a correction run appends a revision.
+- The fifth, with Flyway `V41`, under ADR-0046's amendment of 2026-11-21 for the correction run:
+  - an administrator delivers a corrected note with **Deliver a correction**, or
+    `POST /api/automation/rules/{ruleId}/corrections`, after reading what
+    `GET …/corrections?releaseId=` offers: each of the rule's actions, offered when its last
+    delivery carried an older revision, or named with the first reason it is not, from a
+    retired audience and Zendesk to a destination that already holds the latest;
+  - the run's reason, kept in `automation_runs.reason`, is the line a corrected public entry
+    shows, one language per run (`400 automation_correction_languages_mixed`); each action
+    names the delivery it replaces in `corrects_action_run_id`;
+  - a correction is never skipped for having nothing to say, and a retired audience's still
+    is; the public changelog appends one revision, treats the same revision twice as the one
+    already there, and refuses older text, and any other run meets a corrected entry's latest
+    revision;
+  - a rule can never have the trigger (`400 automation_trigger_invalid`), and `correction` is a
+    metric trigger label from startup;
+  - every transaction that creates a run for a release takes the release's lock first;
+  - the run history shows a correction with its reason and the revision each action replaces,
+    and a destination the release page marks **Behind** links to the form;
+  - `GoldenCorrectionRunIntegrationTest` rehearses the 1.4.0 acceptance against the workspace's
+    third package: `end_user`/vi rendered again as revision 2, revision 3 by hand, and a
+    correction run whose public revision is revision 3's text byte for byte, with the run's
+    reason.
+
+### Editing an approved release (V42)
+
+- #114's first part, under [ADR-0047](adr/0047-editing-an-approved-release.md) and its
+  amendment of 2026-11-23:
+  - a release in review or approved changes its summary and upgrade guide through the
+    release's edit, without returning to draft; the version and the previous release stay
+    draft-only (`409 release_status_conflict`), and a published release is
+    `409 release_published`;
+  - once approved, the notes that follow their template are written again, the release records
+    who changed each field after approval and when (`summaryChange`, `upgradeGuideChange`), and
+    the page lists the notes a person edited before that change, by `last_edited_at`;
+  - only the new summary is translated; an edit that would translate more, after the Project
+    context or a glossary changed, is held until the count is echoed
+    (`409 release_edit_retranslates`, `retranslationCharacters`). This count and the correction
+    preview count a shared source text once for its language pair, context, and glossary version;
+  - a note's `updated_at` moves only when its ready text changes, by `ready_content_sha256`;
+  - `V42` fills `last_edited_at` and the digest for approved releases' notes only, since a
+    published release's notes cannot be written.
+- The review history of a change, #114's other part, is #143.
+
+### Folds after the release, and without evidence (V43)
+
+- [ADR-0041, amended 2026-11-30](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)
+  (#110, #74), with Flyway `V43`:
+  - a fold that rejects takes a reason, as one that excludes does: `400
+    invalid_fold_decision` without one, and a `NOT VALID` check from `V43` on, so the
+    rejects recorded before keep none and say "no reason recorded"; the suggestion says
+    what each removal leaves, and an administrator's first button excludes;
+  - a tracker change whose work shipped with a published code change, by a stored key
+    from its own tracker or a confirmed duplicate, is marked in **Available changes** and
+    in the release's own list, with **Exclude: already shipped** for administrators; the
+    changes API returns it as `shippedWith`;
+  - **Add all available** leaves such a change out unless a code change of the release, or
+    among those added, holds it, and the page names each one left out;
+  - an Inbox card names its change's release and each fold that took it out of one, and
+    the changes API returns `release` and `folds`;
+  - **Fold into…** on a tracker change of a release in review, and `POST …/folds`: a
+    reviewer chooses the code change, with every guarantee of an accepted suggestion and
+    the evidence `CHOSEN`; a pair dismissed as not the same work is refused; one decision
+    per pair, and one acceptance per release and tracker change; both fold paths take the
+    release lock first.
+
+### Glossary counts (V44)
+
+- [ADR-0036, amended 2026-11-30](adr/0036-translation-glossary.md#amendment-2026-11-30-how-many-texts-used-the-glossary)
+  (#126), with Flyway `V44`:
+  - each translation job counts the texts it translated without the glossary it asked for, and
+    each note and revision keeps its language's texts and that count beside its glossary
+    status; a text is one field a job holds;
+  - the release page says "Applied to 16 of 17 texts" for a language where DeepL answered some
+    texts in the source language, with the reason, and offers no retry for it; the API returns
+    the counts on `glossaries`, notes, and revisions;
+  - an approved release whose glossary sync failed offers **Retry translations**, naming first
+    the characters it would send, counted as an edit's are, without sending anything;
+  - the browser suite's stack sends DeepL to a stand-in with a key DeepL never issued.
+
+### Content-hashed static assets
+
+- #120, with no migration: every `@{…}` link to `/css/`, `/js/`, `/svg/`, or `/webjars/` names
+  the MD5 of the file's content, and only that URL answers `max-age=31536000, public,
+  immutable`; the plain path, every page, and the API keep `no-store`, and no asset sends
+  `Last-Modified`;
+  - a stale hash of a real asset, such as one a public revision page cached before an upgrade
+    names, gets the current file with `no-store`; a trailing slash answers as the path without
+    it; anything else under those paths is `404`;
+  - error pages, such as a member's `403` or an expired form, link hashed assets too: the
+    filter that rewrites the links runs in the error dispatch as well as the request;
+  - the browser suite checks that a second page takes its stylesheet and scripts from the cache.
+
 ## In progress
 
-- Nothing; the next slice starts from the planned work below.
+Nothing is in progress.
 
 ## Planned
 
@@ -702,8 +848,8 @@ deliberately deferred list below, one reviewed slice at a time.
   Server or Data Center), Jira webhooks, and automatic AI retries.
 - GitLab group-level webhooks, Linear projects and cycles, linked context from
   more than one Jira source or Linear team per Project, Jira issue types and
-  statuses as classification signals, a reviewer's own "fold into…" action for a pair
-  nothing ties together, and queues or retries for work other than
+  statuses as classification signals, folding suggestions from a lower, release-scoped
+  similarity (ADR-0041, amended 2026-11-30), and queues or retries for work other than
   enrichment, imports, polls, translation, glossary syncs, reads at review, and the
   automation outbox and actions.
 - Validating a repository with GitHub when it is connected, recognising a renamed or
@@ -737,6 +883,11 @@ deliberately deferred list below, one reviewed slice at a time.
 - A dashboard beyond one Project at a time, and figures on it that are not counts.
 - Review history, comments, reviewer roles, and bulk review.
 - Item reordering.
-- Unpublishing or correcting published release notes.
+- Unpublishing a release or withdrawing a public changelog entry; ADR-0046 corrects a
+  published note with a new revision and decides neither.
+- Translating a published note again, and carrying a correction to GitHub Releases,
+  Confluence, Notion, Slack, Teams, and email (ADR-0046's Slice B, #88), and delivering
+  directly to an action that was only ever skipped (#135): 1.5.0, designed together (ADR-0046,
+  amended 2026-12-01).
 - Deleting an audience together with its notes, archiving its published notes, and asking
   the AI for a returning audience's missing narratives without a person asking.

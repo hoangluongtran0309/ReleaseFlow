@@ -10,7 +10,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The note one audience gets in one language for an approved or published release. It
@@ -73,11 +77,27 @@ class AudienceReleaseNote {
     @Column(name = "glossary_reason", length = 40)
     private String glossaryReason;
 
+    // The texts behind the note and those without the glossary (V44); null when not counted.
+    @Column(name = "glossary_texts")
+    private Integer glossaryTexts;
+
+    @Column(name = "glossary_texts_without")
+    private Integer glossaryTextsWithout;
+
     @Column(name = "last_edited_by")
     private UUID lastEditedBy;
 
     @Column(name = "last_editor_name", length = 120)
     private String lastEditorName;
+
+    // When a person last edited the note (V42); null on a note nobody edited, and on one edited
+    // before V42 whose release was already published.
+    @Column(name = "last_edited_at")
+    private Instant lastEditedAt;
+
+    // The SHA-256 of the text the note had when it was last ready (V42); null until it is.
+    @Column(name = "ready_content_sha256", length = 64)
+    private String readyContentSha256;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -117,28 +137,43 @@ class AudienceReleaseNote {
         this.translationStatus = translationStatus;
         this.glossaryStatus = glossary.status();
         this.glossaryReason = glossary.reason();
+        this.glossaryTexts = glossary.texts();
+        this.glossaryTextsWithout = glossary.textsWithout();
         this.createdAt = createdAt;
         this.updatedAt = createdAt;
+        if (translationStatus == TranslationState.Status.READY) {
+            this.readyContentSha256 = RenderedNote.hash(content);
+        }
     }
 
     /**
-     * Replaces the content of a note that still follows its template, with how far its
-     * translations have come; a manual note is kept.
+     * The note as its template renders it now, with how far its translations have come; a
+     * manual note is kept. Its update time is when its ready text last changed (ADR-0047):
+     * while its language is translating, or a translation failed, the note shows its changes'
+     * text untranslated and keeps the time, and once ready it moves only if the text differs
+     * from the text it had when it was last ready.
      */
     void rerender(String content, TranslationState.Status translationStatus, GlossaryUse glossary, Instant at) {
-        if (!autoRerender || (this.content.equals(content) && this.translationStatus == translationStatus
-                && glossary().equals(glossary))) {
+        if (!autoRerender) {
             return;
         }
         this.content = content;
         this.translationStatus = translationStatus;
         this.glossaryStatus = glossary.status();
         this.glossaryReason = glossary.reason();
-        this.updatedAt = at;
+        this.glossaryTexts = glossary.texts();
+        this.glossaryTextsWithout = glossary.textsWithout();
+        if (translationStatus == TranslationState.Status.READY) {
+            String ready = RenderedNote.hash(content);
+            if (!ready.equals(readyContentSha256)) {
+                this.readyContentSha256 = ready;
+                this.updatedAt = at;
+            }
+        }
     }
 
     GlossaryUse glossary() {
-        return new GlossaryUse(glossaryStatus, glossaryReason);
+        return new GlossaryUse(glossaryStatus, glossaryReason, glossaryTexts, glossaryTextsWithout);
     }
 
     /** A person's text, ready as written. The note never follows its template again. */
@@ -148,27 +183,46 @@ class AudienceReleaseNote {
         // The glossary does not apply to words a person wrote.
         this.glossaryStatus = GlossaryUse.Status.NONE;
         this.glossaryReason = null;
+        this.glossaryTexts = null;
+        this.glossaryTextsWithout = null;
         this.autoRerender = false;
         this.lastEditedBy = editor;
         this.lastEditorName = editorName;
+        this.lastEditedAt = at;
+        this.readyContentSha256 = RenderedNote.hash(content);
         this.updatedAt = at;
     }
 
+    /** The note as published, or as it stands while its release is approved: revision 1. */
     AudienceNoteView view() {
-        return new AudienceNoteView(
-                id,
-                audienceId,
-                audienceCode,
-                audienceName,
-                language,
-                content,
-                autoRerender,
-                lastEditorName,
-                updatedAt,
-                translationStatus,
-                glossaryStatus,
-                glossaryReason
-        );
+        return view(null);
+    }
+
+    /** The note as its latest revision reads, or as revision 1 when there is none. */
+    AudienceNoteView view(ReleaseNoteRevision latest) {
+        if (latest == null) {
+            return new AudienceNoteView(id, audienceId, audienceCode, audienceName, language, content, autoRerender,
+                    lastEditorName, lastEditedAt, updatedAt, translationStatus, glossaryStatus, glossaryReason,
+                    glossaryTexts, glossaryTextsWithout, 1);
+        }
+        GlossaryUse glossary = latest.glossary();
+        return new AudienceNoteView(id, audienceId, audienceCode, audienceName, language, latest.getContent(),
+                autoRerender, lastEditorName, lastEditedAt, latest.getCreatedAt(), translationStatus, glossary.status(),
+                glossary.reason(), glossary.texts(), glossary.textsWithout(), latest.getRevision());
+    }
+
+    /** Each note as its latest revision reads, from the release's latest revisions. */
+    static List<AudienceNoteView> views(List<AudienceReleaseNote> notes, List<ReleaseNoteRevision> latest) {
+        Map<UUID, ReleaseNoteRevision> byNote = latest.stream()
+                .collect(Collectors.toMap(ReleaseNoteRevision::getNoteId, Function.identity()));
+        return notes.stream().map(note -> note.view(byNote.get(note.id))).toList();
+    }
+
+    /** Revision 1: the note as its release was published. */
+    ReleaseNoteRevisionView publishedRevision(Release release) {
+        return new ReleaseNoteRevisionView(1, ReleaseNoteRevisionView.Origin.PUBLISHED, content, null,
+                release.getPublisherName(), release.getPublishedAt(), glossaryStatus, glossaryReason, glossaryTexts,
+                glossaryTextsWithout);
     }
 
     UUID getId() {

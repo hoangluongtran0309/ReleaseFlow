@@ -1,6 +1,10 @@
 # The browser suite's additions to docker-compose.demo.yml, and only the suite's: a stand-in
-# for Jira, GitHub, and Linear, so a change can link an issue that is still open and a Linear
-# team can be connected, and the application pointed at it. Every other provider stays unconfigured, as playwright.config.js leaves them.
+# for Jira, GitHub, Linear, and DeepL, so a change can link an issue that is still open, a
+# Linear team can be connected, and notes are translated with a glossary, and the application
+# pointed at it. The three DeepL settings are written here, never read from .env or the shell,
+# so a real DeepL key can never reach the suite's stack: the key is one DeepL never issued, and
+# the base URL is the stand-in's. Every AI provider stays unconfigured, as playwright.config.js
+# leaves it.
 # Paths are relative to the first Compose file, the demo one at the repository root.
 services:
   providers:
@@ -23,6 +27,9 @@ services:
       RELEASEFLOW_GITHUB_API_BASE_URL: http://providers:8080/github
       RELEASEFLOW_JIRA_API_BASE_URL: http://providers:8080/jira
       RELEASEFLOW_LINEAR_API_BASE_URL: http://providers:8080/linear
+      RELEASEFLOW_TRANSLATION_PROVIDER: deepl
+      RELEASEFLOW_DEEPL_API_KEY: e2e-stand-in-key-not-issued-by-deepl
+      RELEASEFLOW_DEEPL_BASE_URL: http://providers:8080/deepl
     depends_on:
       providers:
         condition: service_healthy

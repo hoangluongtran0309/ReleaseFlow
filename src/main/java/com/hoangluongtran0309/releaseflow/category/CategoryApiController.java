@@ -39,7 +39,7 @@ public class CategoryApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @Valid @RequestBody NewCategoryRequest request
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(principal.organizationId(), request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(principal, request));
     }
 
     @PutMapping("/api/categories/{categoryId}")
@@ -48,18 +48,18 @@ public class CategoryApiController {
             @PathVariable UUID categoryId,
             @Valid @RequestBody CategoryRequest request
     ) {
-        return categoryService.update(principal.organizationId(), categoryId, request);
+        return categoryService.update(principal, categoryId, request);
     }
 
     // Archives the category; changes that carry it keep their snapshot.
     @DeleteMapping("/api/categories/{categoryId}")
     CategoryView archive(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID categoryId) {
-        return categoryService.archive(principal.organizationId(), categoryId);
+        return categoryService.archive(principal, categoryId);
     }
 
     @PostMapping("/api/categories/{categoryId}/unarchive")
     CategoryView unarchive(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID categoryId) {
-        return categoryService.unarchive(principal.organizationId(), categoryId);
+        return categoryService.unarchive(principal, categoryId);
     }
 
     @GetMapping("/api/category-suggestions")

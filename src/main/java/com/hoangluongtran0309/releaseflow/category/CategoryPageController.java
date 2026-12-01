@@ -53,7 +53,7 @@ public class CategoryPageController {
             return render(principal, model);
         }
         try {
-            categoryService.create(principal.organizationId(), request);
+            categoryService.create(principal, request);
         } catch (CategoryConflictException exception) {
             response.setStatus(HttpStatus.CONFLICT.value());
             bindingResult.rejectValue("code", exception.messageKey(), exception.arguments(), null);
@@ -80,7 +80,7 @@ public class CategoryPageController {
             return render(principal, model);
         }
         return act(principal, model, response, redirect, "/categories", "ui.categories.saved",
-                () -> categoryService.update(principal.organizationId(), categoryId, request));
+                () -> categoryService.update(principal, categoryId, request));
     }
 
     @PostMapping("/categories/{categoryId}/archive")
@@ -92,7 +92,7 @@ public class CategoryPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "/categories", "ui.categories.archived",
-                () -> categoryService.archive(principal.organizationId(), categoryId));
+                () -> categoryService.archive(principal, categoryId));
     }
 
     @PostMapping("/categories/{categoryId}/unarchive")
@@ -104,7 +104,7 @@ public class CategoryPageController {
             HttpServletResponse response
     ) {
         return act(principal, model, response, redirect, "/categories", "ui.categories.restored",
-                () -> categoryService.unarchive(principal.organizationId(), categoryId));
+                () -> categoryService.unarchive(principal, categoryId));
     }
 
     /**

@@ -122,6 +122,14 @@ that `statusPath` says how the run ended. The Organization is the rule's, never
 the body's. A body over 64 KiB is `413`; an unknown path, a rule that is turned
 off, a moment more than five minutes out, and a wrong signature are all `401`.
 
+The [approved release page](release-notes.md#before-publishing) lists the actions an enabled
+publication rule would skip or fail on its note check, with a reason for each audience and
+language, and the actions after a failure in the same rule, which the run never reaches. A rule enabled for an active audience stays enabled if the audience retires.
+A rule can also name an audience or language added after approval, for which the release has
+no note. Publication checks the readiness of the notes written at approval. The preview covers
+publication rules only. Manual, scheduled, reminder, and signed-call rules are assessed
+when their actions run.
+
 ## Runs
 
 Publishing a release records that it happened and nothing more, so a rule nobody
@@ -152,9 +160,9 @@ the action runs, for every trigger, from the release's changes by the same rule 
 chooses a note's changes (see
 [Release Notes](release-notes.md#what-each-audience-reads)), never from the note's text.
 The checks come in this order: a retired audience is skipped with `audience_retired`; an
-action with no ready note fails with `release_note_missing`; a note a person edited is
-delivered as written, whatever its changes say; and only then is a note with nothing for
-its audience skipped. To deliver such a note on purpose, edit it before publishing.
+action with no ready note fails with `release_note_missing`; a note a person edited, or
+one whose latest revision a person wrote by hand, is delivered as written, whatever its
+changes say; and only then is a note with nothing for its audience skipped. To deliver such a note on purpose, edit it before publishing.
 Enabling a rule is never refused for it, because a rule outlives every release.
 
 The changes are read as they are when the action runs, so a published note and its skip
@@ -162,7 +170,9 @@ can disagree. If a review clears a change's breaking flag after publication, or 
 asked for a narrative it lacked, a change the note lists may no longer concern the
 audience, and running the rule again skips a note that has something to say. The other
 way round, a note that says nothing concerns its audience is delivered once one of its
-changes does. See
+changes does. Rendering the note again
+([Correcting a published note](release-notes.md#correcting-a-published-note)) brings its
+text back in line with its changes, so the skip and the note agree again. See
 [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-11-19-an-action-whose-note-has-nothing-for-its-audience).
 
 ![A rule's run for a release, Succeeded: ten deliveries in order, the sixth an Email Skipped with audience_retired and the sentence that nothing was sent and the actions after it still ran](assets/automation/a-11-skipped-action.webp)
@@ -183,6 +193,45 @@ and the Automation page marks each one **No GitHub source connected** until the 
 has one again.
 
 ![An action whose outcome is unknown: running it again may deliver twice](assets/automation/a-8-run-unknown.webp)
+
+## Delivering a correction
+
+A [corrected note](release-notes.md#correcting-a-published-note) reaches nothing until a
+person delivers it: saving a revision sends nothing, and publication, a schedule, a reminder,
+or a signed call never start a correction
+([ADR-0046](adr/0046-correcting-a-published-note.md#amendment-2026-11-21-the-correction-run)).
+An administrator opens **Deliver a correction** on a rule, or **Deliver the correction** beside a
+destination the release page marks **Behind**, and chooses a published release. The form lists
+every action of the rule:
+
+- **Offered:** it delivered this release, and the note has a later revision than that delivery
+  carried. Public changelog actions are picked, and the line says which revision it delivers
+  and which the destination holds.
+- **Not offered**, with the first reason that holds, in this order: its audience is retired;
+  Zendesk keeps the article it published, so correct it there by hand; correcting GitHub
+  Releases, Confluence, Notion, Slack, Microsoft Teams, and email comes later
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)); nobody knows whether its
+  last delivery arrived, so settle that run first; a delivery of it has not finished; it was
+  only ever skipped; it never delivered the release; or it already holds the latest revision.
+  An action only skipped or never delivered has nothing to correct: deliver it through a rule
+  run by hand that holds the same action, which is a first delivery of the latest revision
+  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135) proposes a direct
+  path). One whose run failed can also be run again, which delivers the revision that run
+  carried; a correction is offered after it.
+
+The **reason** is what every picked destination shows under "Corrected on". It starts as the
+reasons of the revisions they have not received; edit it to say what readers will see change.
+It is at most 500 characters, in the note's language, and one correction is in one language:
+deliver each language in a correction of its own.
+
+The run is a **Correction** in the run history, with its reason and who asked for it, and each
+action says which revision it delivers and which it replaces. It holds only the picked actions,
+in the rule's order, and otherwise runs as any other run: the first action that does not
+succeed stops those behind it, an unknown outcome is repeated only when a person confirms, and
+an action whose audience was retired meanwhile is skipped with `audience_retired`. It is never
+skipped with `nothing_for_audience`: a correction replaces what a destination already holds, and
+skipping it would leave text the note no longer says. A public changelog action appends a
+revision to the entry; see [A corrected entry](#a-corrected-entry).
 
 ## REST
 
@@ -217,6 +266,8 @@ DELETE /api/automation/rules/{ruleId}                          (archives it)
 POST   /api/automation/rules/{ruleId}/enable
 POST   /api/automation/rules/{ruleId}/disable
 POST   /api/automation/rules/{ruleId}/execute                  {"releaseId", "requestId"} (202)
+GET    /api/automation/rules/{ruleId}/corrections?releaseId=   (what a correction could deliver)
+POST   /api/automation/rules/{ruleId}/corrections              {"releaseId", "requestId", "ruleActionIds", "reason"} (202)
 POST   /api/automation/rules/{ruleId}/webhook-secret/rotate    (the new secret, once)
 POST   /api/automation/rules/cron-preview                      {"cronExpression", "cronTimeZone"}
 GET    /api/automation/runs?page=0&size=20
@@ -238,7 +289,20 @@ without its `id` is a new action that needs its secret again.
 choose and is the promise that a repeat is the same run rather than a second
 delivery. `DELETE /api/automation/rules/{id}` archives a rule, which cancels the
 runs it had not finished and frees its name. `GET /api/automation/runs` answers
-`{"items", "page", "size", "total"}`, with `size` between 1 and 100.
+`{"items", "page", "size", "total"}`, with `size` between 1 and 100. Each of a run's
+actions has `noteRevision`, the revision of its note it carried
+([ADR-0046](adr/0046-correcting-a-published-note.md)), or `null` when it carried no note;
+a run made before revisions existed carried revision `1`.
+
+`GET /{id}/corrections?releaseId=` answers `{"ruleId", "releaseId", "releaseVersion", "items",
+"suggestedReason"}`. Each item is `{"ruleActionId", "position", "actionType", "audienceName",
+"language", "unavailable", "picked", "carriedRevision", "latestRevision"}`, where
+`unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`, `LATER`,
+`UNKNOWN`, `IN_PROGRESS`, `ONLY_SKIPPED`, `NEVER_DELIVERED`, or `NOTHING_NEWER`.
+`POST /{id}/corrections` answers `202` with the run, whose `triggerType` is `CORRECTION` and
+whose `reason` is the one given; the request ID makes a repeat the same run, as `execute`'s
+does. Each action of a correction has `correctsRevision`, the revision the delivery it replaces
+had carried, and `null` on any other run. A rule's `triggerType` can never be `CORRECTION`.
 
 A public changelog action's refusal is `public_changelog_conflict`, recorded on the
 action rather than returned to anybody; see [Public changelog](#public-changelog).
@@ -253,8 +317,9 @@ Refusals carry a stable code:
 | Status | Codes |
 | --- | --- |
 | `404` | `automation_rule_not_found`, `automation_run_not_found` — also for a rule or run of another Organization, never `403`, and for an archived rule: `GET`, `PUT`, enable, disable, and `DELETE` of one all answer `404 automation_rule_not_found` |
-| `409` | `automation_rule_name_taken`, `automation_rule_unavailable`, `automation_github_source_missing`, `automation_email_not_configured`, `automation_run_not_retryable`, `automation_unknown_needs_confirmation`, `automation_release_not_published`, `automation_scheduled_action_unsupported`, `automation_webhook_rule_required`, `automation_audience_retired` |
-| `400`, rule | `automation_action_required`, `automation_project_not_found`, `automation_audience_not_found`, `automation_language_not_configured`, `automation_secret_not_allowed`, `automation_request_id_required`, `invalid_automation_run_page` |
+| `409` | `automation_rule_name_taken`, `automation_rule_unavailable`, `automation_github_source_missing`, `automation_email_not_configured`, `automation_run_not_retryable`, `automation_unknown_needs_confirmation`, `automation_release_not_published`, `automation_scheduled_action_unsupported`, `automation_webhook_rule_required`, `automation_audience_retired`, `automation_correction_not_offered` (its detail names the action and why) |
+| `400`, rule | `automation_action_required`, `automation_project_not_found`, `automation_audience_not_found`, `automation_language_not_configured`, `automation_secret_not_allowed`, `automation_request_id_required`, `automation_trigger_invalid`, `invalid_automation_run_page` |
+| `400`, correction | `automation_correction_action_unknown`, `automation_correction_languages_mixed`, and a validation failure for a missing or over-long `reason` or no `ruleActionIds`; a disabled rule, or one for another project, is `409 automation_rule_unavailable` |
 | `400`, schedule | `automation_cron_invalid`, `automation_cron_time_zone_invalid`, `automation_cron_no_occurrence`, `automation_cron_release_required`, `automation_reminder_days_invalid` |
 | `400`, Slack and email | `automation_slack_webhook_required`, `automation_slack_webhook_invalid`, `automation_email_recipients_required`, `automation_email_recipient_invalid` |
 | `400`, Notion and Confluence | `automation_notion_parent_required`, `automation_notion_parent_invalid`, `automation_notion_token_required`, `automation_confluence_site_required`, `automation_confluence_site_invalid`, `automation_confluence_email_required`, `automation_confluence_email_invalid`, `automation_confluence_space_required`, `automation_confluence_space_invalid`, `automation_confluence_parent_invalid`, `automation_confluence_token_required` |
@@ -273,8 +338,9 @@ serves itself, for people who have no account:
 | Address | What it is |
 | --- | --- |
 | `/changelog/{slug}` | The Organization's release notes, newest first, cached for five minutes |
-| `/changelog/{slug}/releases/{entry}` | One note, permanent, cached for a day with an ETag |
-| `/changelog/{slug}/rss.xml` | RSS 2.0 with the 50 newest notes |
+| `/changelog/{slug}/releases/{entry}` | One note at its latest revision, permanent, cached for five minutes with an ETag |
+| `/changelog/{slug}/releases/{entry}/revisions/{n}` | A revision a correction replaced, cached for a day and never indexed |
+| `/changelog/{slug}/rss.xml` | RSS 2.0 with the 50 newest items: notes, and corrections of them |
 
 The `{slug}` is your Organization's address: one DNS label, made from its name when you
 register. The **Public changelog** card on the Projects page shows it and lets an
@@ -284,7 +350,8 @@ working. `GET`/`PUT /api/organization/slug` does the same thing, and answers
 
 An entry is a snapshot: the Organization's name, the project, the version, the audience,
 and the note as they read when it was published. Nothing edits or removes it afterwards,
-not even direct SQL. Publishing the same note again is free — the action finds its own
+not even direct SQL; a correction is a revision beside it (see
+[A corrected entry](#a-corrected-entry)). Publishing the same note again is free — the action finds its own
 entry and succeeds — while a rule that would publish *different* words for a release,
 audience, and language that are already public fails as
 `public_changelog_conflict` rather than rewriting what somebody may have read. A
@@ -296,10 +363,12 @@ rule that fires on a schedule.
 A release published for one audience in several languages, by one action per language,
 is one card on `/changelog/{slug}`: it opens on the language published first, and lists
 every language as a link named in its own language, such as *English* and *Tiếng Việt*,
-with `hreflang` and `lang`. An entry's own page names its language. It does not list the
-other languages: it is cached as immutable, and a language published later would be
-missing from it. The page around a note follows the reader's interface language, so
-`<html lang>` is that language and the note itself carries the entry's.
+with `hreflang` and `lang`, and marked **Corrected** when that entry has a correction. An
+entry's own page names its language and does not list the other languages. The page
+around a note follows the reader's interface language, so `<html lang>` is that language
+and the note itself carries the entry's. An entry's `ETag` names its entry, its revision,
+and that interface language, such as `"{entry}-1-en"`: a reader who switches language gets
+the page in the new one rather than `304` for the old.
 
 ![A public changelog read signed out: one card per release, with a link for each language](assets/automation/a-9-public-changelog.webp)
 
@@ -308,6 +377,46 @@ Set `RELEASEFLOW_PUBLIC_BASE_URL` to the address this deployment is reached at (
 address a run reports — is built from it and never from a request's `Host` header.
 
 Setting `RELEASEFLOW_PUBLIC_CHANGELOG_BASE_DOMAIN` additionally serves each Organization
-at `https://{slug}.{that domain}/`, with `/releases/{entry}` and `/rss.xml` beneath it.
+at `https://{slug}.{that domain}/`, with `/releases/{entry}`,
+`/releases/{entry}/revisions/{n}`, and `/rss.xml` beneath it.
 Only GET is routed that way, only for exactly one label beneath the domain, and wildcard
 DNS and TLS are yours to provision. Leave it empty and changelogs answer by path only.
+
+### A corrected entry
+
+A published note can be corrected with a new revision
+([ADR-0046](adr/0046-correcting-a-published-note.md); see
+[Correcting a published note](release-notes.md#correcting-a-published-note)). Only a correction run appends one to a
+public entry, and the entry itself never changes: the corrected text, the reason the
+correction run gave, and the time are a revision beside it, and revision 1 is the entry as it
+was published. See [Delivering a correction](#delivering-a-correction).
+
+- **Delivering it.** A correction appends the next revision to the entry its rule's last
+  delivery made. The same revision delivered twice, or a retry of an action that already
+  wrote its revision, is the revision already there. An entry already showing this revision in
+  other words, or a later one, fails as `public_changelog_conflict`, so readers never get older
+  text. Any other run that meets a corrected entry is compared with its latest revision: the
+  same words are that entry, and different ones fail as `public_changelog_conflict`.
+
+- **The entry's address shows the latest revision**, under a line in the entry's own
+  language, such as *Corrected on 15 November 2026: {reason}* or *Đã sửa vào ngày 15
+  tháng 11 năm 2026: {reason}*, dated in UTC as the published date is. Below the note,
+  **Earlier revisions** links to each one it replaced. It is cached as `public,
+  max-age=300`, so a correction reaches a reader within five minutes, with an `ETag` of
+  `"{entry}-{revision}-{language}"`.
+- **An earlier revision** answers at `…/releases/{entry}/revisions/{n}` for every `n` below
+  the latest. It says which revision replaced it and when, never which is the latest now,
+  so it never changes: `public, max-age=86400, immutable`. It asks search engines not to
+  index it, with `<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`, so a
+  search finds the entry. Any other number, including the latest, one too large to count,
+  or one written with a leading zero, is `404` with no public caching: it may become a
+  revision after the next correction.
+- **The feed gains one item per correction**, with *(corrected)* in its title, the entry
+  as its link, the correction's time as its `pubDate`, and a description that starts with
+  the correction line. Its `guid` is `{entry address}#revision-{n}` with
+  `isPermaLink="false"`. The item the entry was published with stays as it was: RSS 2.0
+  cannot say an item changed, and a reader that has seen a `guid` does not show it again.
+- **The reason is a person's text**, and it is shown as text: escaped on the page, and
+  escaped once into the description's HTML, which the feed encodes as it encodes every
+  description.
+- **Neither page names the person** who asked for the correction.

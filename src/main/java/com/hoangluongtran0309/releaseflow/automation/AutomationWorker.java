@@ -1,6 +1,5 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
-import com.hoangluongtran0309.releaseflow.audience.AudienceService;
 import com.hoangluongtran0309.releaseflow.release.ReleaseAccess;
 import com.hoangluongtran0309.releaseflow.release.ReleaseStatus;
 import org.slf4j.Logger;
@@ -56,7 +55,7 @@ class AutomationWorker {
     private final Map<ActionType, RuleActionExecutor> executors;
     private final TransactionTemplate transactionTemplate;
     private final AutomationMetrics metrics;
-    private final AudienceService audienceService;
+    private final NoteDelivery noteDelivery;
     private final Clock clock;
     private final boolean enabled;
 
@@ -70,7 +69,7 @@ class AutomationWorker {
             ReleaseAccess releaseAccess,
             List<RuleActionExecutor> executors,
             AutomationMetrics metrics,
-            AudienceService audienceService,
+            NoteDelivery noteDelivery,
             PlatformTransactionManager transactionManager,
             Clock clock,
             @Value("${releaseflow.automation.worker-enabled}") boolean enabled
@@ -91,7 +90,7 @@ class AutomationWorker {
                 () -> new EnumMap<>(ActionType.class)
         ));
         this.metrics = metrics;
-        this.audienceService = audienceService;
+        this.noteDelivery = noteDelivery;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.enabled = enabled;
@@ -194,18 +193,17 @@ class AutomationWorker {
     }
 
     private void createRuns(OutboxClaim claim) {
+        // The release is locked first, as wherever a run is created for it: a correction saved
+        // meanwhile is in every run or in none.
         Optional<ReleaseAccess.ReleaseSnapshot> release =
-                releaseAccess.find(claim.organizationId(), claim.releaseId());
+                releaseAccess.lockForRun(claim.organizationId(), claim.releaseId());
         if (release.isEmpty() || release.get().status() != ReleaseStatus.PUBLISHED) {
             completeOutbox(claim, job -> job.fail(RELEASE_UNAVAILABLE, now()));
             return;
         }
-        for (AutomationRule rule : ruleRepository
-                .findAllByOrganizationIdAndTriggerTypeAndEnabledTrueAndActiveTrueOrderByCreatedAtAscIdAsc(
-                        claim.organizationId(), TriggerType.RELEASE_PUBLISHED)) {
-            if (!rule.matches(release.get().projectId(), TriggerType.RELEASE_PUBLISHED)
-                    || runRepository.existsByRuleIdAndReleaseIdAndTriggerType(
-                            rule.getId(), claim.releaseId(), TriggerType.RELEASE_PUBLISHED)) {
+        for (AutomationRule rule : ruleRepository.forPublication(claim.organizationId(), release.get().projectId())) {
+            if (runRepository.existsByRuleIdAndReleaseIdAndTriggerType(
+                    rule.getId(), claim.releaseId(), TriggerType.RELEASE_PUBLISHED)) {
                 continue;
             }
             runFactory.create(rule, release.get(), TriggerType.RELEASE_PUBLISHED, null, null, null, null);
@@ -229,6 +227,17 @@ class AutomationWorker {
             run.actionClaimed(now);
             actionRunRepository.flush();
             runRepository.flush();
+            ActionCommand.Correction correction = run.getTriggerType() != TriggerType.CORRECTION
+                    || action.getCorrectsActionRunId() == null
+                    ? null
+                    : new ActionCommand.Correction(
+                            action.getCorrectsActionRunId(),
+                            actionRunRepository.findById(action.getCorrectsActionRunId())
+                                    .map(AutomationActionRun::getAudienceNameSnapshot)
+                                    .orElse(action.getAudienceNameSnapshot()),
+                            action.getNoteRevision(),
+                            run.getReason()
+                    );
             return new Claim(
                     action.getId(),
                     action.getOrganizationId(),
@@ -249,25 +258,22 @@ class AutomationWorker {
                             action.getRuleActionId(),
                             action.getActionType()
                     ),
+                    correction,
                     now
             );
         });
     }
 
     private ActionResult execute(Claim claim) {
-        // Checked when the action runs, before any call: a retired audience is skipped even
-        // when a published note for it exists, and the run goes on (ADR-0044).
-        if (audienceService.isRetired(claim.organizationId(), claim.audienceId())) {
-            return ActionResult.skipped(ActionResult.AUDIENCE_RETIRED);
+        Optional<ActionResult> result = noteDelivery.check(claim.organizationId(), claim.releaseId(),
+                new NoteDelivery.Target(claim.audienceId(), claim.language()), claim.noteContent() != null,
+                claim.triggerType());
+        if (result.isPresent()) {
+            return result.get();
         }
-        if (claim.noteContent() == null) {
-            return ActionResult.failed(ActionResult.NOTE_MISSING);
-        }
-        // A note that nothing in the release concerns is skipped too, decided from the
-        // release's changes and never from the note's text; a note a person wrote is
-        // delivered as written (ADR-0035 and ADR-0044, amended 2026-11-19).
-        if (releaseAccess.hasNothingFor(claim.organizationId(), claim.releaseId(), claim.audienceId(), claim.language())) {
-            return ActionResult.skipped(ActionResult.NOTHING_FOR_AUDIENCE);
+        if (claim.triggerType() == TriggerType.CORRECTION
+                && (claim.actionType() != ActionType.PUBLIC_CHANGELOG || claim.correction() == null)) {
+            return ActionResult.failed(ActionResult.CORRECTION_NOT_SUPPORTED);
         }
         RuleActionExecutor executor = executors.get(claim.actionType());
         if (executor == null) {
@@ -284,7 +290,8 @@ class AutomationWorker {
                     claim.language(),
                     claim.noteContent(),
                     claim.configuration(),
-                    claim.rawSecret()
+                    claim.rawSecret(),
+                    claim.correction()
             ));
         } catch (RuntimeException exception) {
             // Nobody knows whether the provider acted, so nobody may repeat it alone.
@@ -348,6 +355,7 @@ class AutomationWorker {
             String noteContent,
             Map<String, String> configuration,
             String rawSecret,
+            ActionCommand.Correction correction,
             Instant claimedAt
     ) {
     }

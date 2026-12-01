@@ -29,7 +29,7 @@ public class OrganizationSlugApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @Valid @RequestBody OrganizationSlugRequest request
     ) {
-        return new OrganizationSlugView(slugService.change(principal.organizationId(), request.getSlug()).value());
+        return new OrganizationSlugView(slugService.change(principal, request.getSlug()).value());
     }
 
     record OrganizationSlugView(String slug) {

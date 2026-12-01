@@ -88,8 +88,17 @@ import com.hoangluongtran0309.releaseflow.release.ChangeSummaryRequiredException
 import com.hoangluongtran0309.releaseflow.release.ReleaseEmptyException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNotFoundException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNoteNotFoundException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteRevisionStaleException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteCorrectionUnchangedException;
+import com.hoangluongtran0309.releaseflow.release.InvalidNoteRevisionException;
+import com.hoangluongtran0309.releaseflow.release.InvalidCorrectionOriginException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteManualException;
+import com.hoangluongtran0309.releaseflow.release.NoteAudienceRetiredException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNotePreviewChangedException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteRenderIncompleteException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNoteRenderException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNotesMissingException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseEditTranslationException;
 import com.hoangluongtran0309.releaseflow.release.ReleasePublishedException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseReviewIncompleteException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseStatusException;
@@ -323,6 +332,15 @@ public class ApiExceptionHandler {
         return localized(HttpStatus.BAD_REQUEST, "invalid_previous_release", exception);
     }
 
+    // The cost travels as values too, so a caller can show it and echo it (ADR-0047).
+    @ExceptionHandler(ReleaseEditTranslationException.class)
+    ResponseEntity<ProblemDetail> releaseEditRetranslates(ReleaseEditTranslationException exception) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, "release_edit_retranslates", messages.of(exception));
+        problem.setProperty("characters", exception.characters());
+        problem.setProperty("languages", exception.languages());
+        return response(problem);
+    }
+
     @ExceptionHandler(ReleasePublishedException.class)
     ResponseEntity<ProblemDetail> releasePublished(ReleasePublishedException exception) {
         return localized(HttpStatus.CONFLICT, "release_published", exception);
@@ -406,6 +424,46 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ReleaseNoteNotFoundException.class)
     ResponseEntity<ProblemDetail> releaseNoteNotFound(ReleaseNoteNotFoundException exception) {
         return localized(HttpStatus.NOT_FOUND, "release_note_not_found", exception);
+    }
+
+    @ExceptionHandler(InvalidNoteRevisionException.class)
+    ResponseEntity<ProblemDetail> invalidNoteRevision(InvalidNoteRevisionException exception) {
+        return localized(HttpStatus.BAD_REQUEST, "release_note_revision_invalid", exception);
+    }
+
+    @ExceptionHandler(ReleaseNoteRevisionStaleException.class)
+    ResponseEntity<ProblemDetail> releaseNoteRevisionStale(ReleaseNoteRevisionStaleException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_revision_stale", exception);
+    }
+
+    @ExceptionHandler(InvalidCorrectionOriginException.class)
+    ResponseEntity<ProblemDetail> invalidCorrectionOrigin(InvalidCorrectionOriginException exception) {
+        return localized(HttpStatus.BAD_REQUEST, "release_note_correction_origin_invalid", exception);
+    }
+
+    @ExceptionHandler(ReleaseNoteManualException.class)
+    ResponseEntity<ProblemDetail> releaseNoteManual(ReleaseNoteManualException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_manual", exception);
+    }
+
+    @ExceptionHandler(NoteAudienceRetiredException.class)
+    ResponseEntity<ProblemDetail> noteAudienceRetired(NoteAudienceRetiredException exception) {
+        return localized(HttpStatus.CONFLICT, "audience_retired", exception);
+    }
+
+    @ExceptionHandler(ReleaseNotePreviewChangedException.class)
+    ResponseEntity<ProblemDetail> releaseNotePreviewChanged(ReleaseNotePreviewChangedException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_preview_changed", exception);
+    }
+
+    @ExceptionHandler(ReleaseNoteRenderIncompleteException.class)
+    ResponseEntity<ProblemDetail> releaseNoteRenderIncomplete(ReleaseNoteRenderIncompleteException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_render_incomplete", exception);
+    }
+
+    @ExceptionHandler(ReleaseNoteCorrectionUnchangedException.class)
+    ResponseEntity<ProblemDetail> releaseNoteCorrectionUnchanged(ReleaseNoteCorrectionUnchangedException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_correction_unchanged", exception);
     }
 
     @ExceptionHandler(LinkedIssueNotFoundException.class)

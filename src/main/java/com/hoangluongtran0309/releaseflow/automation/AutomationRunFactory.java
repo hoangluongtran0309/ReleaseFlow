@@ -5,7 +5,6 @@ import com.hoangluongtran0309.releaseflow.project.SourceAccess;
 import com.hoangluongtran0309.releaseflow.release.AudienceNoteView;
 import com.hoangluongtran0309.releaseflow.release.ReleaseAccess;
 import com.hoangluongtran0309.releaseflow.source.SourceType;
-import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -86,17 +85,54 @@ class AutomationRunFactory {
         return run;
     }
 
+    /**
+     * A correction run (ADR-0046, part 5): only the actions a person picked, each carrying its
+     * note's latest revision and naming the successful delivery it replaces, keyed here by
+     * rule action. The reason is the run's, and is what each corrected destination shows.
+     */
+    AutomationRun createCorrection(
+            AutomationRule rule,
+            ReleaseAccess.ReleaseSnapshot release,
+            Map<UUID, UUID> correctedDeliveries,
+            UUID requestId,
+            UUID initiatedBy,
+            String initiatorName,
+            String reason
+    ) {
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        AutomationRun run = runRepository.saveAndFlush(new AutomationRun(
+                UUID.randomUUID(),
+                rule,
+                release.projectId(),
+                release.releaseId(),
+                release.version(),
+                TriggerType.CORRECTION,
+                requestId,
+                initiatedBy,
+                initiatorName,
+                null,
+                reason,
+                now
+        ));
+        Map<UUID, String> audienceNames = audienceService.displayNames(run.getOrganizationId());
+        List<AutomationActionRun> actionRuns = ruleActionRepository.findAllByRuleIdOrderByPositionAsc(rule.getId())
+                .stream()
+                .filter(action -> correctedDeliveries.containsKey(action.getId()))
+                .map(action -> actionRun(run, action, release, audienceNames)
+                        .correcting(correctedDeliveries.get(action.getId())))
+                .toList();
+        actionRunRepository.saveAllAndFlush(actionRuns);
+        return run;
+    }
+
     private AutomationActionRun actionRun(
             AutomationRun run,
             AutomationRuleAction action,
             ReleaseAccess.ReleaseSnapshot release,
             Map<UUID, String> audienceNames
     ) {
-        Optional<AudienceNoteView> note = release.notes().stream()
-                .filter(candidate -> candidate.audienceId().equals(action.getAudienceId()))
-                .filter(candidate -> candidate.language().equals(action.getTargetLanguage()))
-                .filter(candidate -> candidate.translationStatus() == TranslationState.Status.READY)
-                .findFirst();
+        Optional<AudienceNoteView> note = new NoteDelivery.Target(action.getAudienceId(), action.getTargetLanguage())
+                .noteIn(release.notes()).filter(NoteDelivery::ready);
         return new AutomationActionRun(
                 UUID.randomUUID(),
                 run.getId(),
@@ -108,6 +144,7 @@ class AutomationRunFactory {
                 note.map(AudienceNoteView::audienceName).orElseGet(() -> audienceName(action, audienceNames)),
                 action.getTargetLanguage(),
                 note.map(AudienceNoteView::content).orElse(null),
+                note.map(AudienceNoteView::revision).orElse(null),
                 configuration(action, release),
                 action.getSecret()
         );

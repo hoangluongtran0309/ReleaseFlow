@@ -72,6 +72,7 @@ public class ReleaseLanguageService {
      */
     @Transactional
     public ReleaseLanguageSettings replace(ReleaseFlowPrincipal administrator, ReleaseLanguagesRequest request) {
+        administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         List<String> languages = normalize(request.getTargetLanguages());
         OrganizationTranslationSettings settings = settingsRepository.findById(organizationId)

@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.category;
 
+import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.account.OrganizationRegistered;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -65,12 +66,16 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryView create(UUID organizationId, NewCategoryRequest request) {
+    public CategoryView create(ReleaseFlowPrincipal administrator, NewCategoryRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         return create(organizationId, request.getCode(), request.getDisplayName(), request.getGroup()).view();
     }
 
     @Transactional
-    public CategoryView update(UUID organizationId, UUID categoryId, CategoryRequest request) {
+    public CategoryView update(ReleaseFlowPrincipal administrator, UUID categoryId, CategoryRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         CategoryDefinition category = get(organizationId, categoryId);
         category.update(request.getDisplayName(), request.getGroup(), clock.instant());
         categoryRepository.flush();
@@ -78,7 +83,9 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryView archive(UUID organizationId, UUID categoryId) {
+    public CategoryView archive(ReleaseFlowPrincipal administrator, UUID categoryId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         CategoryDefinition category = get(organizationId, categoryId);
         category.archive(clock.instant());
         categoryRepository.flush();
@@ -86,7 +93,9 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryView unarchive(UUID organizationId, UUID categoryId) {
+    public CategoryView unarchive(ReleaseFlowPrincipal administrator, UUID categoryId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         CategoryDefinition category = get(organizationId, categoryId);
         category.unarchive(clock.instant());
         categoryRepository.flush();
