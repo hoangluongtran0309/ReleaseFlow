@@ -69,6 +69,11 @@ class TranslationJob {
     @Column(name = "glossary_outcome", length = 40)
     private String glossaryOutcome;
 
+    // How many of the job's texts were translated without the glossary it asked for (V44,
+    // ADR-0036 amended 2026-11-30); null without a glossary outcome, and for jobs before V44.
+    @Column(name = "glossary_texts_without")
+    private Integer glossaryTextsWithout;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, String> output;
@@ -145,7 +150,7 @@ class TranslationJob {
      * or the cache did; the cache keeps DeepL's own answer. A placeholder a translation lost
      * is left so, and logged, and so are code spans that could not be paired.
      */
-    void succeed(Map<String, String> translated, String glossaryOutcome, Instant now) {
+    void succeed(Map<String, String> translated, String glossaryOutcome, Integer textsWithout, Instant now) {
         Map<String, String> restored = new LinkedHashMap<>();
         translated.forEach((key, translation) -> {
             String source = input.get(key);
@@ -166,6 +171,7 @@ class TranslationJob {
         this.status = Status.SUCCEEDED;
         this.output = restored;
         this.glossaryOutcome = glossaryOutcome;
+        this.glossaryTextsWithout = glossaryOutcome == null ? null : textsWithout;
         this.lastError = null;
         this.completedAt = now;
     }
@@ -177,11 +183,12 @@ class TranslationJob {
     }
 
     void fail(String error, Instant now) {
-        fail(error, null, now);
+        fail(error, null, null, now);
     }
 
-    void fail(String error, String glossaryOutcome, Instant now) {
+    void fail(String error, String glossaryOutcome, Integer textsWithout, Instant now) {
         this.glossaryOutcome = glossaryOutcome;
+        this.glossaryTextsWithout = glossaryOutcome == null ? null : textsWithout;
         this.status = Status.FAILED;
         this.lastError = error;
         this.completedAt = now;
@@ -210,6 +217,7 @@ class TranslationJob {
         this.status = Status.PENDING;
         this.output = null;
         this.glossaryOutcome = null;
+        this.glossaryTextsWithout = null;
         this.attempts = 0;
         this.nextAttemptAt = now;
         this.completedAt = null;
@@ -217,8 +225,8 @@ class TranslationJob {
 
     TranslationState state() {
         return switch (status) {
-            case SUCCEEDED -> TranslationState.ready(output, GlossaryUse.fromOutcome(glossaryOutcome));
-            case FAILED -> TranslationState.failed(GlossaryUse.fromOutcome(glossaryOutcome));
+            case SUCCEEDED -> TranslationState.ready(output, glossaryUse());
+            case FAILED -> TranslationState.failed(glossaryUse());
             case PENDING, RUNNING -> TranslationState.pending(glossaryVersion.isEmpty() ? GlossaryUse.NONE : GlossaryUse.PENDING);
         };
     }
@@ -257,7 +265,17 @@ class TranslationJob {
 
     /** What the job did with the glossary, as its state says it. */
     GlossaryUse glossaryUse() {
-        return GlossaryUse.fromOutcome(glossaryOutcome);
+        return GlossaryUse.fromOutcome(glossaryOutcome, input.size(), glossaryTextsWithout);
+    }
+
+    /**
+     * Whether a person's retry starts this job again: a failed one, or one translated without the
+     * glossary it asked for, unless the pair has no glossary at DeepL. {@link #restart} and
+     * {@link #restartForGlossary} do exactly this.
+     */
+    boolean restartsOnRetry() {
+        return status == Status.FAILED || (status == Status.SUCCEEDED && glossaryOutcome != null
+                && !glossaryOutcome.equals(GlossaryUse.APPLIED_OUTCOME) && !glossaryOutcome.equals(GlossaryUse.UNSUPPORTED));
     }
 
     String getContext() {

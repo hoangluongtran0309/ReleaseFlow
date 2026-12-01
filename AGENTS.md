@@ -16,7 +16,7 @@ deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
 health, member management, and audience retirement slices: one Spring Boot application,
-PostgreSQL/Flyway V1-V43,
+PostgreSQL/Flyway V1-V44,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -239,6 +239,9 @@ changing behavior.
   sync and never for a failed or unsupported one. A DeepL `456` is a stop, never
   a retry. A note claims the glossary only when every translation behind it used
   the version it asked for, and a glossary never blocks approval or publication.
+  A language's text count is every field its translations hold, a shared text once per
+  field, and is never read as #146's characters, which count each distinct text once per
+  language; counts are recorded from V44 on and never backfilled.
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.

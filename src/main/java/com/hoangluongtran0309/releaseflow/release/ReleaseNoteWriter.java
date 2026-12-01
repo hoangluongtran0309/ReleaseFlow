@@ -72,6 +72,29 @@ class ReleaseNoteWriter {
         return new Characters(MissingTranslation.characters(missing), retranslatesChanges);
     }
 
+    /**
+     * What a person's retry of this language's translations would send (ADR-0036, amended
+     * 2026-11-30): each distinct text once, counted as {@link #charactersToSend} counts, without
+     * writing anything or calling the provider.
+     */
+    int charactersToRetry(Release release, List<ChangeView> changes, String language, Set<String> untranslated) {
+        Set<MissingTranslation> missing = new HashSet<>();
+        for (ChangeView change : changes) {
+            if (change.neutralSummary() == null || change.contentLanguage() == null) {
+                continue;
+            }
+            missing.addAll(translationService.textsToRetry(release.getOrganizationId(), release.getProjectId(),
+                    change.id(), change.contentLanguage(), language, texts(change, untranslated)));
+        }
+        String summary = release.getSummary();
+        if (summary != null && !summary.isBlank()) {
+            String sourceLanguage = outputLanguageService.outputLanguage(release.getOrganizationId()).tag();
+            missing.addAll(translationService.textsToRetryForRelease(release.getOrganizationId(),
+                    release.getProjectId(), release.getId(), sourceLanguage, language, Map.of(RELEASE_SUMMARY, summary)));
+        }
+        return MissingTranslation.characters(missing);
+    }
+
     record Characters(int total, boolean retranslatesChanges) {
     }
 

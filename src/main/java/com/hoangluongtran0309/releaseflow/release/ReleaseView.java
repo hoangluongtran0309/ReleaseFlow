@@ -186,7 +186,8 @@ public record ReleaseView(
         for (AudienceNoteView note : notes) {
             if (note.autoRerender() && note.glossaryStatus() != GlossaryUse.Status.NONE) {
                 byLanguage.putIfAbsent(note.language(),
-                        new ReleaseGlossaryView(note.language(), note.glossaryStatus(), note.glossaryReason()));
+                        new ReleaseGlossaryView(note.language(), note.glossaryStatus(), note.glossaryReason(),
+                                note.glossaryTexts(), note.glossaryTextsWithoutGlossary()));
             }
         }
         return List.copyOf(byLanguage.values());

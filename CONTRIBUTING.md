@@ -123,19 +123,30 @@ npm run e2e
 It brings the stack up itself and checks the release pipeline, invitations, and every
 page, at 360 px in the light theme and 1440 px in the dark one, and **fails on any WCAG 2
 A/AA, 2.1 A/AA or 2.2 AA violation Axe can see**. The stack it starts reads the database
-and the master key from `.env` but never an AI or DeepL setting: it blanks every
+and the master key from `.env` but never an AI or DeepL setting: it blanks every AI
 provider, key, and model itself, as CI's `.env` has none, so a `.env` that names a
 provider cannot send the suite's changes to a paid service. For the same reason it never
 reuses an application that is already answering; stop that one first. Point it at an
 application already running with `RELEASEFLOW_E2E_BASE_URL`, whose settings are then its
-own: start it without a provider, and with `tests/e2e/compose.yaml` as well. A new or
+own: start it without an AI provider, and with `tests/e2e/compose.yaml` as well. A new or
 changed page keeps it green.
 
+DeepL is on in the suite's stack, and only ever reaches the stand-in. `tests/e2e/compose.yaml`
+sets `RELEASEFLOW_TRANSLATION_PROVIDER=deepl`, `RELEASEFLOW_DEEPL_API_KEY` to a key DeepL never
+issued, and `RELEASEFLOW_DEEPL_BASE_URL` to the stand-in, as written values that neither `.env`
+nor the shell can replace. Every DeepL call therefore goes to the stand-in, a real key never
+enters the stack, and the suite can neither reach DeepL nor spend its characters, whatever
+`.env` holds.
+
 The suite's one stand-in is `tests/e2e/provider-stand-in.mjs`, which `tests/e2e/compose.yaml`
-runs beside the stack and points `RELEASEFLOW_JIRA_API_BASE_URL` and
-`RELEASEFLOW_GITHUB_API_BASE_URL` at. It answers a Jira project and an open issue, and
-accepts a GitHub token, so a change can link an issue that is still open; it never answers
-for anything else.
+runs beside the stack and points `RELEASEFLOW_JIRA_API_BASE_URL`,
+`RELEASEFLOW_GITHUB_API_BASE_URL`, `RELEASEFLOW_LINEAR_API_BASE_URL`, and
+`RELEASEFLOW_DEEPL_BASE_URL` at. It answers a Jira project and an open issue, accepts a GitHub
+token, confirms a Linear team, and translates for DeepL: it lists English and Vietnamese
+for glossaries, creates a glossary and replaces its dictionary, and translates each sentence
+by starting it with "(đã dịch)", except that a text holding "kept in English" comes back as
+sent when a glossary goes with it, so the suite can see a text DeepL answered in the source
+language. It never answers for anything else.
 
 ## Documentation
 

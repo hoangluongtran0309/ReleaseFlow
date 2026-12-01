@@ -18,7 +18,9 @@ public record ReleaseNoteRevisionView(
         String authorName,
         Instant createdAt,
         GlossaryUse.Status glossaryStatus,
-        String glossaryReason
+        String glossaryReason,
+        Integer glossaryTexts,
+        Integer glossaryTextsWithoutGlossary
 ) {
 
     /** How a revision's text was made. */
