@@ -666,6 +666,13 @@ public class ReleasePageController {
             model.addAttribute("histories", histories(principal.organizationId(), projectId, release));
             return "release-note";
         }
+        // A glossary that could not be synced is retried from here, after a person reads what that
+        // sends (ADR-0036, amended 2026-11-30); counting it calls no provider.
+        if (release.status() == ReleaseStatus.APPROVED && release.glossaries().stream()
+                .anyMatch(glossary -> glossary.notApplied() && "glossary_sync_failed".equals(glossary.reason()))) {
+            model.addAttribute("glossaryRetryCharacters",
+                    releaseService.retryCharacters(principal.organizationId(), projectId, releaseId));
+        }
         model.addAttribute("categories", categoryService.active(principal.organizationId()).stream()
                 .filter(category -> !category.isUnknown())
                 .toList());

@@ -804,6 +804,20 @@ where it first appears; ADRs are linked from the slice they record.
     per pair, and one acceptance per release and tracker change; both fold paths take the
     release lock first.
 
+### Glossary counts (V44)
+
+- [ADR-0036, amended 2026-11-30](adr/0036-translation-glossary.md#amendment-2026-11-30-how-many-texts-used-the-glossary)
+  (#126), with Flyway `V44`:
+  - each translation job counts the texts it translated without the glossary it asked for, and
+    each note and revision keeps its language's texts and that count beside its glossary
+    status; a text is one field a job holds;
+  - the release page says "Applied to 16 of 17 texts" for a language where DeepL answered some
+    texts in the source language, with the reason, and offers no retry for it; the API returns
+    the counts on `glossaries`, notes, and revisions;
+  - an approved release whose glossary sync failed offers **Retry translations**, naming first
+    the characters it would send, counted as an edit's are, without sending anything;
+  - the browser suite's stack sends DeepL to a stand-in with a key DeepL never issued.
+
 ## In progress
 
 Nothing is in progress.

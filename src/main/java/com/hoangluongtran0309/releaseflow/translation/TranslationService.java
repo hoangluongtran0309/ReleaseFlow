@@ -222,6 +222,59 @@ public class TranslationService {
                 texts);
     }
 
+    /**
+     * Distinct texts a person's retry of these texts would send (ADR-0036, amended 2026-11-30):
+     * the uncached texts of a job the retry starts again, which asks for the glossary again, or
+     * of the job it would create. Nothing is written and nothing is sent.
+     */
+    @Transactional(readOnly = true)
+    public Set<MissingTranslation> textsToRetry(
+            UUID organizationId,
+            UUID projectId,
+            UUID changeId,
+            String sourceLanguage,
+            String targetLanguage,
+            Map<String, String> texts
+    ) {
+        return textsToRetry(new Subject(organizationId, projectId, changeId, null), sourceLanguage, targetLanguage, texts);
+    }
+
+    /** {@link #textsToRetry} for a release's own texts, its summary. */
+    @Transactional(readOnly = true)
+    public Set<MissingTranslation> textsToRetryForRelease(
+            UUID organizationId,
+            UUID projectId,
+            UUID releaseId,
+            String sourceLanguage,
+            String targetLanguage,
+            Map<String, String> texts
+    ) {
+        return textsToRetry(new Subject(organizationId, projectId, null, releaseId), sourceLanguage, targetLanguage,
+                texts);
+    }
+
+    private Set<MissingTranslation> textsToRetry(Subject subject, String sourceLanguage, String targetLanguage,
+                                                 Map<String, String> texts) {
+        Map<String, String> input = TranslationTexts.nonBlank(texts);
+        if (!provider.isEnabled() || input.isEmpty() || TranslationTexts.sameLanguage(sourceLanguage, targetLanguage)) {
+            return Set.of();
+        }
+        String context = projectService.context(subject.organizationId(), subject.projectId());
+        String version = glossaryVersion(subject.organizationId(), sourceLanguage, targetLanguage);
+        Optional<TranslationJob> job = find(subject, targetLanguage,
+                TranslationTexts.inputHash(sourceLanguage, input, context, version));
+        if (job.isEmpty()) {
+            return textsToSend(subject, sourceLanguage, targetLanguage, texts);
+        }
+        if (!job.get().restartsOnRetry()) {
+            return Set.of();
+        }
+        // The retry starts a failed sync again, so the texts are asked for with the glossary.
+        var answers = cacheRepository.answers(subject.organizationId(), sourceLanguage, targetLanguage, input.values(),
+                context, version, false);
+        return MissingTranslation.find(input, answers.texts(), sourceLanguage, targetLanguage, context, version);
+    }
+
     private Set<MissingTranslation> textsToSend(Subject subject, String sourceLanguage, String targetLanguage,
                                                 Map<String, String> texts) {
         Map<String, String> input = TranslationTexts.nonBlank(texts);
@@ -325,7 +378,7 @@ public class TranslationService {
                 context, version);
         if (cached.isPresent()) {
             // Texts are cached under the glossary version they were translated with.
-            job.succeed(cached.get(), version.isEmpty() ? null : GlossaryUse.APPLIED_OUTCOME, now);
+            job.succeed(cached.get(), version.isEmpty() ? null : GlossaryUse.APPLIED_OUTCOME, 0, now);
         } else if (!provider.isEnabled()) {
             job.fail(DISABLED, now);
         }

@@ -121,6 +121,20 @@ section into the version's entry, and the GitHub release is written from it.
   narrative used to move the update time of every note in each translated language, though
   most stayed the same byte for byte, because each went through translating and back
   ([ADR-0047](docs/adr/0047-editing-an-approved-release.md), [#114](https://github.com/hoangluongtran0309/ReleaseFlow/issues/114)).
+- A language where DeepL answered some texts in the source language with the glossary no
+  longer reads as if the glossary was not used at all: the release page says "Applied to 16
+  of 17 texts", why one went without it, and that a retry would most likely end the same way,
+  and the API returns the counts on each glossary (`texts`, `textsWithoutGlossary`), note, and
+  revision (`glossaryTexts`, `glossaryTextsWithoutGlossary`).
+  A release whose glossary sync failed offers **Retry translations**, naming the characters it
+  would send first. Notes written before this version keep no counts and read as before
+  ([ADR-0036, amended](docs/adr/0036-translation-glossary.md#amendment-2026-11-30-how-many-texts-used-the-glossary),
+  [#126](https://github.com/hoangluongtran0309/ReleaseFlow/issues/126)).
+- A language whose translations were partly done read as if its glossary was applied while
+  any of them still waited, though a waiting one could yet go without it. The language is now
+  pending until every translation is done, as ADR-0036 says: a note never claims a glossary it
+  did not use. Not applied still outranks pending
+  ([ADR-0036](docs/adr/0036-translation-glossary.md)).
 
 ### Security
 

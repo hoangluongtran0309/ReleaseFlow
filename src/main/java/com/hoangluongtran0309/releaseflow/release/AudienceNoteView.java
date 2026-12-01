@@ -33,6 +33,10 @@ public record AudienceNoteView(
         TranslationState.Status translationStatus,
         GlossaryUse.Status glossaryStatus,
         String glossaryReason,
+        // The texts behind the note, and those translated without the glossary (ADR-0036,
+        // amended 2026-11-30); null when not counted.
+        Integer glossaryTexts,
+        Integer glossaryTextsWithoutGlossary,
         int revision
 ) {
 

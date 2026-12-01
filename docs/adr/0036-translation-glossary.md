@@ -6,6 +6,8 @@
   asked with, the identity of its job and cache, and the release page
 - Refers to: [ADR-0035](0035-evidence-bound-notes-and-audience-relevance.md), whose
   Project context stays DeepL's `context` and part of the input hash, unchanged
+- Amended: 2026-11-30, for how many texts used the glossary, and what the release page offers
+  for each reason; see [the amendment](#amendment-2026-11-30-how-many-texts-used-the-glossary)
 
 ## Context
 
@@ -417,3 +419,81 @@ pairs, kept the capitalized forms, and leaves the text a person or the AI wrote 
   this record was accepted. Whether the dbvault v1.1.0 Vietnamese notes keep the terms,
   #14's own test, is checked again with the implementation, before its pull request is
   merged.
+
+## Amendment, 2026-11-30: how many texts used the glossary
+
+- Status: Accepted
+- Tracked by: [#126](https://github.com/hoangluongtran0309/ReleaseFlow/issues/126)
+- Refers to: [ADR-0047](0047-editing-an-approved-release.md), whose count of the characters an
+  edit sends is the count used here
+
+The decision above stands: a language is `applied` only when every translation behind its notes
+used the glossary at the version it asked for, and a note never claims a glossary it did not use.
+This amendment decides how much of a language used it, and what the page offers for each reason.
+
+**Context.** At the approval of dbvault v1.4.2 on 1.3.1-rc.1 (dbvault acceptance finding 42), the
+Vietnamese notes had three translation jobs: `!16` with 11 texts and the release summary with 1,
+both `applied`, and `#79` with 5. DeepL answered one of `#79`'s texts in English with the glossary,
+so that text was translated again without it, as decided above. Every Vietnamese note then read
+**Not applied**, and the page asked for a retry. A reader takes that to mean no Vietnamese text
+used the glossary, when 16 of 17 did. A retry sends the fallen-back text with the glossary again:
+it was cached under no version, so it is not a hit. It most likely comes back in English again,
+for the same result, and spends that text's characters twice.
+
+**Decision.**
+
+- **What a text is.** Here a text is one field a translation job holds: a change's summary
+  fields and each audience's narrative fields, or the release summary. Finding 42's 17 are 11 + 1
+  + 5. A text that two changes share is two texts, one in each change's job. This is not the count
+  of characters an edit or a retry would send ([ADR-0047](0047-editing-an-approved-release.md) and
+  #146), which takes each distinct text once per language, so the page never writes "texts" and
+  "characters" of the same number.
+- **A job records how many of its texts went without the glossary** it asked for, in
+  `translation_jobs.glossary_texts_without` (V44): 0 when the glossary was applied, every text
+  when the sync failed or the pair is unsupported, and the fallen-back texts otherwise. The worker
+  already knows them: each field whose text it translated, or found cached, without the glossary.
+  A job without a glossary outcome records nothing, and a job recorded before V44 has no count.
+- **A note says how many texts were behind it.** `GlossaryUse` carries `texts` and
+  `textsWithout` beside its status and reason. `ReleaseNoteWriter` combines a language's jobs as
+  before and adds up their counts, once per job, and every note and revision of the language
+  stores them beside its status, frozen at publication with it. The counts are null whenever one
+  translation behind the note has none, or still waits: an unknown count is never guessed. The
+  status and reason values do not change.
+- **The page says how much was applied** for `glossary_answer_untranslated` with its counts known.
+  "Applied to 16 of 17 texts" replaces **Not applied**, and the reason says how many were
+  translated without the glossary, and why. A release whose notes have no counts reads as before.
+- **No retry is offered for `glossary_answer_untranslated`.** The page says what a retry would
+  do: send those texts with the glossary again, which usually ends the same way. If a term
+  matters, a person edits the note. The retry itself does not change, so an API caller that asks
+  for it sends what it sent before.
+- **The retry is offered where it helps: `glossary_sync_failed`.** The page had only offered it
+  among failed translations, which a failed sync does not cause. On an approved release with a
+  language whose sync failed, the page now offers **Retry translations** behind a confirmation
+  that names the characters it would send: each distinct text a retried job lacks under the
+  glossary's version, once per language, counted as an edit's characters are counted, and without
+  sending anything. The API retry is unchanged and asks for no confirmation.
+- **The API** adds `texts` and `textsWithoutGlossary` to each entry of a release's `glossaries`,
+  and `glossaryTexts` and `glossaryTextsWithoutGlossary` to each note and revision. Each is null
+  when not counted, and no field changes meaning.
+
+**What it changes.**
+
+- **No request changes.** A translate or glossary request has the same body, glossary ID, and
+  number of calls as before; the worker only records how many texts it already sent without the
+  glossary. The AI is not involved.
+- **One migration, V44.** Three nullable columns with their checks, and no backfill: a count
+  recorded before V44 is unknown, so those rows stay null.
+  - On jobs, a count goes only with a glossary outcome, and `applied` counts 0.
+  - On notes and revisions, the two counts go together, the one within the other, only with
+    `APPLIED` or `NOT_APPLIED`, and `APPLIED` counts 0 without.
+- **The browser suite checks the page** with a DeepL stand-in in the e2e stack, which answers a
+  text holding "kept in English" as sent when a glossary goes with it. Its key is one DeepL never
+  issued, so the suite neither reaches DeepL nor spends on it (`CONTRIBUTING.md`).
+
+**Consequences.**
+
+- dbvault v1.4.2's language would read "Applied to 16 of 17 texts", with one text translated
+  without the glossary and the reason, and no retry offered. Its published notes were written
+  before V44, so they keep their status, have no counts, and read as they did.
+- A release whose sync failed offers a retry with its cost first. A release where every text used
+  the glossary reads exactly as before.

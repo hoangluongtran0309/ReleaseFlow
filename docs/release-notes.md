@@ -411,8 +411,18 @@ the glossary was **Sent with every translation**, is still being waited for, or 
 applied**, and why: the pair is unsupported, the sync failed, or DeepL answered in the
 source language with the glossary. **Sent with every translation** means the glossary went
 with every translation into that language, not that DeepL kept every term; read the note,
-and add a phrase DeepL translated as its own kept term. Retry translations tries a failed sync again. The glossary never reaches the
-AI.
+and add a phrase DeepL translated as its own kept term. The glossary never reaches the AI.
+
+When DeepL answered some texts in the source language, the page says how much of the language
+used the glossary, such as "Applied to 16 of 17 texts", with how many were translated without it
+and why. A text here is one field a translation holds, such as a change's summary, a narrative,
+or the release summary, so a text two changes share counts once in each; it is not the count of
+characters an edit or a retry sends, which takes each distinct text once per language. The page
+offers no retry for that reason: a retry sends those texts with the glossary again, and they
+usually come back the same way, so edit the note if a term matters. For a sync that failed, an
+approved release offers **Retry translations**, which first names the characters it would send,
+counted without sending anything, and tries the sync again. A release approved before this
+change has no counts and reads as before.
 
 ![The notes of an approved release: the glossary was Sent with every translation into vi](assets/release-notes/rn-11-glossary-state.webp)
 
@@ -763,8 +773,11 @@ approval), and its
 `notes` (`id`, `audienceCode`, `audienceName`, `language`, `content`,
 `autoRerender`, `lastEditorName`, `lastEditedAt`, `updatedAt`, `translationStatus`:
 `READY`, `PENDING`, or `FAILED`, and `glossaryStatus`: `NONE`, `PENDING`, `APPLIED`, or
-`NOT_APPLIED` with a `glossaryReason`), and `glossaries`: one entry per note language whose
-pair has a [glossary](#glossary), with its `language`, `status`, and `reason`. The
+`NOT_APPLIED` with a `glossaryReason`, and `glossaryTexts` and `glossaryTextsWithoutGlossary`), and
+`glossaries`: one entry per note language whose pair has a [glossary](#glossary), with its
+`language`, `status`, `reason`, `texts`, and `textsWithoutGlossary`. The two counts are the texts
+behind the note and those translated without the glossary, and null when not counted, before
+V44 or while a translation waits. The
 download is `text/markdown`, named
 `<version>-<audience code>-<language>.md`.
 `release-assignments` lists which release, by ID, version, and status, each

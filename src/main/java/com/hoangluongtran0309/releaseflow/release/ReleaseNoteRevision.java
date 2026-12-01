@@ -65,6 +65,13 @@ class ReleaseNoteRevision {
     @Column(name = "glossary_reason", length = 40, updatable = false)
     private String glossaryReason;
 
+    // The texts behind the revision and those without the glossary (V44); null when not counted.
+    @Column(name = "glossary_texts", updatable = false)
+    private Integer glossaryTexts;
+
+    @Column(name = "glossary_texts_without", updatable = false)
+    private Integer glossaryTextsWithout;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -91,6 +98,8 @@ class ReleaseNoteRevision {
         written.origin = ReleaseNoteRevisionView.Origin.RENDERED;
         written.glossaryStatus = glossary.status();
         written.glossaryReason = glossary.reason();
+        written.glossaryTexts = glossary.texts();
+        written.glossaryTextsWithout = glossary.textsWithout();
         return written;
     }
 
@@ -148,11 +157,11 @@ class ReleaseNoteRevision {
     }
 
     GlossaryUse glossary() {
-        return new GlossaryUse(glossaryStatus, glossaryReason);
+        return new GlossaryUse(glossaryStatus, glossaryReason, glossaryTexts, glossaryTextsWithout);
     }
 
     ReleaseNoteRevisionView view() {
         return new ReleaseNoteRevisionView(revision, origin, content, reason, authorName, createdAt, glossaryStatus,
-                glossaryReason);
+                glossaryReason, glossaryTexts, glossaryTextsWithout);
     }
 }

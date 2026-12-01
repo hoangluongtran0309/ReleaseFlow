@@ -272,6 +272,8 @@ translation_jobs (V17, V28)
   input (jsonb), context (V30, the Project's context it was asked with), output (jsonb, exactly when SUCCEEDED)
   glossary_version (V33, the pair's glossary version it asked for; empty for none)
   glossary_outcome (V33: applied | unsupported_language_pair | glossary_sync_failed | glossary_answer_untranslated)
+  glossary_texts_without (V44: the input fields translated without the glossary asked for; only with an
+    outcome, 0 when applied; null before V44)
   status (PENDING | RUNNING | SUCCEEDED | FAILED), attempts, next_attempt_at, claimed_at
   last_error, created_at, completed_at
 
@@ -361,6 +363,8 @@ release_audience_notes (written while APPROVED, immutable once PUBLISHED)
   ready_content_sha256 (V42; lowercase hex SHA-256 of the content when last READY)
   translation_status (READY | PENDING | FAILED, V17)
   glossary_status (NONE | PENDING | APPLIED | NOT_APPLIED, V33), glossary_reason (exactly when NOT_APPLIED)
+  glossary_texts, glossary_texts_without (V44: the texts behind the note and those without the glossary;
+    both or neither, only with APPLIED or NOT_APPLIED, 0 without when APPLIED; null when not counted)
   created_at, updated_at
 
 release_note_revisions (V40, only ever inserted; revision 1 is the release_audience_notes row)
@@ -369,6 +373,7 @@ release_note_revisions (V40, only ever inserted; revision 1 is the release_audie
   content, origin (MANUAL | RENDERED | TRANSLATED), reason (1-500 characters)
   author_id (composite FK -> app_users), author_name (the name they had then)
   glossary_status (NONE | APPLIED | NOT_APPLIED; NONE when MANUAL), glossary_reason, created_at
+  glossary_texts, glossary_texts_without (V44, as on the note)
 
 release_notes (legacy, immutable; releases published before V13)
   release_id (PK; composite FK with organization_id, project_id -> releases)
@@ -1707,9 +1712,16 @@ ADR-0015 writes a note per audience and **release note language**; see
   cache keeps DeepL's answer, and a lost placeholder or unpaired spans are only logged. `ReleaseNoteWriter` combines the jobs' outcomes per
   language (`NOT_APPLIED` over `PENDING` over `APPLIED` over `NONE`) into
   `release_audience_notes.glossary_status`, and `ReleaseView.glossaries` reports it per
-  language. `retryTranslations` also restarts a failed sync and re-translates jobs that went
-  without their glossary for a reason other than an unsupported pair. The glossary never
-  reaches the AI request.
+  language. `GlossaryUse.combine` also adds up each job's texts and those translated without
+  the glossary (`glossary_texts_without`, which the worker counts as the fields whose text went
+  without it), once per job, and null when any job has no count or still waits; the note and
+  its revisions keep both (ADR-0036, amended 2026-11-30). `retryTranslations` also restarts a
+  failed sync and re-translates jobs that went without their glossary for a reason other than
+  an unsupported pair (`TranslationJob.restartsOnRetry`). The page offers it for a failed sync
+  only, after `ReleaseService.retryCharacters` names what it sends: `TranslationService.textsToRetry`
+  takes the texts a restarted job lacks under the glossary's version, and
+  `MissingTranslation.characters` counts each distinct one once per language, as an edit's
+  count does, sending nothing. The glossary never reaches the AI request.
 - **Publication.** `publish` refuses a release with a note that is not ready
   (`409 translations_not_ready`), and the `releases_publish_ready_notes`
   trigger refuses it in the database too. Notes are unique per release,

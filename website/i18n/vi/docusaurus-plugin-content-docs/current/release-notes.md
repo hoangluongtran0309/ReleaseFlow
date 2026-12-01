@@ -395,8 +395,18 @@ thuật ngữ **Đã gửi kèm mọi bản dịch**, vẫn đang chờ, hay **C
 hỗ trợ, đồng bộ thất bại, hoặc DeepL trả lời bằng ngôn ngữ nguồn khi dùng bảng thuật ngữ. **Đã gửi
 kèm mọi bản dịch** nghĩa là bảng thuật ngữ đã được gửi cùng mọi bản dịch sang ngôn ngữ đó, không
 phải DeepL đã giữ đúng mọi thuật ngữ; đọc lại note, và thêm cụm mà DeepL đã dịch thành một thuật
-ngữ giữ nguyên riêng. **Chạy lại bản
-dịch** sẽ thử đồng bộ thất bại thêm lần nữa. Bảng thuật ngữ không bao giờ được gửi cho AI.
+ngữ giữ nguyên riêng. Bảng thuật ngữ không bao giờ được gửi cho AI.
+
+Khi DeepL trả lời một số đoạn bằng ngôn ngữ nguồn, trang cho biết bảng thuật ngữ đã được áp dụng
+cho bao nhiêu phần của ngôn ngữ đó, như "Đã áp dụng cho 16 trên 17 đoạn văn bản", kèm số đoạn được
+dịch không dùng nó và vì sao. Một đoạn văn bản ở đây là một trường mà một bản dịch chứa, như tóm
+tắt của một thay đổi, một narrative hay bản tóm tắt release, nên một đoạn mà hai thay đổi cùng có
+được tính một lần trong mỗi thay đổi; đây không phải số ký tự mà một lần sửa hay chạy lại gửi đi,
+vốn tính mỗi đoạn khác nhau một lần cho mỗi ngôn ngữ. Trang không đề nghị chạy lại vì lý do đó:
+chạy lại sẽ gửi các đoạn đó kèm bảng thuật ngữ thêm lần nữa, và thường kết quả vẫn như cũ, nên hãy
+sửa note nếu một thuật ngữ quan trọng. Khi đồng bộ thất bại, một release đã duyệt đề nghị **Chạy lại
+bản dịch**, trước hết cho biết số ký tự sẽ gửi, được đếm mà không gửi gì, và thử đồng bộ lại. Một
+release được duyệt trước thay đổi này không có số đếm và hiển thị như trước.
 
 ![Các note của một release đã duyệt: bảng thuật ngữ Đã gửi kèm mọi bản dịch sang vi](assets/release-notes/rn-11-glossary-state.webp)
 
@@ -729,8 +739,10 @@ thời điểm `at` của lần đổi gần nhất sau khi duyệt), và `notes
 `audienceName`, `language`, `content`, `autoRerender`, `lastEditorName`, `lastEditedAt`,
 `updatedAt`, `translationStatus`: `READY`, `PENDING` hoặc
 `FAILED`, và `glossaryStatus`: `NONE`, `PENDING`, `APPLIED` hoặc `NOT_APPLIED` kèm
-`glossaryReason`), và `glossaries`: mỗi ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm
-`language`, `status` và `reason`. Tệp tải về có kiểu `text/markdown`, tên là
+`glossaryReason`, cùng `glossaryTexts` và `glossaryTextsWithoutGlossary`), và `glossaries`: mỗi
+ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm `language`, `status`, `reason`, `texts`
+và `textsWithoutGlossary`. Hai số đếm là số đoạn văn bản sau note và số đoạn được dịch không dùng
+bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. Tệp tải về có kiểu `text/markdown`, tên là
 `<version>-<audience code>-<language>.md`. `release-assignments` liệt kê release (theo ID,
 phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về. Các lỗi:
 

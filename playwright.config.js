@@ -2,8 +2,8 @@
 // brings its own PostgreSQL. Nothing here stubs the server, so a page that only works
 // with JavaScript, or an accessibility rule ReleaseFlow breaks, is caught for real. The
 // only stand-ins are for providers: tests/e2e/compose.yaml adds a Jira that answers with an
-// open issue, and a GitHub that accepts a token, so the suite can reach the linked-issue
-// sections of a release.
+// open issue, a GitHub that accepts a token, and a DeepL that translates with a glossary, so
+// the suite can reach the linked-issue and glossary sections of a release.
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = process.env.RELEASEFLOW_E2E_BASE_URL ?? 'http://127.0.0.1:8080';
@@ -11,7 +11,8 @@ const baseURL = process.env.RELEASEFLOW_E2E_BASE_URL ?? 'http://127.0.0.1:8080';
 // The stack the suite starts never reads an AI or DeepL setting from .env, as CI's .env has
 // none: every change the suite delivers would otherwise be sent to a paid service (the 1.1.0
 // run sent about 20 OpenAI requests that way). Compose takes the shell's value over .env's,
-// and a blank provider leaves AI off and translation disabled.
+// and a blank provider leaves AI off. DeepL is then set by tests/e2e/compose.yaml, to the
+// stand-in with a key DeepL never issued; the blanks here only keep .env out of it.
 const NO_PROVIDERS = Object.fromEntries([
   'RELEASEFLOW_AI_PROVIDER',
   'RELEASEFLOW_OPENAI_API_KEY',

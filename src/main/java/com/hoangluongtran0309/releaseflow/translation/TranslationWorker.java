@@ -183,9 +183,12 @@ class TranslationWorker {
         }
         String outcome = claim.glossaryVersion().isEmpty() ? null
                 : withoutGlossary.isEmpty() ? GlossaryUse.APPLIED_OUTCOME : withoutReason;
+        // Each field of the job whose text went without the glossary (ADR-0036, amended 2026-11-30).
+        Integer textsWithout = outcome == null ? null
+                : (int) claim.input().values().stream().filter(withoutGlossary::contains).count();
         if (fresh.values().stream().anyMatch(guard::untranslated)) {
             // Nothing is cached: a person retries the job or edits the note.
-            finish(claim, job -> job.fail(TranslationException.UNTRANSLATED, outcome, now()), true);
+            finish(claim, job -> job.fail(TranslationException.UNTRANSLATED, outcome, textsWithout, now()), true);
             log.warn("Translation job {} failed: an answer came back in its source language.", claim.jobId());
             return;
         }
@@ -194,7 +197,7 @@ class TranslationWorker {
         claim.input().forEach((key, text) -> output.put(key, claim.cached().texts().getOrDefault(text, fresh.get(text))));
         Instant at = now();
         finish(claim, job -> {
-            job.succeed(output, outcome, at);
+            job.succeed(output, outcome, textsWithout, at);
             fresh.forEach((text, translation) -> {
                 // A text is cached under the glossary version it was actually translated with.
                 String version = withoutGlossary.contains(text) ? "" : claim.glossaryVersion();

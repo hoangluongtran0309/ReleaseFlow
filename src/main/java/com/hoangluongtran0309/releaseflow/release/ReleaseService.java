@@ -354,6 +354,28 @@ public class ReleaseService {
         }
     }
 
+    /**
+     * The characters Retry translations would send for this approved release, counted as an
+     * edit's are and sending nothing (ADR-0036, amended 2026-11-30). The page asks a person to
+     * confirm them before a retry it offers for a glossary that could not be synced.
+     */
+    @Transactional(readOnly = true)
+    int retryCharacters(UUID organizationId, UUID projectId, UUID releaseId) {
+        Release release = find(organizationId, projectId, releaseId);
+        if (release.getStatus() != ReleaseStatus.APPROVED) {
+            return 0;
+        }
+        List<ChangeView> changes = includedChanges(release);
+        List<AudienceReleaseNote> notes = notes(release);
+        Set<String> untranslated = untranslated(release, notes);
+        int total = 0;
+        for (String language : notes.stream().filter(AudienceReleaseNote::isAutoRerender)
+                .map(AudienceReleaseNote::getLanguage).distinct().sorted().toList()) {
+            total += noteWriter.charactersToRetry(release, changes, language, untranslated);
+        }
+        return total;
+    }
+
     // A note written before its audience was retired still needs that audience's narratives.
     private Set<String> untranslated(Release release, List<AudienceReleaseNote> notes) {
         Set<String> untranslated = new HashSet<>(audienceService.retiredCodes(release.getOrganizationId()));

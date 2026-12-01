@@ -77,6 +77,13 @@ class AudienceReleaseNote {
     @Column(name = "glossary_reason", length = 40)
     private String glossaryReason;
 
+    // The texts behind the note and those without the glossary (V44); null when not counted.
+    @Column(name = "glossary_texts")
+    private Integer glossaryTexts;
+
+    @Column(name = "glossary_texts_without")
+    private Integer glossaryTextsWithout;
+
     @Column(name = "last_edited_by")
     private UUID lastEditedBy;
 
@@ -130,6 +137,8 @@ class AudienceReleaseNote {
         this.translationStatus = translationStatus;
         this.glossaryStatus = glossary.status();
         this.glossaryReason = glossary.reason();
+        this.glossaryTexts = glossary.texts();
+        this.glossaryTextsWithout = glossary.textsWithout();
         this.createdAt = createdAt;
         this.updatedAt = createdAt;
         if (translationStatus == TranslationState.Status.READY) {
@@ -152,6 +161,8 @@ class AudienceReleaseNote {
         this.translationStatus = translationStatus;
         this.glossaryStatus = glossary.status();
         this.glossaryReason = glossary.reason();
+        this.glossaryTexts = glossary.texts();
+        this.glossaryTextsWithout = glossary.textsWithout();
         if (translationStatus == TranslationState.Status.READY) {
             String ready = RenderedNote.hash(content);
             if (!ready.equals(readyContentSha256)) {
@@ -162,7 +173,7 @@ class AudienceReleaseNote {
     }
 
     GlossaryUse glossary() {
-        return new GlossaryUse(glossaryStatus, glossaryReason);
+        return new GlossaryUse(glossaryStatus, glossaryReason, glossaryTexts, glossaryTextsWithout);
     }
 
     /** A person's text, ready as written. The note never follows its template again. */
@@ -172,6 +183,8 @@ class AudienceReleaseNote {
         // The glossary does not apply to words a person wrote.
         this.glossaryStatus = GlossaryUse.Status.NONE;
         this.glossaryReason = null;
+        this.glossaryTexts = null;
+        this.glossaryTextsWithout = null;
         this.autoRerender = false;
         this.lastEditedBy = editor;
         this.lastEditorName = editorName;
@@ -189,12 +202,13 @@ class AudienceReleaseNote {
     AudienceNoteView view(ReleaseNoteRevision latest) {
         if (latest == null) {
             return new AudienceNoteView(id, audienceId, audienceCode, audienceName, language, content, autoRerender,
-                    lastEditorName, lastEditedAt, updatedAt, translationStatus, glossaryStatus, glossaryReason, 1);
+                    lastEditorName, lastEditedAt, updatedAt, translationStatus, glossaryStatus, glossaryReason,
+                    glossaryTexts, glossaryTextsWithout, 1);
         }
         GlossaryUse glossary = latest.glossary();
         return new AudienceNoteView(id, audienceId, audienceCode, audienceName, language, latest.getContent(),
                 autoRerender, lastEditorName, lastEditedAt, latest.getCreatedAt(), translationStatus, glossary.status(),
-                glossary.reason(), latest.getRevision());
+                glossary.reason(), glossary.texts(), glossary.textsWithout(), latest.getRevision());
     }
 
     /** Each note as its latest revision reads, from the release's latest revisions. */
@@ -207,7 +221,8 @@ class AudienceReleaseNote {
     /** Revision 1: the note as its release was published. */
     ReleaseNoteRevisionView publishedRevision(Release release) {
         return new ReleaseNoteRevisionView(1, ReleaseNoteRevisionView.Origin.PUBLISHED, content, null,
-                release.getPublisherName(), release.getPublishedAt(), glossaryStatus, glossaryReason);
+                release.getPublisherName(), release.getPublishedAt(), glossaryStatus, glossaryReason, glossaryTexts,
+                glossaryTextsWithout);
     }
 
     UUID getId() {
