@@ -96,6 +96,18 @@ stay behind a VPN or an allowlist. Once your Organization exists, refuse `/regis
 [registration stays open](workspace.md#registration). Never route the management port
 through the proxy.
 
+**Caching.** Pages and the API answer `Cache-Control: no-store`; never cache them at the
+proxy, whatever it does by default. The public changelog sets its own lifetimes, five minutes
+for its pages and a day for an earlier revision, and a cache in front may keep them that long.
+Each stylesheet, script, and image a page links sits under `/css/`, `/js/`, `/svg/`, or
+`/webjars/` at a URL that carries the hash of its content, such as
+`/css/application-3f2a….css`, and answers `Cache-Control: max-age=31536000, public,
+immutable`: a proxy or CDN may keep it as long as it likes, because a changed file gets a new
+URL. Pass `Cache-Control` through as ReleaseFlow sends it. The same path without its hash
+still answers, with `no-store`, and so does a page cached before an upgrade that names a hash
+the new version no longer has: it gets the current file, so a cached page never loses its
+styles. Anything else under those paths is `404`.
+
 **Webhooks.** ReleaseFlow has no inbound rate limit either: a webhook request is bounded
 only by the 1 MiB body limit, checked first. A refused delivery to a known source's path
 is counted on the source's page, coalesced to about one row update per source per second

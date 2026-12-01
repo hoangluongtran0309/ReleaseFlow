@@ -4,8 +4,13 @@
 
 ReleaseFlow is one Spring Boot application built from one Maven module and packaged as
 one executable JAR, with no separately deployed frontend: the compiled stylesheet ships
-inside it. Code is grouped by product capability, and a capability starts with direct,
-readable classes and gains internal layers only when implemented behavior needs them.
+inside it, and every page links it, the scripts, and the images by a URL that carries the
+hash of their content. Such a URL is cached for a year as immutable; its plain path, every
+page but the public changelog's, and the API keep Spring Security's `no-store`, and a hash a
+page cached before an upgrade still names gets the current file uncached
+(`StaticAssetConfiguration`). Code is grouped by product capability, and a capability starts
+with direct, readable classes and gains internal layers only when implemented behavior needs
+them.
 
 | Package | Capability |
 | --- | --- |

@@ -90,6 +90,17 @@ thể nằm sau VPN hoặc danh sách IP cho phép. Sau khi Organization của b
 `/register` và `POST /api/registrations` ở proxy, vì [đăng ký luôn mở](workspace.md#registration).
 Không bao giờ định tuyến cổng quản trị qua proxy.
 
+**Bộ nhớ đệm.** Các trang và API trả lời `Cache-Control: no-store`; đừng bao giờ cache chúng ở
+proxy, dù mặc định của proxy là gì. Changelog công khai tự đặt thời hạn của nó, năm phút cho các
+trang và một ngày cho một bản sửa trước đó, và một bộ nhớ đệm phía trước có thể giữ chúng chừng ấy.
+Mỗi stylesheet, script và hình ảnh mà một trang liên kết nằm dưới `/css/`, `/js/`, `/svg/` hoặc
+`/webjars/` ở một URL mang hash nội dung của nó, như `/css/application-3f2a….css`, và trả lời
+`Cache-Control: max-age=31536000, public, immutable`: proxy hay CDN có thể giữ nó bao lâu tùy ý,
+vì một tệp đã đổi sẽ có URL mới. Hãy chuyển `Cache-Control` đi đúng như ReleaseFlow gửi. Cùng
+đường dẫn đó mà không có hash vẫn trả lời, với `no-store`, và một trang được cache trước khi nâng
+cấp, nêu một hash mà phiên bản mới không còn, cũng vậy: nó nhận tệp hiện tại, nên một trang đã
+cache không bao giờ mất kiểu dáng. Mọi thứ khác dưới các đường dẫn đó là `404`.
+
 **Webhook.** ReleaseFlow cũng không giới hạn tần suất yêu cầu đến: một request webhook chỉ bị
 giới hạn bởi giới hạn body 1 MiB, được kiểm tra trước tiên. Một lần gửi bị từ chối tới đường dẫn
 của một nguồn đã biết được đếm trên trang của nguồn, gộp lại thành khoảng một lần cập nhật dòng
