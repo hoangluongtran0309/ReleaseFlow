@@ -885,5 +885,9 @@ deliberately deferred list below, one reviewed slice at a time.
 - Item reordering.
 - Unpublishing a release or withdrawing a public changelog entry; ADR-0046 corrects a
   published note with a new revision and decides neither.
+- Translating a published note again, and carrying a correction to GitHub Releases,
+  Confluence, Notion, Slack, Teams, and email (ADR-0046's Slice B, #88), and delivering
+  directly to an action that was only ever skipped (#135): 1.5.0, designed together (ADR-0046,
+  amended 2026-12-01).
 - Deleting an audience together with its notes, archiving its published notes, and asking
   the AI for a returning audience's missing narratives without a person asking.

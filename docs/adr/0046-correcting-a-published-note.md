@@ -19,7 +19,9 @@
   and 2026-11-21, for the language in a public page's ETag; see
   [that amendment](#amendment-2026-11-21-the-language-in-a-public-pages-etag); and again on
   2026-11-21, for the correction run's reason, the delivery it replaces, what it offers, and
-  the release lock; see [the correction run](#amendment-2026-11-21-the-correction-run)
+  the release lock; see [the correction run](#amendment-2026-11-21-the-correction-run); and
+  2026-12-01, for Slice B moving to 1.5.0; see
+  [that amendment](#amendment-2026-12-01-slice-b-moves-to-150)
 
 This record decides issue #22 and writes no code. Nothing it describes exists yet.
 
@@ -611,3 +613,21 @@ Only the delivery knows what the destination held.
 - **Only a person starts one.** `POST /api/automation/rules/{ruleId}/corrections`, by an
   administrator, with a request ID that makes a repeat the same run. A rule can never have the
   `CORRECTION` trigger: the API refuses it as `400 automation_trigger_invalid`.
+
+## Amendment, 2026-12-01: Slice B moves to 1.5.0
+
+"Size, and which release" recommended both slices for 1.4.0. 1.4.0 ships Slice A alone:
+revisions inside ReleaseFlow, the public changelog and its feed, and the correction run for the
+public changelog. Slice B (#88), translating a note again and corrections to GitHub, Confluence,
+Notion, Slack, Teams, and email, moves to 1.5.0. It will be designed together with #135,
+delivering to an action that was only skipped, since both change the same correction-run code
+and the same offer.
+
+- **Nothing in 1.4.0 changes.** GitHub Release, Confluence, Notion, Slack, Teams, and email
+  stay "not offered" with the third reason of the correction run's offer, Zendesk stays
+  `correction_not_supported`, and an action only ever skipped stays the sixth. A published
+  note is corrected by hand or rendered again, and reaches the public changelog alone.
+- **Nothing is decided about Slice B here.** The proposal on #88, of 2026-12-01, records how it
+  could be split, what each destination would be sent, what translating again would cost, a
+  possible `V45`, its error codes, and its open questions. It is a starting point for the
+  amendment that decides Slice B, not a decision.
