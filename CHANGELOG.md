@@ -12,7 +12,7 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-01
+## [1.4.0] - 2026-12-06
 
 ### Added
 
