@@ -29,6 +29,8 @@ interface ReleaseRepository extends JpaRepository<Release, UUID> {
             @Param("projectId") UUID projectId
     );
 
+    Optional<Release> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
     Optional<Release> findByIdAndOrganizationIdAndProjectId(UUID id, UUID organizationId, UUID projectId);
 
     /**

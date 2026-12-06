@@ -36,6 +36,32 @@ interface ChangeRepository extends JpaRepository<Change, UUID> {
             """, nativeQuery = true)
     boolean inAnyRelease(@Param("changeId") UUID changeId, @Param("organizationId") UUID organizationId);
 
+    /**
+     * Where each change of the Project is (ADR-0041, amended 2026-11-30): change, release, its
+     * version, status, and publication time. A change is in at most one release.
+     */
+    @Query(value = """
+            SELECT rc.change_id, r.id, r.version, r.status, r.published_at
+            FROM release_changes rc
+            JOIN releases r ON r.id = rc.release_id AND r.organization_id = rc.organization_id
+            WHERE rc.organization_id = :organizationId AND rc.project_id = :projectId
+            """, nativeQuery = true)
+    List<Object[]> findReleasePlacements(@Param("organizationId") UUID organizationId, @Param("projectId") UUID projectId);
+
+    /**
+     * Every accepted fold of the Project, oldest first: tracker change, release, its version, code
+     * change, removal, reason, who decided it, and when.
+     */
+    @Query(value = """
+            SELECT f.tracker_change_id, f.release_id, r.version, f.code_change_id, f.removal, f.reason,
+                   f.decider_name, f.decided_at
+            FROM release_fold_decisions f
+            JOIN releases r ON r.id = f.release_id AND r.organization_id = f.organization_id
+            WHERE f.organization_id = :organizationId AND f.project_id = :projectId AND f.decision = 'ACCEPTED'
+            ORDER BY f.decided_at, f.release_id, f.tracker_change_id
+            """, nativeQuery = true)
+    List<Object[]> findAcceptedFolds(@Param("organizationId") UUID organizationId, @Param("projectId") UUID projectId);
+
     List<Change> findAllByOrganizationIdAndProjectIdAndProcessingStatusAndExcludedAtIsNullOrderByMergedAtAscIdAsc(
             UUID organizationId,
             UUID projectId,

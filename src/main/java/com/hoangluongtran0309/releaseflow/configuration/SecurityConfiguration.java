@@ -187,7 +187,7 @@ public class SecurityConfiguration {
                         .hasRole("ADMIN")
                         // Saying a change never ships decides what every later release offers.
                         .requestMatchers("/api/projects/*/changes/*/exclusion", "/projects/*/changes/*/exclusion",
-                                "/projects/*/changes/*/exclusion/delete")
+                                "/projects/*/changes/*/exclusion/delete", "/projects/*/releases/*/changes/*/exclusion")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/projects/*/sensitive-paths")
                         .hasRole("ADMIN")
@@ -201,6 +201,12 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.PUT, "/api/organization/slug")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/organization/slug")
+                        .hasRole("ADMIN")
+                        // A correction changes what people read of a published note, with no review
+                        // and approval before it (ADR-0046).
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/releases/*/notes/*/revisions")
+                        .hasRole("ADMIN")
+                        .requestMatchers("/projects/*/releases/*/notes/*/correct")
                         .hasRole("ADMIN")
                         // An automation rule delivers release notes outside ReleaseFlow and holds
                         // the credentials to do it.

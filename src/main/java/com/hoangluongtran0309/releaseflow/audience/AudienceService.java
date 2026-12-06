@@ -135,6 +135,7 @@ public class AudienceService {
      * once run one after the other; the database's trigger refuses the same at commit.
      */
     public AudienceView retire(ReleaseFlowPrincipal administrator, UUID audienceId) {
+        administrator.requireAdministrator();
         return guarded(() -> {
             UUID organizationId = administrator.organizationId();
             List<AudienceDefinition> audiences = audienceRepository.lockAllByOrganizationId(organizationId);
@@ -160,6 +161,7 @@ public class AudienceService {
     /** Brings a retired audience back: the next AI request and the next approval include it again. */
     @Transactional
     public AudienceView restore(ReleaseFlowPrincipal administrator, UUID audienceId) {
+        administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         AudienceDefinition audience = find(organizationId, audienceId);
         audience.restore();
@@ -188,7 +190,9 @@ public class AudienceService {
     }
 
     @Transactional
-    public AudienceView create(UUID organizationId, NewAudienceRequest request) {
+    public AudienceView create(ReleaseFlowPrincipal administrator, NewAudienceRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         List<AudienceDefinition> existing = audienceRepository.lockAllByOrganizationId(organizationId);
         if (existing.size() >= MAX_AUDIENCES) {
             throw AudienceConflictException.limit();
@@ -220,7 +224,9 @@ public class AudienceService {
     }
 
     @Transactional
-    public AudienceView update(UUID organizationId, UUID audienceId, AudienceRequest request) {
+    public AudienceView update(ReleaseFlowPrincipal administrator, UUID audienceId, AudienceRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AudienceDefinition audience = find(organizationId, audienceId);
         AudienceTemplate.validate(request.getTemplateBody());
         String footer = request.getFooterTemplateBody() == null
@@ -242,12 +248,14 @@ public class AudienceService {
      */
     @Transactional
     public AudienceView updateTemplate(
-            UUID organizationId,
+            ReleaseFlowPrincipal administrator,
             UUID audienceId,
             String languageTag,
             String templateBody,
             String footerBody
     ) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AudienceDefinition audience = find(organizationId, audienceId);
         String language = targetLanguage(organizationId, languageTag);
         AudienceTemplate.validate(templateBody);
@@ -274,7 +282,9 @@ public class AudienceService {
      * so neither is removed to make the delete possible.
      */
     @Transactional
-    public void delete(UUID organizationId, UUID audienceId) {
+    public void delete(ReleaseFlowPrincipal administrator, UUID audienceId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         List<AudienceDefinition> audiences = audienceRepository.lockAllByOrganizationId(organizationId);
         AudienceDefinition audience = audiences.stream()
                 .filter(candidate -> candidate.getId().equals(audienceId))
@@ -321,7 +331,9 @@ public class AudienceService {
      * follow the preset too (ADR-0035). A code nothing ships is refused.
      */
     @Transactional
-    public AudienceView resetToPreset(UUID organizationId, UUID audienceId) {
+    public AudienceView resetToPreset(ReleaseFlowPrincipal administrator, UUID audienceId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AudienceDefinition audience = find(organizationId, audienceId);
         OutputLanguage language = outputLanguageService.outputLanguage(organizationId);
         AudiencePresets.Preset preset = AudiencePresets.find(audience.getCode(), language.tag())

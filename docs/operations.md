@@ -36,7 +36,7 @@ finite set:
 | `releaseflow_classification_completed_total` | `needs_human_review` | How much is classified, and how much of it still needs a person |
 | `releaseflow_classification_collect_to_complete_seconds` | — | How long a change waits between arriving and being classified |
 | `releaseflow_classification_provider_requests_total` | `provider`, `outcome` | How often the AI refuses or cannot be read |
-| `releaseflow_automation_action_executions_total` | `trigger`, `outcome` | How deliveries end, with unknown kept apart from failed |
+| `releaseflow_automation_action_executions_total` | `trigger`, `outcome` | How deliveries end, with unknown kept apart from failed; `trigger` is `release_published`, `manual`, `scheduled_cron`, `upcoming_release_reminder`, `external_webhook`, or `correction` |
 
 **No label ever carries an Organization, Project, release, rule, run, action,
 model, external reference, or error text.** Metrics are a deployment-wide view; a
@@ -73,17 +73,21 @@ application port and set:
 ```bash
 RELEASEFLOW_PUBLIC_BASE_URL=https://releaseflow.example.com
 RELEASEFLOW_SESSION_COOKIE_SECURE=true
-SERVER_FORWARD_HEADERS_STRATEGY=native
+SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=web-server
 ```
 
-The last one is Spring Boot's own setting: it lets the application read the proxy's
-`X-Forwarded-Proto` and `X-Forwarded-Host`. Without it, behind a proxy that terminates
-TLS, a redirect such as the one to the sign-in page points at `http://`, and the
-interface-language and remembered-Project cookies are not marked `Secure`. The embedded
-Tomcat accepts these headers only from private and loopback addresses; a proxy anywhere
-else is named with `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES`. Neither Compose file
-forwards these variables, so add them to the `app` service's `environment` if you build
-on one.
+Have the proxy overwrite `X-Forwarded-Proto` and `X-Forwarded-Host` with the public
+scheme and host. Tomcat uses them to mark cookies `Secure` and for any absolute address
+it builds. Redirects are relative, so the browser resolves them against the public
+address. Serve ReleaseFlow at the root of that address: deployment under a path, using
+`X-Forwarded-Prefix`, is not supported.
+
+Tomcat trusts private and loopback proxy addresses by default. If your proxy runs
+elsewhere, configure `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` for its address.
+For a Compose deployment, add the forwarded-header strategy to the `app` service's
+`environment`. The deprecated `SERVER_FORWARD_HEADERS_STRATEGY` still works but logs no
+warning, so move to the new name now: remove the old variable before setting its
+replacement, because setting both stops startup.
 
 **What the internet reaches.** Providers need `/webhooks/`, and anonymous readers need
 `/changelog/` if you publish a public changelog. Your own people need the rest, which can
@@ -91,6 +95,19 @@ stay behind a VPN or an allowlist. Once your Organization exists, refuse `/regis
 `POST /api/registrations` at the proxy, because
 [registration stays open](workspace.md#registration). Never route the management port
 through the proxy.
+
+**Caching.** Pages and the API answer `Cache-Control: no-store`; never cache them at the
+proxy, whatever it does by default. The public changelog sets its own lifetimes, five minutes
+for its pages and a day for an earlier revision, and a cache in front may keep them that long.
+Each stylesheet, script, and image a page links sits under `/css/`, `/js/`, `/svg/`, or
+`/webjars/` at a URL that carries the hash of its content, such as
+`/css/application-3f2a….css`, and answers `Cache-Control: max-age=31536000, public,
+immutable`: a proxy or CDN may keep it as long as it likes, because a changed file gets a new
+URL. Pass `Cache-Control` through as ReleaseFlow sends it. The same path without its hash
+still answers, with `no-store`, and so does a page cached before an upgrade that names a hash
+the new version no longer has: it gets the current file, so a cached page never loses its
+styles. A trailing slash answers as the same path without it, as it always has; anything else
+under those paths is `404`.
 
 **Webhooks.** ReleaseFlow has no inbound rate limit either: a webhook request is bounded
 only by the 1 MiB body limit, checked first. A refused delivery to a known source's path

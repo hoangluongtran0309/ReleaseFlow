@@ -38,7 +38,7 @@ public class AudienceApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @Valid @RequestBody NewAudienceRequest request
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(audienceService.create(principal.organizationId(), request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(audienceService.create(principal, request));
     }
 
     @GetMapping("/{audienceId}")
@@ -52,7 +52,7 @@ public class AudienceApiController {
             @PathVariable UUID audienceId,
             @Valid @RequestBody AudienceRequest request
     ) {
-        return audienceService.update(principal.organizationId(), audienceId, request);
+        return audienceService.update(principal, audienceId, request);
     }
 
     // The audience's template for one of the Organization's release note languages.
@@ -63,13 +63,13 @@ public class AudienceApiController {
             @PathVariable String language,
             @RequestBody AudienceTemplateRequest request
     ) {
-        return audienceService.updateTemplate(principal.organizationId(), audienceId, language, request.getTemplateBody(),
+        return audienceService.updateTemplate(principal, audienceId, language, request.getTemplateBody(),
                 request.getFooterTemplateBody());
     }
 
     @DeleteMapping("/{audienceId}")
     ResponseEntity<Void> delete(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID audienceId) {
-        audienceService.delete(principal.organizationId(), audienceId);
+        audienceService.delete(principal, audienceId);
         return ResponseEntity.noContent().build();
     }
 
@@ -86,7 +86,7 @@ public class AudienceApiController {
 
     @PostMapping("/{audienceId}/reset-to-preset")
     AudienceView resetToPreset(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID audienceId) {
-        return audienceService.resetToPreset(principal.organizationId(), audienceId);
+        return audienceService.resetToPreset(principal, audienceId);
     }
 
     @PostMapping("/preview")

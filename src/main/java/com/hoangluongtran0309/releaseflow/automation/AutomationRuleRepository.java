@@ -24,6 +24,13 @@ interface AutomationRuleRepository extends JpaRepository<AutomationRule, UUID> {
             TriggerType triggerType
     );
 
+    default List<AutomationRule> forPublication(UUID organizationId, UUID projectId) {
+        return findAllByOrganizationIdAndTriggerTypeAndEnabledTrueAndActiveTrueOrderByCreatedAtAscIdAsc(
+                organizationId, TriggerType.RELEASE_PUBLISHED).stream()
+                .filter(rule -> rule.matches(projectId, TriggerType.RELEASE_PUBLISHED))
+                .toList();
+    }
+
     /** Every Organization's reminder rules, because a reminder is due of its own accord. */
     List<AutomationRule> findAllByTriggerTypeAndEnabledTrueAndActiveTrueOrderByCreatedAtAscIdAsc(
             TriggerType triggerType

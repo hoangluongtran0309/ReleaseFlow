@@ -124,7 +124,7 @@ public abstract class AutomationIntegrationTestBase extends PostgreSqlIntegratio
         TEAMS.reset();
         ZENDESK.reset();
         // Published releases reject DELETE by design; TRUNCATE bypasses row triggers.
-        jdbcTemplate.execute("TRUNCATE public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules,"
+        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules,"
                 + " translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM automation_rule_actions");
         jdbcTemplate.update("DELETE FROM automation_rules");
@@ -136,8 +136,8 @@ public abstract class AutomationIntegrationTestBase extends PostgreSqlIntegratio
         // A retired audience names who retired it, so it is let go before its people are.
         jdbcTemplate.update("DELETE FROM audience_status_changes");
         jdbcTemplate.update("UPDATE audience_definitions SET retired_at = NULL, retired_by = NULL, retirer_name = NULL");
-        jdbcTemplate.update("DELETE FROM app_users");
         deleteOrganizationSettings();
+        jdbcTemplate.update("DELETE FROM app_users");
         jdbcTemplate.update("DELETE FROM organizations");
     }
 

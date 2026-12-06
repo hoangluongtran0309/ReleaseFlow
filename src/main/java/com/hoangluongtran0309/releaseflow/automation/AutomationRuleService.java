@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceNotFoundException;
 import com.hoangluongtran0309.releaseflow.audience.AudienceDeliverers;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
@@ -193,12 +194,23 @@ public class AutomationRuleService implements SourceTokenBorrowers, AudienceDeli
                 && !sourceAccess.hasSole(organizationId, rule.getProjectId(), SourceType.GITHUB);
     }
 
+    // A correction is a run's trigger only: a rule written with it would be one that nothing
+    // but a person's correction could ever start (ADR-0046, part 5).
+    private static void requireRuleTrigger(AutomationRuleRequest request) {
+        if (request.getTriggerType() != null && !request.getTriggerType().isRuleTrigger()) {
+            throw AutomationActionInvalidException.triggerInvalid();
+        }
+    }
+
     /**
      * Writes a rule. A rule called by another system is given its path and its secret
      * here, and the secret is in the answer to this call and nowhere else afterwards.
      */
     @Transactional
-    public AutomationRuleView create(UUID organizationId, AutomationRuleRequest request) {
+    public AutomationRuleView create(ReleaseFlowPrincipal administrator, AutomationRuleRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
+        requireRuleTrigger(request);
         Instant now = now();
         requireProject(organizationId, request.getProjectId());
         AutomationRule rule = new AutomationRule(
@@ -216,11 +228,14 @@ public class AutomationRuleService implements SourceTokenBorrowers, AudienceDeli
     }
 
     @Transactional
-    public AutomationRuleView update(UUID organizationId, UUID ruleId, AutomationRuleRequest request) {
+    public AutomationRuleView update(ReleaseFlowPrincipal administrator, UUID ruleId, AutomationRuleRequest request) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRule rule = find(organizationId, ruleId);
         requireProject(organizationId, request.getProjectId());
         // A webhook rule that stays one keeps its path and its secret, so the systems
         // already calling it are not silently cut off by an edit.
+        requireRuleTrigger(request);
         boolean keepsWebhook = rule.getTriggerType() == TriggerType.EXTERNAL_WEBHOOK
                 && request.getTriggerType() == TriggerType.EXTERNAL_WEBHOOK;
         UUID keptWebhookId = keepsWebhook ? rule.getWebhookId() : null;
@@ -242,7 +257,9 @@ public class AutomationRuleService implements SourceTokenBorrowers, AudienceDeli
      * moment this returns, and the new one is in this answer only.
      */
     @Transactional
-    public AutomationRuleView rotateWebhookSecret(UUID organizationId, UUID ruleId) {
+    public AutomationRuleView rotateWebhookSecret(ReleaseFlowPrincipal administrator, UUID ruleId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRule rule = find(organizationId, ruleId);
         if (rule.getTriggerType() != TriggerType.EXTERNAL_WEBHOOK || rule.getWebhookId() == null) {
             throw AutomationConflictException.webhookRuleRequired();
@@ -331,7 +348,9 @@ public class AutomationRuleService implements SourceTokenBorrowers, AudienceDeli
      * firing.
      */
     @Transactional
-    public AutomationRuleView enable(UUID organizationId, UUID ruleId) {
+    public AutomationRuleView enable(ReleaseFlowPrincipal administrator, UUID ruleId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRule rule = find(organizationId, ruleId);
         requireProject(organizationId, rule.getProjectId());
         List<AutomationRuleAction> actions = actionRepository.findAllByRuleIdOrderByPositionAsc(ruleId);
@@ -414,7 +433,9 @@ public class AutomationRuleService implements SourceTokenBorrowers, AudienceDeli
     }
 
     @Transactional
-    public AutomationRuleView disable(UUID organizationId, UUID ruleId) {
+    public AutomationRuleView disable(ReleaseFlowPrincipal administrator, UUID ruleId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRule rule = find(organizationId, ruleId);
         rule.disable(now());
         save(rule);
@@ -423,7 +444,9 @@ public class AutomationRuleService implements SourceTokenBorrowers, AudienceDeli
     }
 
     @Transactional
-    public void archive(UUID organizationId, UUID ruleId) {
+    public void archive(ReleaseFlowPrincipal administrator, UUID ruleId) {
+        administrator.requireAdministrator();
+        UUID organizationId = administrator.organizationId();
         AutomationRule rule = find(organizationId, ruleId);
         rule.archive(now());
         save(rule);

@@ -45,7 +45,7 @@ class ReleasePublicationPageIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         // Published releases reject DELETE by design; TRUNCATE bypasses row triggers.
-        jdbcTemplate.execute("TRUNCATE public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM change_processing_jobs");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM integration_sources");
@@ -91,7 +91,9 @@ class ReleasePublicationPageIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(content().string(matchesPattern(
                         "(?s).*id=\"review-" + unknown + "\".*disabled=\"disabled\">Approve as shown</button>.*An Unknown change needs a category.*")))
                 .andExpect(content().string(not(containsString("Add all available"))))
-                .andExpect(content().string(not(containsString("Save details"))));
+                // In review only the summary and the upgrade guide change (ADR-0047).
+                .andExpect(content().string(containsString("<input type=\"hidden\" name=\"version\" value=\"1.4.0\">")))
+                .andExpect(content().string(not(containsString("name=\"previousReleaseId\""))));
 
         // A page that showed another classification cannot approve this one.
         mockMvc.perform(post(releasePath + "/changes/" + feature + "/decision").session(owner.session()).with(csrf())

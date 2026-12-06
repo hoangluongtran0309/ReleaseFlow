@@ -5,11 +5,14 @@ import com.hoangluongtran0309.releaseflow.change.AudienceNarrative;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.NeutralSummary;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
+import com.hoangluongtran0309.releaseflow.translation.MissingTranslation;
+import com.hoangluongtran0309.releaseflow.translation.PublishedTranslation;
 import com.hoangluongtran0309.releaseflow.translation.TranslationService;
 import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +45,57 @@ class ReleaseNoteWriter {
     ReleaseNoteWriter(TranslationService translationService, OutputLanguageService outputLanguageService) {
         this.translationService = translationService;
         this.outputLanguageService = outputLanguageService;
+    }
+
+    /**
+     * What rendering a release's notes again into this language would send to the translation
+     * provider, with {@code summary} as the release's summary (ADR-0047): the characters of its
+     * changes' texts and of the summary, each counted as {@link #localize} would ensure them,
+     * without writing anything or calling the provider.
+     */
+    Characters charactersToSend(Release release, String summary, List<ChangeView> changes, String language,
+                                Set<String> untranslated) {
+        Set<MissingTranslation> missing = new HashSet<>();
+        for (ChangeView change : changes) {
+            if (change.neutralSummary() == null || change.contentLanguage() == null) {
+                continue;
+            }
+            missing.addAll(translationService.textsToSend(release.getOrganizationId(), release.getProjectId(),
+                    change.id(), change.contentLanguage(), language, texts(change, untranslated)));
+        }
+        boolean retranslatesChanges = !missing.isEmpty();
+        if (summary != null && !summary.isBlank()) {
+            String sourceLanguage = outputLanguageService.outputLanguage(release.getOrganizationId()).tag();
+            missing.addAll(translationService.textsToSendForRelease(release.getOrganizationId(),
+                    release.getProjectId(), release.getId(), sourceLanguage, language, Map.of(RELEASE_SUMMARY, summary)));
+        }
+        return new Characters(MissingTranslation.characters(missing), retranslatesChanges);
+    }
+
+    /**
+     * What a person's retry of this language's translations would send (ADR-0036, amended
+     * 2026-11-30): each distinct text once, counted as {@link #charactersToSend} counts, without
+     * writing anything or calling the provider.
+     */
+    int charactersToRetry(Release release, List<ChangeView> changes, String language, Set<String> untranslated) {
+        Set<MissingTranslation> missing = new HashSet<>();
+        for (ChangeView change : changes) {
+            if (change.neutralSummary() == null || change.contentLanguage() == null) {
+                continue;
+            }
+            missing.addAll(translationService.textsToRetry(release.getOrganizationId(), release.getProjectId(),
+                    change.id(), change.contentLanguage(), language, texts(change, untranslated)));
+        }
+        String summary = release.getSummary();
+        if (summary != null && !summary.isBlank()) {
+            String sourceLanguage = outputLanguageService.outputLanguage(release.getOrganizationId()).tag();
+            missing.addAll(translationService.textsToRetryForRelease(release.getOrganizationId(),
+                    release.getProjectId(), release.getId(), sourceLanguage, language, Map.of(RELEASE_SUMMARY, summary)));
+        }
+        return MissingTranslation.characters(missing);
+    }
+
+    record Characters(int total, boolean retranslatesChanges) {
     }
 
     /**
@@ -93,6 +147,53 @@ class ReleaseNoteWriter {
             }
         }
         return new Localized(localized, summary, status, GlossaryUse.combine(glossary));
+    }
+
+    /**
+     * A published release's changes and summary in one note's language, for rendering that note
+     * again (ADR-0046, amended 2026-11-20): each text the note uses, its summary fields and its
+     * own audience's headline and narrative, as the release was published with it. Nothing is
+     * asked of a provider and no job is created; a text with no answer stays in its own
+     * language and is counted.
+     */
+    Published localizePublished(Release release, List<ChangeView> changes, String language, String audienceCode) {
+        List<ChangeView> localized = new ArrayList<>(changes.size());
+        List<GlossaryUse> glossary = new ArrayList<>();
+        int missingTexts = 0;
+        Set<MissingTranslation> missing = new HashSet<>();
+        for (ChangeView change : changes) {
+            NeutralSummary summary = change.neutralSummary();
+            if (summary == null || change.contentLanguage() == null) {
+                localized.add(change);
+                continue;
+            }
+            PublishedTranslation found = translationService.published(release.getOrganizationId(), change.id(),
+                    change.contentLanguage(), language, textsFor(change, audienceCode), release.getPublishedAt());
+            glossary.add(found.glossary());
+            missingTexts += found.missing().size();
+            missing.addAll(found.missingTranslations());
+            localized.add(translated(change, found.texts(), language));
+        }
+        String summary = release.getSummary();
+        if (summary != null && !summary.isBlank()) {
+            String sourceLanguage = outputLanguageService.outputLanguage(release.getOrganizationId()).tag();
+            PublishedTranslation found = translationService.publishedForRelease(release.getOrganizationId(),
+                    release.getId(), sourceLanguage, language, Map.of(RELEASE_SUMMARY, summary), release.getPublishedAt());
+            glossary.add(found.glossary());
+            missingTexts += found.missing().size();
+            missing.addAll(found.missingTranslations());
+            summary = found.texts().get(RELEASE_SUMMARY);
+        }
+        return new Published(localized, summary, missingTexts, MissingTranslation.characters(missing), GlossaryUse.combine(glossary));
+    }
+
+    // The texts one audience's note uses: the summary fields, and that audience's own headline
+    // and narrative. Another audience's are not this note's, so none of them is looked for.
+    private static Map<String, String> textsFor(ChangeView change, String audienceCode) {
+        Map<String, String> texts = texts(change);
+        texts.keySet().removeIf(key -> (key.startsWith(NARRATIVE) || key.startsWith(HEADLINE))
+                && !key.equals(NARRATIVE + audienceCode) && !key.equals(HEADLINE + audienceCode));
+        return texts;
     }
 
     static Map<String, String> texts(ChangeView change) {
@@ -159,5 +260,14 @@ class ReleaseNoteWriter {
      * and what its translations did with the glossary.
      */
     record Localized(List<ChangeView> changes, String summary, TranslationState.Status status, GlossaryUse glossary) {
+    }
+
+    /**
+     * A published release's changes and summary in one note's language, how many of the
+     * note's texts had no answer and how long they are, and what the answers found did with
+     * the glossary.
+     */
+    record Published(List<ChangeView> changes, String summary, int missingTexts, int missingCharacters,
+                     GlossaryUse glossary) {
     }
 }

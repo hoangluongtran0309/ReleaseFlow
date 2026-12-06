@@ -102,7 +102,10 @@ compares every note, English and Vietnamese, byte for byte with the note Release
 wrote. When it fails, a pull request has changed what a note says or how it is laid out,
 and the failure shows the difference by release, audience, and language; or it has changed
 what ReleaseFlow sends DeepL, and the failure lists the texts DeepL never answered. Either
-is a regression unless the pull request means it. **The inputs, recorded answers, and
+is a regression unless the pull request means it. Beside it, `GoldenRevisionsIntegrationTest`
+renders dbvault v1.2.0's six Vietnamese notes again, as 1.1.0-rc.2 published them, and
+compares each with the revision 2 the workspace expects (ADR-0046), from
+`src/test/resources/golden/dbvault/1.4.0-revisions/`; it must ask DeepL nothing. **The inputs, recorded answers, and
 snapshots come from the dbvault workspace and are refreshed only from there:** never edit
 them by hand, and never update a snapshot to make the test pass. A note that changes on
 purpose is rendered again in the workspace, which generates a new package to replace the
@@ -120,19 +123,30 @@ npm run e2e
 It brings the stack up itself and checks the release pipeline, invitations, and every
 page, at 360 px in the light theme and 1440 px in the dark one, and **fails on any WCAG 2
 A/AA, 2.1 A/AA or 2.2 AA violation Axe can see**. The stack it starts reads the database
-and the master key from `.env` but never an AI or DeepL setting: it blanks every
+and the master key from `.env` but never an AI or DeepL setting: it blanks every AI
 provider, key, and model itself, as CI's `.env` has none, so a `.env` that names a
 provider cannot send the suite's changes to a paid service. For the same reason it never
 reuses an application that is already answering; stop that one first. Point it at an
 application already running with `RELEASEFLOW_E2E_BASE_URL`, whose settings are then its
-own: start it without a provider, and with `tests/e2e/compose.yaml` as well. A new or
+own: start it without an AI provider, and with `tests/e2e/compose.yaml` as well. A new or
 changed page keeps it green.
 
+DeepL is on in the suite's stack, and only ever reaches the stand-in. `tests/e2e/compose.yaml`
+sets `RELEASEFLOW_TRANSLATION_PROVIDER=deepl`, `RELEASEFLOW_DEEPL_API_KEY` to a key DeepL never
+issued, and `RELEASEFLOW_DEEPL_BASE_URL` to the stand-in, as written values that neither `.env`
+nor the shell can replace. Every DeepL call therefore goes to the stand-in, a real key never
+enters the stack, and the suite can neither reach DeepL nor spend its characters, whatever
+`.env` holds.
+
 The suite's one stand-in is `tests/e2e/provider-stand-in.mjs`, which `tests/e2e/compose.yaml`
-runs beside the stack and points `RELEASEFLOW_JIRA_API_BASE_URL` and
-`RELEASEFLOW_GITHUB_API_BASE_URL` at. It answers a Jira project and an open issue, and
-accepts a GitHub token, so a change can link an issue that is still open; it never answers
-for anything else.
+runs beside the stack and points `RELEASEFLOW_JIRA_API_BASE_URL`,
+`RELEASEFLOW_GITHUB_API_BASE_URL`, `RELEASEFLOW_LINEAR_API_BASE_URL`, and
+`RELEASEFLOW_DEEPL_BASE_URL` at. It answers a Jira project and an open issue, accepts a GitHub
+token, confirms a Linear team, and translates for DeepL: it lists English and Vietnamese
+for glossaries, creates a glossary and replaces its dictionary, and translates each sentence
+by starting it with "(đã dịch)", except that a text holding "kept in English" comes back as
+sent when a glossary goes with it, so the suite can see a text DeepL answered in the source
+language. It never answers for anything else.
 
 ## Documentation
 
@@ -304,7 +318,24 @@ them weekly).
   as in the Docker build, it switches to the `.tar.gz`, which no single checksum
   matches.) `mvnw` tries the jar's download once, so the workflows that run it keep
   the jar in an Actions cache keyed on `wrapperSha256Sum`; a restored jar is still
-  checked before it runs.
+  checked before it runs. A run that cannot read that cache downloads the jar, so
+  `scripts/ci/maven-wrapper-ready.sh` starts the wrapper up to five times before the
+  first Maven step, pausing 10, 20, 40, and 60 s between attempts so a short Maven
+  Central outage is outlasted, and the Dockerfile's build stage does the same before
+  resolving dependencies (#128). Each retry runs with `MVNW_VERBOSE=true`, for that
+  command only, so the log shows the download and why it failed. CI's browser suite
+  and the Container job build the image with Docker Buildx and GitHub's layer cache
+  (scope `releaseflow-image`, shared by both), so the build stage reaches Maven Central
+  only when the POM or the wrapper changes or the cache is evicted; the suite then
+  starts the stack with `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright
+  run Compose with `--no-build`. A release builds its image without that cache, with
+  the retry.
+- "Failed to validate Maven wrapper SHA-256, your Maven wrapper might be compromised"
+  after a fresh checkout almost always means the download failed: `mvnw` deletes a
+  failed download and then checks a file that is no longer there. Run `./mvnw --version`
+  again. If `.mvn/wrapper/maven-wrapper.jar` exists and `sha256sum` of it still differs
+  from `wrapperSha256Sum`, that is a real mismatch: delete the jar and compare a fresh
+  download with the checksum Maven Central publishes before trusting either.
 
 `maven-enforcer-plugin` runs these rules at the start of every build, so
 `./mvnw verify` reports a violation before anything compiles.

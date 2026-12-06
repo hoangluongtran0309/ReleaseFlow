@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.change;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.hoangluongtran0309.releaseflow.category.CategoryGroup;
 import com.hoangluongtran0309.releaseflow.jira.LinkedIssue;
 import com.hoangluongtran0309.releaseflow.category.CategoryRef;
@@ -58,7 +59,9 @@ public record ChangeView(
         UUID sourceId,
         ChangeOrigin origin,
         SourceType sourceType,
-        ChangeExclusion exclusion
+        ChangeExclusion exclusion,
+        // Where the change went (ADR-0041, amended 2026-11-30): release, folds, and shippedWith.
+        @JsonUnwrapped ChangePlacement placement
 ) {
 
     // An issue key as Jira and Linear print it, read from the address of the issue.
@@ -71,6 +74,7 @@ public record ChangeView(
                 ? Map.of()
                 : Collections.unmodifiableMap(new TreeMap<>(audienceNarrativeDetails));
         linkedIssues = linkedIssues == null ? List.of() : List.copyOf(linkedIssues);
+        placement = placement == null ? ChangePlacement.NONE : placement;
     }
 
     /**
@@ -101,7 +105,17 @@ public record ChangeView(
                 mergedAt, url, category, categoryName, categoryGroup, breaking, security, needsReview, reasons,
                 classificationSource, aiStatus, aiModel, aiFailure, aiEligible, reviewedBy, reviewerName, reviewedAt,
                 processingStatus, changedFileStatus, linkedContextStatus, linkedIssues, changedFiles, reviewTriggers, summary, language, aiProvider,
-                narratives, summaryEditorName, summaryEditedAt, context, sourceId, origin, sourceType, exclusion);
+                narratives, summaryEditorName, summaryEditedAt, context, sourceId, origin, sourceType, exclusion, placement);
+    }
+
+    /** The same change, with where it went. */
+    public ChangeView withPlacement(ChangePlacement where) {
+        return new ChangeView(id, pullRequestNumber, title, description, authorLogin, labels, targetBranch, mergeCommitSha,
+                mergedAt, url, category, categoryName, categoryGroup, breaking, security, needsReview, reasons,
+                classificationSource, aiStatus, aiModel, aiFailure, aiEligible, reviewedBy, reviewerName, reviewedAt,
+                processingStatus, changedFileStatus, linkedContextStatus, linkedIssues, changedFiles, reviewTriggers,
+                neutralSummary, contentLanguage, aiProvider, audienceNarrativeDetails, summaryEditorName, summaryEditedAt,
+                context, sourceId, origin, sourceType, exclusion, where);
     }
 
     /**
@@ -189,7 +203,8 @@ public record ChangeView(
                 change.getSourceId(),
                 change.getOrigin(),
                 change.getSourceType(),
-                change.getExclusion()
+                change.getExclusion(),
+                ChangePlacement.NONE
         );
     }
 }

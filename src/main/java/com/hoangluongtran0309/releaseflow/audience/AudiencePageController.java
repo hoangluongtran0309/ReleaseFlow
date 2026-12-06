@@ -76,7 +76,7 @@ public class AudiencePageController {
             return render(principal, null, model, response);
         }
         try {
-            AudienceView audience = audienceService.create(principal.organizationId(), request);
+            AudienceView audience = audienceService.create(principal, request);
             UiNotice.flash(redirect, UiNotice.success("ui.audiences.saved"));
             return "redirect:/audiences/" + audience.id();
         } catch (InvalidAudienceTemplateException exception) {
@@ -108,7 +108,7 @@ public class AudiencePageController {
             return render(principal, audienceId, model, response);
         }
         try {
-            audienceService.update(principal.organizationId(), audienceId, request);
+            audienceService.update(principal, audienceId, request);
             UiNotice.flash(redirect, UiNotice.success("ui.audiences.saved"));
             return "redirect:/audiences/" + audienceId;
         } catch (InvalidAudienceTemplateException exception) {
@@ -127,7 +127,7 @@ public class AudiencePageController {
             HttpServletResponse response
     ) {
         try {
-            audienceService.delete(principal.organizationId(), audienceId);
+            audienceService.delete(principal, audienceId);
             UiNotice.flash(redirect, UiNotice.success("ui.audiences.deleted"));
             return "redirect:/audiences";
         } catch (AudienceConflictException exception) {
@@ -178,7 +178,7 @@ public class AudiencePageController {
             HttpServletResponse response
     ) {
         try {
-            audienceService.resetToPreset(principal.organizationId(), audienceId);
+            audienceService.resetToPreset(principal, audienceId);
             UiNotice.flash(redirect, UiNotice.success("ui.audiences.reset"));
             return "redirect:/audiences/" + audienceId;
         } catch (AudienceConflictException exception) {
@@ -198,7 +198,7 @@ public class AudiencePageController {
             HttpServletResponse response
     ) {
         try {
-            audienceService.updateTemplate(principal.organizationId(), audienceId, language, request.getTemplateBody(),
+            audienceService.updateTemplate(principal, audienceId, language, request.getTemplateBody(),
                     request.getFooterTemplateBody());
             UiNotice.flash(redirect, UiNotice.success("ui.audiences.templateSaved"));
             return "redirect:/audiences/" + audienceId + "#language-templates";

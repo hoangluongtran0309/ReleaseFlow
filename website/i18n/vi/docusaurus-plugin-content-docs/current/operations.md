@@ -33,7 +33,7 @@ Bốn số liệu trả lời các câu hỏi vận hành, và mọi label đề
 | `releaseflow_classification_completed_total` | `needs_human_review` | Bao nhiêu thay đổi đã được phân loại, và bao nhiêu trong số đó vẫn cần một người |
 | `releaseflow_classification_collect_to_complete_seconds` | — | Một thay đổi chờ bao lâu từ lúc đến tới lúc được phân loại |
 | `releaseflow_classification_provider_requests_total` | `provider`, `outcome` | AI từ chối hoặc trả về thứ không đọc được thường xuyên tới mức nào |
-| `releaseflow_automation_action_executions_total` | `trigger`, `outcome` | Các lần gửi kết thúc ra sao, với không rõ kết quả được tách riêng khỏi thất bại |
+| `releaseflow_automation_action_executions_total` | `trigger`, `outcome` | Các lần gửi kết thúc ra sao, với không rõ kết quả được tách riêng khỏi thất bại; `trigger` là `release_published`, `manual`, `scheduled_cron`, `upcoming_release_reminder`, `external_webhook` hoặc `correction` |
 
 **Không label nào mang Organization, Project, release, quy tắc, lần chạy, action, model, tham
 chiếu bên ngoài hay nội dung lỗi.** Số liệu là góc nhìn trên toàn hệ thống triển khai; một câu hỏi
@@ -68,22 +68,39 @@ những thứ dưới đây, và ReleaseFlow không tự cung cấp thứ nào t
 ```bash
 RELEASEFLOW_PUBLIC_BASE_URL=https://releaseflow.example.com
 RELEASEFLOW_SESSION_COOKIE_SECURE=true
-SERVER_FORWARD_HEADERS_STRATEGY=native
+SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=web-server
 ```
 
-Biến cuối cùng là cấu hình của chính Spring Boot: nó cho ứng dụng đọc `X-Forwarded-Proto` và
-`X-Forwarded-Host` của proxy. Thiếu nó, sau một proxy kết thúc TLS, các redirect như redirect
-tới trang đăng nhập sẽ trỏ về `http://`, và cookie ngôn ngữ giao diện cùng cookie ghi nhớ
-Project không được đánh dấu `Secure`. Tomcat nhúng chỉ chấp nhận các header này từ địa chỉ nội
-bộ và loopback; proxy đặt ở nơi khác được khai báo bằng `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES`.
-Cả hai file Compose đều không chuyển tiếp các biến này, nên nếu dựa trên một file Compose, thêm
-chúng vào `environment` của service `app`.
+Cấu hình proxy ghi đè `X-Forwarded-Proto` và `X-Forwarded-Host` bằng giao thức và tên
+máy chủ công khai. Tomcat dùng chúng để đánh dấu cookie là `Secure` và cho mọi địa chỉ
+tuyệt đối nó tạo ra. Redirect là tương đối, nên trình duyệt hiểu chúng theo địa chỉ công
+khai. Triển khai ReleaseFlow tại đường dẫn gốc của địa chỉ này: ReleaseFlow không hỗ trợ
+triển khai dưới một đường dẫn con bằng `X-Forwarded-Prefix`.
+
+Theo mặc định, Tomcat tin cậy proxy ở địa chỉ mạng riêng và loopback. Nếu proxy chạy
+ở nơi khác, cấu hình `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` cho địa chỉ của proxy.
+Với Compose, thêm biến cấu hình forwarded header vào `environment` của service `app`.
+Biến cũ `SERVER_FORWARD_HEADERS_STRATEGY` đã bị deprecated nhưng vẫn hoạt động và không ghi
+cảnh báo nào vào log, nên hãy chuyển sang tên mới ngay: bỏ biến cũ trước khi đặt biến thay
+thế, vì ứng dụng dừng khi khởi động nếu cả hai biến cùng được đặt.
 
 **Những gì internet truy cập được.** Nhà cung cấp cần `/webhooks/`, và người đọc ẩn danh cần
 `/changelog/` nếu bạn publish changelog công khai. Người trong nhóm cần phần còn lại, phần này có
 thể nằm sau VPN hoặc danh sách IP cho phép. Sau khi Organization của bạn đã được tạo, chặn
 `/register` và `POST /api/registrations` ở proxy, vì [đăng ký luôn mở](workspace.md#registration).
 Không bao giờ định tuyến cổng quản trị qua proxy.
+
+**Bộ nhớ đệm.** Các trang và API trả lời `Cache-Control: no-store`; đừng bao giờ cache chúng ở
+proxy, dù mặc định của proxy là gì. Changelog công khai tự đặt thời hạn của nó, năm phút cho các
+trang và một ngày cho một bản sửa trước đó, và một bộ nhớ đệm phía trước có thể giữ chúng chừng ấy.
+Mỗi stylesheet, script và hình ảnh mà một trang liên kết nằm dưới `/css/`, `/js/`, `/svg/` hoặc
+`/webjars/` ở một URL mang hash nội dung của nó, như `/css/application-3f2a….css`, và trả lời
+`Cache-Control: max-age=31536000, public, immutable`: proxy hay CDN có thể giữ nó bao lâu tùy ý,
+vì một tệp đã đổi sẽ có URL mới. Hãy chuyển `Cache-Control` đi đúng như ReleaseFlow gửi. Cùng
+đường dẫn đó mà không có hash vẫn trả lời, với `no-store`, và một trang được cache trước khi nâng
+cấp, nêu một hash mà phiên bản mới không còn, cũng vậy: nó nhận tệp hiện tại, nên một trang đã
+cache không bao giờ mất kiểu dáng. Một dấu gạch chéo ở cuối trả lời như chính đường dẫn đó khi
+không có nó, như trước nay vẫn vậy; mọi thứ khác dưới các đường dẫn đó là `404`.
 
 **Webhook.** ReleaseFlow cũng không giới hạn tần suất yêu cầu đến: một request webhook chỉ bị
 giới hạn bởi giới hạn body 1 MiB, được kiểm tra trước tiên. Một lần gửi bị từ chối tới đường dẫn

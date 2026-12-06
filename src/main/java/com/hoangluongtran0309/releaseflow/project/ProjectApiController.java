@@ -84,7 +84,7 @@ public class ProjectApiController {
             @PathVariable UUID projectId,
             @Valid @RequestBody IntegrationSourceRequest request
     ) {
-        IntegrationSourceCreated created = sourceService.create(principal.organizationId(), projectId, request);
+        IntegrationSourceCreated created = sourceService.create(principal, projectId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
                 .body(created);
@@ -97,7 +97,7 @@ public class ProjectApiController {
             @PathVariable UUID sourceId,
             @Valid @RequestBody SourceTokenRequest request
     ) {
-        sourceService.replaceToken(principal.organizationId(), projectId, sourceId, request);
+        sourceService.replaceToken(principal, projectId, sourceId, request);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
@@ -108,7 +108,7 @@ public class ProjectApiController {
             @PathVariable UUID projectId,
             @PathVariable UUID sourceId
     ) {
-        return sourceService.disconnect(principal.organizationId(), principal.userId(), projectId, sourceId);
+        return sourceService.disconnect(principal, projectId, sourceId);
     }
 
     // A generated secret for the new webhook path is in this response only.
@@ -121,7 +121,7 @@ public class ProjectApiController {
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(sourceService.reconnect(principal.organizationId(), projectId, sourceId, request));
+                .body(sourceService.reconnect(principal, projectId, sourceId, request));
     }
 
     // GitHub and GitLab: ReleaseFlow generates the new secret, shown in this response only.
@@ -133,7 +133,7 @@ public class ProjectApiController {
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(sourceService.generateSecret(principal.organizationId(), projectId, sourceId));
+                .body(sourceService.generateSecret(principal, projectId, sourceId));
     }
 
     // Linear, or a signed GitLab source: the provider made the secret, so it is never echoed.
@@ -144,7 +144,7 @@ public class ProjectApiController {
             @PathVariable UUID sourceId,
             @Valid @RequestBody WebhookSecretRequest request
     ) {
-        sourceService.replaceSecret(principal.organizationId(), projectId, sourceId, request);
+        sourceService.replaceSecret(principal, projectId, sourceId, request);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 }

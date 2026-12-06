@@ -90,7 +90,7 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         DEEPL.reset();
-        jdbcTemplate.execute("TRUNCATE public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM glossary_syncs");
         jdbcTemplate.update("DELETE FROM translation_glossaries");
         jdbcTemplate.update("DELETE FROM glossary_kept_terms");
@@ -375,6 +375,8 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
         keep(owner, "console").andExpect(status().isCreated());
         UUID projectId = createProject(owner);
         summarizedChange(owner, projectId, 1, "The console is faster.");
+        // The second job uses the first job's answer under the empty glossary version.
+        summarizedChange(owner, projectId, 2, "The console is faster.");
         UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", null);
         approve(owner, projectId, releaseId);
 
@@ -422,9 +424,24 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
         mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
                 .andExpect(jsonPath("$.glossaries[0].status").value("NOT_APPLIED"))
                 .andExpect(jsonPath("$.glossaries[0].reason").value("glossary_sync_failed"));
+        int texts = viTexts();
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.glossaries[0].texts").value(texts))
+                .andExpect(jsonPath("$.glossaries[0].textsWithoutGlossary").value(texts));
+        // Every text went without the glossary, so a retry sends each distinct one again, counted
+        // as an edit counts it; counting sends nothing.
+        int requests = DEEPL.requests().size();
         mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
                 .andExpect(content().string(containsString("The glossary could not be synced to DeepL.")))
-                .andExpect(content().string(containsString("Retry translations to try the glossary again.")));
+                .andExpect(content().string(containsString("Retry translations to try the glossary again.")))
+                .andExpect(content().string(containsString("id=\"glossary-retry\"")))
+                .andExpect(content().string(containsString("Retrying sends " + number(distinctViCharacters(), "en")
+                        + " characters to DeepL")))
+                .andExpect(content().string(not(containsString("id=\"glossary-fallback-advice\""))));
+        mockMvc.perform(get(releasePage(projectId, releaseId)).param("lang", "vi").session(owner.session()))
+                .andExpect(content().string(containsString("Chạy lại sẽ gửi " + number(distinctViCharacters(), "vi")
+                        + " ký tự tới DeepL")));
+        assertThat(DEEPL.requests()).as("counting sends nothing").hasSize(requests);
         mockMvc.perform(get("/glossary").session(owner.session()))
                 .andExpect(content().string(containsString("Sync failed")))
                 .andExpect(content().string(containsString(TranslationException.UNAVAILABLE)));
@@ -492,7 +509,8 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.notes[?(@.language == 'vi')].content")
                         .value(everyItem(containsString(DeepLStub.VIETNAMESE_MARKER + "The console lists every backup."))));
         mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
-                .andExpect(content().string(containsString("With the glossary DeepL answered in the source language")));
+                .andExpect(content().string(containsString(
+                        "1 text was translated without it: with the glossary, DeepL answered in the source language.")));
         // A text of fewer than three words left to translate cannot be judged, so only the long one was refused.
         assertThat(jdbcTemplate.queryForList("SELECT translated_text FROM translation_cache", String.class))
                 .as("the refused answer is not cached")
@@ -508,6 +526,88 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
                 .containsExactly(TranslationException.UNTRANSLATED);
         mockMvc.perform(get(releaseApi(projectId, releaseId) + "/notes").session(owner.session()))
                 .andExpect(jsonPath("$[?(@.language == 'vi')].translationStatus").value(everyItem(is("FAILED"))));
+    }
+
+    // ADR-0036, amended 2026-11-30 (#126, dbvault finding 42): one text that fell back does not
+    // read as a language that never used the glossary, and the page does not offer a retry for it.
+    @Test
+    void aLanguageWhereOneTextFellBackSaysHowManyUsedTheGlossary() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        keep(owner, "console").andExpect(status().isCreated());
+        UUID projectId = createProject(owner);
+        summarizedChange(owner, projectId, 1, "The console lists every backup.");
+        summarizedChange(owner, projectId, 2, "Console speedups.");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", "Console fixes");
+        approve(owner, projectId, releaseId);
+        DEEPL.answerUntranslatedWithGlossary();
+        syncAndTranslate();
+
+        // Only the long text can be judged, so it alone went without the glossary.
+        assertThat(jdbcTemplate.queryForList("SELECT glossary_texts_without FROM translation_jobs "
+                + "WHERE target_language = 'vi' ORDER BY glossary_texts_without", Integer.class)).containsExactly(0, 0, 1);
+        int texts = viTexts();
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.glossaries[0].status").value("NOT_APPLIED"))
+                .andExpect(jsonPath("$.glossaries[0].reason").value("glossary_answer_untranslated"))
+                .andExpect(jsonPath("$.glossaries[0].texts").value(texts))
+                .andExpect(jsonPath("$.glossaries[0].textsWithoutGlossary").value(1))
+                .andExpect(jsonPath("$.notes[?(@.language == 'vi')].glossaryTexts").value(everyItem(is(texts))))
+                .andExpect(jsonPath("$.notes[?(@.language == 'vi')].glossaryTextsWithoutGlossary").value(everyItem(is(1))));
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(content().string(containsString("Applied to %d of %d texts".formatted(texts - 1, texts))))
+                .andExpect(content().string(containsString(
+                        "1 text was translated without it: with the glossary, DeepL answered in the source language.")))
+                .andExpect(content().string(containsString("id=\"glossary-fallback-advice\"")))
+                .andExpect(content().string(containsString("Retrying would send those texts to DeepL with the glossary again")))
+                .andExpect(content().string(not(containsString("Retry translations to try the glossary again."))))
+                .andExpect(content().string(not(containsString("id=\"glossary-retry\""))));
+        mockMvc.perform(get(releasePage(projectId, releaseId)).param("lang", "vi").session(owner.session()))
+                .andExpect(content().string(containsString("Đã áp dụng cho %d trên %d đoạn văn bản".formatted(texts - 1, texts))))
+                .andExpect(content().string(containsString("1 đoạn văn bản được dịch không dùng bảng thuật ngữ")))
+                .andExpect(content().string(not(containsString("Vui lòng chạy lại bản dịch để thử lại bảng thuật ngữ."))));
+
+        // A note written before V44 has no counts and reads as it always has.
+        jdbcTemplate.update("UPDATE release_audience_notes SET glossary_texts = NULL, glossary_texts_without = NULL");
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.glossaries[0].texts").doesNotExist());
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(content().string(containsString("With the glossary DeepL answered in the source language")))
+                .andExpect(content().string(containsString("Not applied")))
+                .andExpect(content().string(not(containsString("Applied to"))));
+        jdbcTemplate.update("UPDATE release_audience_notes SET glossary_texts = ?, glossary_texts_without = 1 "
+                + "WHERE language = 'vi'", texts);
+
+        // Published, the note keeps its counts, and the page offers nothing to retry.
+        action(owner, projectId, releaseId, "publish").andExpect(status().isOk());
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(content().string(containsString("Applied to %d of %d texts".formatted(texts - 1, texts))))
+                .andExpect(content().string(not(containsString("id=\"glossary-fallback-advice\""))));
+        mockMvc.perform(get(releaseApi(projectId, releaseId) + "/notes/{noteId}/revisions", firstViNote(releaseId))
+                        .session(owner.session()))
+                .andExpect(jsonPath("$[0].glossaryTexts").value(texts))
+                .andExpect(jsonPath("$[0].glossaryTextsWithoutGlossary").value(1));
+    }
+
+    @Test
+    void aLanguageWhereEveryTextUsedTheGlossaryReadsAsBefore() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        keep(owner, "console").andExpect(status().isCreated());
+        UUID projectId = createProject(owner);
+        summarizedChange(owner, projectId, 1, "The console lists every backup.");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", null);
+        approve(owner, projectId, releaseId);
+        syncAndTranslate();
+
+        int texts = viTexts();
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.glossaries[0].status").value("APPLIED"))
+                .andExpect(jsonPath("$.glossaries[0].texts").value(texts))
+                .andExpect(jsonPath("$.glossaries[0].textsWithoutGlossary").value(0));
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(content().string(containsString("Sent with every translation")))
+                .andExpect(content().string(not(containsString("Applied to"))))
+                .andExpect(content().string(not(containsString("id=\"glossary-fallback-advice\""))))
+                .andExpect(content().string(not(containsString("id=\"glossary-retry\""))));
     }
 
     // ADR-0040: with a glossary DeepL uppercases placeholders. The note shows them as the change
@@ -677,6 +777,28 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     // A note escapes "<" in a change's text, so a placeholder reads as written in Markdown.
+    // Every field of the Vietnamese jobs: a text is one field, counted once per job that holds it.
+    private int viTexts() {
+        return jdbcTemplate.queryForObject("SELECT coalesce(sum((SELECT count(*) FROM jsonb_object_keys(input))), 0) "
+                + "FROM translation_jobs WHERE target_language = 'vi'", Integer.class);
+    }
+
+    // The characters of each distinct Vietnamese text once, as an edit's preview counts them.
+    private int distinctViCharacters() {
+        return jdbcTemplate.queryForObject("SELECT coalesce(sum(char_length(value)), 0) FROM (SELECT DISTINCT value "
+                + "FROM translation_jobs, jsonb_each_text(input) WHERE target_language = 'vi') texts", Integer.class);
+    }
+
+    // A count as the page writes it in that interface language.
+    private static String number(int value, String language) {
+        return java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(value);
+    }
+
+    private UUID firstViNote(UUID releaseId) {
+        return jdbcTemplate.queryForObject("SELECT id FROM release_audience_notes WHERE release_id = ? AND language = 'vi' "
+                + "ORDER BY audience_code LIMIT 1", UUID.class, releaseId);
+    }
+
     private static String markdown(String text) {
         return text.replace("<", "\\<");
     }

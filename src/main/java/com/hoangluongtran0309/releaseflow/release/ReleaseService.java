@@ -1,6 +1,5 @@
 package com.hoangluongtran0309.releaseflow.release;
 
-import com.hoangluongtran0309.releaseflow.account.AppUserRole;
 import com.hoangluongtran0309.releaseflow.account.OutputLanguageService;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
@@ -8,10 +7,14 @@ import com.hoangluongtran0309.releaseflow.audience.AudienceTemplateRenderExcepti
 import com.hoangluongtran0309.releaseflow.audience.AudienceView;
 import com.hoangluongtran0309.releaseflow.audience.ReleaseLanguageService;
 import com.hoangluongtran0309.releaseflow.audience.ReleaseLinks;
+import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeExcludedException;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionRequest;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionService;
 import com.hoangluongtran0309.releaseflow.change.ChangeFoldingService;
+import com.hoangluongtran0309.releaseflow.change.ChangePlacement;
+import com.hoangluongtran0309.releaseflow.change.ChangePlacements;
+import com.hoangluongtran0309.releaseflow.change.ChangeProcessingException;
 import com.hoangluongtran0309.releaseflow.change.ChangeInboxService;
 import com.hoangluongtran0309.releaseflow.change.ChangeNotFoundException;
 import com.hoangluongtran0309.releaseflow.change.ChangeReviewRequest;
@@ -30,7 +33,6 @@ import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -43,6 +45,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -82,12 +85,15 @@ public class ReleaseService {
     private final ReleaseChangeRepository releaseChangeRepository;
     private final ReleaseChangeReviewRepository reviewRepository;
     private final AudienceReleaseNoteRepository noteRepository;
+    private final ReleaseNoteRevisions noteRevisions;
+    private final PublicationActionPreview publicationPreview;
     private final LegacyReleaseNoteRepository legacyNoteRepository;
     private final ReleaseLinkedIssueRepository linkedIssueRepository;
     private final LinkedIssueReadRepository linkedIssueReadRepository;
     private final ReleaseFoldDecisionRepository foldDecisionRepository;
     private final MissingNarratives missingNarratives;
     private final ChangeFoldingService changeFoldingService;
+    private final ChangePlacements changePlacements;
     private final ChangeExclusionService changeExclusionService;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher events;
@@ -107,12 +113,15 @@ public class ReleaseService {
             ReleaseChangeRepository releaseChangeRepository,
             ReleaseChangeReviewRepository reviewRepository,
             AudienceReleaseNoteRepository noteRepository,
+            ReleaseNoteRevisions noteRevisions,
+            PublicationActionPreview publicationPreview,
             LegacyReleaseNoteRepository legacyNoteRepository,
             ReleaseLinkedIssueRepository linkedIssueRepository,
             LinkedIssueReadRepository linkedIssueReadRepository,
             ReleaseFoldDecisionRepository foldDecisionRepository,
             MissingNarratives missingNarratives,
             ChangeFoldingService changeFoldingService,
+            ChangePlacements changePlacements,
             ChangeExclusionService changeExclusionService,
             ObjectMapper objectMapper,
             ApplicationEventPublisher events,
@@ -131,12 +140,15 @@ public class ReleaseService {
         this.releaseChangeRepository = releaseChangeRepository;
         this.reviewRepository = reviewRepository;
         this.noteRepository = noteRepository;
+        this.noteRevisions = noteRevisions;
+        this.publicationPreview = publicationPreview;
         this.legacyNoteRepository = legacyNoteRepository;
         this.linkedIssueRepository = linkedIssueRepository;
         this.linkedIssueReadRepository = linkedIssueReadRepository;
         this.foldDecisionRepository = foldDecisionRepository;
         this.missingNarratives = missingNarratives;
         this.changeFoldingService = changeFoldingService;
+        this.changePlacements = changePlacements;
         this.changeExclusionService = changeExclusionService;
         this.objectMapper = objectMapper;
         this.events = events;
@@ -244,9 +256,15 @@ public class ReleaseService {
     }
 
     @Transactional
-    ReleaseView edit(UUID organizationId, UUID projectId, UUID releaseId, ReleaseRequest request) {
+    ReleaseView edit(ReleaseFlowPrincipal editor, UUID projectId, UUID releaseId, ReleaseRequest request) {
+        UUID organizationId = editor.organizationId();
+        // The release is locked first, as every write to it is (#119, #122): a publication, an
+        // approval, or a run created meanwhile is decided before or after this edit, never during.
         Release release = lock(organizationId, projectId, releaseId);
-        release.requireDraft();
+        release.requireUnpublished();
+        if (release.getStatus() != ReleaseStatus.DRAFT) {
+            return editAfterDraft(editor, release, request);
+        }
         if (releaseRepository.existsByOrganizationIdAndProjectIdAndVersionIgnoreCaseAndIdNot(
                 organizationId,
                 projectId,
@@ -273,6 +291,98 @@ public class ReleaseService {
         return view(release, includedChanges(release));
     }
 
+    /**
+     * A release in review or approved changes its summary and upgrade guide link only
+     * (ADR-0047). Every member who may approve may make the edit, which grants nothing new: any
+     * member can already return a release to draft, edit it, and approve it again. Once
+     * approved, the notes that follow their templates are rendered again, and an edit that
+     * would translate more than its new summary is held until the caller echoes the cost.
+     */
+    private ReleaseView editAfterDraft(ReleaseFlowPrincipal editor, Release release, ReleaseRequest request) {
+        boolean versionChanged = !release.getVersion().equals(request.getVersion());
+        boolean previousChanged = request.previousReleaseIdGiven()
+                && !Objects.equals(request.getPreviousReleaseId(), release.getPreviousReleaseId());
+        if (versionChanged || previousChanged) {
+            throw new ReleaseStatusException("error.release_status_conflict.notDraft");
+        }
+        String upgradeGuideUrl = request.upgradeGuideUrlGiven()
+                ? ReleaseLinkBuilder.validatedUpgradeGuideUrl(request.getUpgradeGuideUrl())
+                : release.getUpgradeGuideUrl();
+        String summary = request.getSummary();
+        if (Objects.equals(summary, release.getSummary()) && Objects.equals(upgradeGuideUrl, release.getUpgradeGuideUrl())) {
+            return view(release, includedChanges(release));
+        }
+        Instant now = clock.instant();
+        List<ChangeView> changes = includedChanges(release);
+        if (release.getStatus() == ReleaseStatus.APPROVED) {
+            requireRetranslationConfirmed(release, summary, changes, request.getRetranslationCharacters());
+        }
+        release.editText(summary, upgradeGuideUrl, editor.userId(), editor.displayName(), now);
+        releaseRepository.flush();
+        if (release.getStatus() == ReleaseStatus.APPROVED) {
+            rerenderNotes(release, changes, null, false, now);
+        }
+        return view(release, changes);
+    }
+
+    /**
+     * An approved edit sends the new summary's characters, once per language, and nothing else,
+     * unless the Project context or a glossary changed since approval. Then rendering the notes
+     * again translates the release's other texts as well, and the edit goes ahead only when the
+     * caller echoes what that costs, counted now (ADR-0047, amended 2026-11-23).
+     */
+    private void requireRetranslationConfirmed(Release release, String summary, List<ChangeView> changes,
+                                               Integer confirmed) {
+        // Without a provider every count is nothing, and nothing is held.
+        List<AudienceReleaseNote> notes = notes(release);
+        Set<String> untranslated = untranslated(release, notes);
+        int total = 0;
+        boolean retranslates = false;
+        List<String> languages = new ArrayList<>();
+        for (String language : notes.stream().filter(AudienceReleaseNote::isAutoRerender)
+                .map(AudienceReleaseNote::getLanguage).distinct().sorted().toList()) {
+            ReleaseNoteWriter.Characters characters = noteWriter.charactersToSend(release, summary, changes, language,
+                    untranslated);
+            if (characters.total() > 0) {
+                languages.add(language);
+            }
+            total += characters.total();
+            retranslates |= characters.retranslatesChanges();
+        }
+        if (retranslates && (confirmed == null || confirmed != total)) {
+            throw new ReleaseEditTranslationException(total, languages);
+        }
+    }
+
+    /**
+     * The characters Retry translations would send for this approved release, counted as an
+     * edit's are and sending nothing (ADR-0036, amended 2026-11-30). The page asks a person to
+     * confirm them before a retry it offers for a glossary that could not be synced.
+     */
+    @Transactional(readOnly = true)
+    int retryCharacters(UUID organizationId, UUID projectId, UUID releaseId) {
+        Release release = find(organizationId, projectId, releaseId);
+        if (release.getStatus() != ReleaseStatus.APPROVED) {
+            return 0;
+        }
+        List<ChangeView> changes = includedChanges(release);
+        List<AudienceReleaseNote> notes = notes(release);
+        Set<String> untranslated = untranslated(release, notes);
+        int total = 0;
+        for (String language : notes.stream().filter(AudienceReleaseNote::isAutoRerender)
+                .map(AudienceReleaseNote::getLanguage).distinct().sorted().toList()) {
+            total += noteWriter.charactersToRetry(release, changes, language, untranslated);
+        }
+        return total;
+    }
+
+    // A note written before its audience was retired still needs that audience's narratives.
+    private Set<String> untranslated(Release release, List<AudienceReleaseNote> notes) {
+        Set<String> untranslated = new HashSet<>(audienceService.retiredCodes(release.getOrganizationId()));
+        notes.forEach(note -> untranslated.remove(note.getAudienceCode()));
+        return untranslated;
+    }
+
     @Transactional
     ReleaseView schedule(UUID organizationId, UUID projectId, UUID releaseId, ReleaseScheduleRequest request) {
         Release release = lock(organizationId, projectId, releaseId);
@@ -294,20 +404,45 @@ public class ReleaseService {
     List<ChangeView> availableChanges(UUID organizationId, UUID projectId, UUID releaseId) {
         find(organizationId, projectId, releaseId);
         Set<UUID> inAnyRelease = membership(organizationId, projectId).keySet();
-        return changeService.releasableChanges(organizationId, projectId).stream()
+        return changePlacements.place(organizationId, projectId, changeService.releasableChanges(organizationId, projectId)
+                .stream()
                 .filter(change -> !inAnyRelease.contains(change.id()))
-                .toList();
+                .toList());
+    }
+
+    /** What adding changes did: the release, and the tracker changes all available left out. */
+    record AddedChanges(ReleaseView release, List<ChangeView> leftOut) {
     }
 
     @Transactional
     ReleaseView addChanges(UUID organizationId, UUID projectId, UUID releaseId, ReleaseChangesRequest request) {
+        return addChangesReporting(organizationId, projectId, releaseId, request).release();
+    }
+
+    /**
+     * Adds changes to a draft. All available leaves out a tracker change whose work already
+     * shipped with a published code change, unless a code change in this release, or among those
+     * being added, also holds it (ADR-0041, amended 2026-11-30); those stay available.
+     */
+    @Transactional
+    AddedChanges addChangesReporting(UUID organizationId, UUID projectId, UUID releaseId, ReleaseChangesRequest request) {
         Release release = lock(organizationId, projectId, releaseId);
         release.requireDraft();
         Map<UUID, UUID> membership = membership(organizationId, projectId);
 
         List<ChangeView> candidates;
+        List<ChangeView> leftOut = List.of();
         if (request.isAllAvailable()) {
-            candidates = changeService.releasableChanges(organizationId, projectId);
+            List<ChangeView> available = changePlacements.place(organizationId, projectId,
+                    changeService.releasableChanges(organizationId, projectId).stream()
+                            .filter(change -> !membership.containsKey(change.id()))
+                            .toList());
+            List<ChangeView> codeHere = new ArrayList<>(includedChanges(release));
+            codeHere.addAll(available);
+            codeHere.removeIf(ReleaseService::isTracker);
+            leftOut = shippedElsewhere(organizationId, projectId, available, codeHere);
+            Set<UUID> leaving = leftOut.stream().map(ChangeView::id).collect(Collectors.toSet());
+            candidates = available.stream().filter(change -> !leaving.contains(change.id())).toList();
         } else {
             Set<UUID> ids = new LinkedHashSet<>(request.getChangeIds());
             candidates = changeService.changes(organizationId, projectId, ids);
@@ -342,7 +477,39 @@ public class ReleaseService {
         if (!additions.isEmpty()) {
             release.touch(now);
         }
-        return view(release, includedChanges(release));
+        return new AddedChanges(view(release, includedChanges(release)), leftOut);
+    }
+
+    // The available tracker changes whose work shipped, and that no code change here also holds.
+    private List<ChangeView> shippedElsewhere(UUID organizationId, UUID projectId, List<ChangeView> available,
+                                              List<ChangeView> codeHere) {
+        List<ChangeView> shipped = available.stream()
+                .filter(ReleaseService::isTracker)
+                .filter(change -> change.placement().shipped())
+                .toList();
+        if (shipped.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = new ArrayList<>(shipped.stream().map(ChangeView::id).toList());
+        ids.addAll(codeHere.stream().map(ChangeView::id).toList());
+        List<ChangeFoldingService.ConfirmedDuplicate> duplicates =
+                changeFoldingService.confirmedDuplicates(organizationId, projectId, ids);
+        return shipped.stream()
+                .filter(tracker -> codeHere.stream().noneMatch(code -> holds(code, tracker)
+                        || duplicates.stream().anyMatch(pair -> pair.pairs(tracker.id(), code.id()))))
+                .toList();
+    }
+
+    // Whether the code change holds the tracker change's key from the same tracker.
+    private static boolean holds(ChangeView code, ChangeView tracker) {
+        String trackerType = tracker.sourceType() == SourceType.LINEAR ? LinkedIssue.LINEAR : LinkedIssue.JIRA;
+        return code.linkedIssues().stream()
+                .anyMatch(issue -> issue.key().equalsIgnoreCase(tracker.reference())
+                        && issue.trackerOrJira().equals(trackerType));
+    }
+
+    private static boolean isTracker(ChangeView change) {
+        return change.sourceType() == SourceType.JIRA || change.sourceType() == SourceType.LINEAR;
     }
 
     /**
@@ -430,7 +597,7 @@ public class ReleaseService {
      * Records a decision on a suggestion to fold a tracker change into a code change of this
      * release (ADR-0041). Accepting keeps the issue as the code change's linked context, and
      * takes the tracker change out of the note: rejected from the release, or excluded from
-     * releases with a reason, which only an administrator may do.
+     * releases, which only an administrator may do; either way with a reason (amended 2026-11-30).
      */
     @Transactional
     ReleaseView decideFold(
@@ -450,59 +617,118 @@ public class ReleaseService {
                 .findFirst()
                 .orElseThrow(FoldingSuggestionNotFoundException::new);
         Instant now = clock.instant();
-        ReleaseFoldDecision.Decision decision = request.getDecision() == FoldDecisionRequest.Decision.ACCEPT
-                ? ReleaseFoldDecision.Decision.ACCEPTED
-                : ReleaseFoldDecision.Decision.DISMISSED;
-        ReleaseFoldDecision.Removal removal = null;
-        String reason = null;
-        if (decision == ReleaseFoldDecision.Decision.ACCEPTED) {
-            if (request.getRemoval() == null) {
-                throw new InvalidFoldDecisionException("error.invalid_fold_decision.removalRequired");
-            }
-            removal = request.getRemoval() == FoldDecisionRequest.Removal.EXCLUDE
-                    ? ReleaseFoldDecision.Removal.EXCLUDED
-                    : ReleaseFoldDecision.Removal.REJECTED;
-            if (removal == ReleaseFoldDecision.Removal.EXCLUDED) {
-                if (person.role() != AppUserRole.ADMIN) {
-                    throw new AccessDeniedException("Only an administrator excludes a change from releases.");
-                }
-                if (request.getReason() == null || request.getReason().isBlank()) {
-                    throw new InvalidFoldDecisionException("error.invalid_fold_decision.reasonRequired");
-                }
-                reason = request.getReason();
-            }
-            ChangeView tracker = changes.stream().filter(change -> change.id().equals(trackerChangeId)).findFirst()
-                    .orElseThrow(ChangeNotFoundException::new);
-            ChangeView code = changes.stream().filter(change -> change.id().equals(suggestion.codeChangeId())).findFirst()
-                    .orElseThrow(ChangeNotFoundException::new);
-            if (suggestion.addsFlags() && code.unknownCategory()) {
-                throw new InvalidFoldDecisionException("error.invalid_fold_decision.classifyFirst");
-            }
-            LinkedIssue folded = foldedIssue(tracker);
-            boolean newIssue = code.linkedIssues().stream().noneMatch(issue -> issue.key().equalsIgnoreCase(folded.key())
-                    && issue.trackerOrJira().equals(folded.trackerOrJira()));
-            changeFoldingService.foldIssue(organizationId, projectId, code.id(), folded);
-            if (suggestion.addsFlags()) {
-                carryFlags(person, release, code, tracker, now);
-            }
-            releaseChangeRepository.deleteByReleaseIdAndChangeIdAndOrganizationId(releaseId, trackerChangeId, organizationId);
-            releaseChangeRepository.flush();
-            if (removal == ReleaseFoldDecision.Removal.EXCLUDED) {
-                ChangeExclusionRequest exclusion = new ChangeExclusionRequest();
-                exclusion.setReason(reason);
-                changeExclusionService.exclude(person, projectId, trackerChangeId, exclusion);
-            }
-            // The issue the code change now carries is read as of this review, like the others.
-            if (newIssue) {
-                linkedIssueReadRepository.findByReleaseIdAndOrganizationId(releaseId, organizationId)
-                        .ifPresentOrElse(read -> read.queue(now), () -> linkedIssueReadRepository.save(
-                                new LinkedIssueRead(releaseId, organizationId, projectId, now)));
-            }
+        if (request.getDecision() == FoldDecisionRequest.Decision.DISMISS) {
+            foldDecisionRepository.saveAndFlush(new ReleaseFoldDecision(releaseId, suggestion, organizationId, projectId,
+                    ReleaseFoldDecision.Decision.DISMISSED, null, null, person.userId(), person.displayName(), now));
+        } else {
+            accept(person, release, changes, suggestion, request.getRemoval(), request.getReason(), now);
         }
-        foldDecisionRepository.saveAndFlush(new ReleaseFoldDecision(releaseId, suggestion, organizationId, projectId,
-                decision, removal, reason, person.userId(), person.displayName(), now));
         release.touch(now);
         return view(release, includedChanges(release));
+    }
+
+    /**
+     * Folds a tracker change into a code change a reviewer chose (ADR-0041, amended 2026-11-30):
+     * every guarantee of an accepted suggestion, with the evidence {@code CHOSEN}. A suggestion of
+     * that very pair still undecided is decided by it, with its own evidence. A pair a person
+     * dismissed as not the same work is refused.
+     */
+    @Transactional
+    ReleaseView chooseFold(ReleaseFlowPrincipal person, UUID projectId, UUID releaseId, ChosenFoldRequest request) {
+        UUID organizationId = person.organizationId();
+        Release release = lock(organizationId, projectId, releaseId);
+        release.requireInReview();
+        List<ChangeView> changes = includedChanges(release);
+        ChangeView tracker = changes.stream().filter(change -> change.id().equals(request.getTrackerChangeId()))
+                .findFirst()
+                .orElseThrow(() -> new InvalidFoldDecisionException("error.invalid_fold_decision.notInRelease"));
+        ChangeView code = changes.stream().filter(change -> change.id().equals(request.getCodeChangeId()))
+                .findFirst()
+                .orElseThrow(() -> new InvalidFoldDecisionException("error.invalid_fold_decision.notInRelease"));
+        if (!isTracker(tracker) || isTracker(code)) {
+            throw new InvalidFoldDecisionException("error.invalid_fold_decision.notTrackerAndCode");
+        }
+        if (tracker.processing() || code.processing()) {
+            throw new ChangeProcessingException();
+        }
+        boolean dismissed = foldDecisionRepository
+                .findById(new ReleaseFoldDecision.Key(release.getId(), tracker.id(), code.id()))
+                .filter(decision -> decision.getDecision() == ReleaseFoldDecision.Decision.DISMISSED)
+                .isPresent();
+        if (dismissed) {
+            throw new InvalidFoldDecisionException("error.invalid_fold_decision.dismissed");
+        }
+        FoldingSuggestion suggestion = foldingSuggestions(release, changes).stream()
+                .filter(candidate -> candidate.trackerChangeId().equals(tracker.id())
+                        && candidate.codeChangeId().equals(code.id()))
+                .findFirst()
+                .orElseGet(() -> chosen(tracker, code));
+        Instant now = clock.instant();
+        accept(person, release, changes, suggestion, request.getRemoval(), request.getReason(), now);
+        release.touch(now);
+        return view(release, includedChanges(release));
+    }
+
+    // A fold a person chose: the tracker change's own key, and the flags it would carry over.
+    private static FoldingSuggestion chosen(ChangeView tracker, ChangeView code) {
+        return new FoldingSuggestion(tracker.id(), tracker.reference(), tracker.title(), code.id(), code.reference(),
+                code.title(), ReleaseFoldDecision.Evidence.CHOSEN, tracker.reference(), null,
+                tracker.breaking() && !code.breaking(), tracker.security() && !code.security());
+    }
+
+    /**
+     * Accepts a fold: keeps the issue as the code change's linked context, carries the tracker
+     * change's flags over as a recorded review, and takes the tracker change out of the note,
+     * rejected from the release or excluded from releases. Either way a person says why
+     * (amended 2026-11-30), and only an administrator excludes.
+     */
+    private void accept(ReleaseFlowPrincipal person, Release release, List<ChangeView> changes,
+                        FoldingSuggestion suggestion, FoldDecisionRequest.Removal requested, String reason, Instant now) {
+        UUID organizationId = release.getOrganizationId();
+        UUID projectId = release.getProjectId();
+        UUID releaseId = release.getId();
+        if (requested == null) {
+            throw new InvalidFoldDecisionException("error.invalid_fold_decision.removalRequired");
+        }
+        ReleaseFoldDecision.Removal removal = requested == FoldDecisionRequest.Removal.EXCLUDE
+                ? ReleaseFoldDecision.Removal.EXCLUDED
+                : ReleaseFoldDecision.Removal.REJECTED;
+        if (removal == ReleaseFoldDecision.Removal.EXCLUDED) {
+            person.requireAdministrator();
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new InvalidFoldDecisionException("error.invalid_fold_decision.reasonRequired");
+        }
+        UUID trackerChangeId = suggestion.trackerChangeId();
+        ChangeView tracker = changes.stream().filter(change -> change.id().equals(trackerChangeId)).findFirst()
+                .orElseThrow(ChangeNotFoundException::new);
+        ChangeView code = changes.stream().filter(change -> change.id().equals(suggestion.codeChangeId())).findFirst()
+                .orElseThrow(ChangeNotFoundException::new);
+        if (suggestion.addsFlags() && code.unknownCategory()) {
+            throw new InvalidFoldDecisionException("error.invalid_fold_decision.classifyFirst");
+        }
+        LinkedIssue folded = foldedIssue(tracker);
+        boolean newIssue = code.linkedIssues().stream().noneMatch(issue -> issue.key().equalsIgnoreCase(folded.key())
+                && issue.trackerOrJira().equals(folded.trackerOrJira()));
+        changeFoldingService.foldIssue(organizationId, projectId, code.id(), folded);
+        if (suggestion.addsFlags()) {
+            carryFlags(person, release, code, tracker, now);
+        }
+        releaseChangeRepository.deleteByReleaseIdAndChangeIdAndOrganizationId(releaseId, trackerChangeId, organizationId);
+        releaseChangeRepository.flush();
+        if (removal == ReleaseFoldDecision.Removal.EXCLUDED) {
+            ChangeExclusionRequest exclusion = new ChangeExclusionRequest();
+            exclusion.setReason(reason);
+            changeExclusionService.exclude(person, projectId, trackerChangeId, exclusion);
+        }
+        // The issue the code change now carries is read as of this review, like the others.
+        if (newIssue) {
+            linkedIssueReadRepository.findByReleaseIdAndOrganizationId(releaseId, organizationId)
+                    .ifPresentOrElse(read -> read.queue(now), () -> linkedIssueReadRepository.save(
+                            new LinkedIssueRead(releaseId, organizationId, projectId, now)));
+        }
+        foldDecisionRepository.saveAndFlush(new ReleaseFoldDecision(releaseId, suggestion, organizationId, projectId,
+                ReleaseFoldDecision.Decision.ACCEPTED, removal, reason, person.userId(), person.displayName(), now));
     }
 
     /**
@@ -872,19 +1098,82 @@ public class ReleaseService {
 
     @Transactional(readOnly = true)
     List<AudienceNoteView> notes(UUID organizationId, UUID projectId, UUID releaseId) {
-        return notes(find(organizationId, projectId, releaseId)).stream().map(AudienceReleaseNote::view).toList();
+        return noteViews(find(organizationId, projectId, releaseId));
     }
 
-    /** One audience's note as a Markdown file named {@code <version>-<audience>-<language>.md}. */
+    /**
+     * Every revision of a published note, oldest first (ADR-0046). Revision 1 is the note as
+     * published; a note has revisions only once its release is published.
+     */
     @Transactional(readOnly = true)
-    ReleaseNoteFile noteFile(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
+    List<ReleaseNoteRevisionView> noteRevisions(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
+        Release release = find(organizationId, projectId, releaseId);
+        AudienceReleaseNote note = noteRepository.findByIdAndReleaseIdAndOrganizationId(noteId, releaseId, organizationId)
+                .orElseThrow(ReleaseNoteNotFoundException::new);
+        if (!release.isPublished()) {
+            throw new ReleaseStatusException("error.release_status_conflict.revisionsAfterPublication");
+        }
+        return noteRevisions.history(release, note);
+    }
+
+    /**
+     * Renders a published note again (ADR-0046): today's writer, the note's own template and
+     * footer snapshots, the release's changes as they read now, its stored links and issue
+     * statuses, and each translated text as the release was published with it. Nothing is
+     * stored and no provider is called. A retired audience's note, and a note a person wrote,
+     * are corrected by hand only.
+     */
+    @Transactional(readOnly = true)
+    RenderedNote renderAgain(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
+        Release release = find(organizationId, projectId, releaseId);
+        AudienceReleaseNote note = noteRepository.findByIdAndReleaseIdAndOrganizationId(noteId, releaseId, organizationId)
+                .orElseThrow(ReleaseNoteNotFoundException::new);
+        if (!release.isPublished()) {
+            throw new ReleaseStatusException("error.release_status_conflict.revisionsAfterPublication");
+        }
+        if (audienceService.retiredCodes(organizationId).contains(note.getAudienceCode())) {
+            throw new NoteAudienceRetiredException();
+        }
+        if (noteRevisions.writtenByPerson(organizationId, note)) {
+            throw new ReleaseNoteManualException();
+        }
+        ReleaseNoteWriter.Published localized = noteWriter.localizePublished(release, includedChanges(release),
+                note.getLanguage(), note.getAudienceCode());
+        String content = render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
+                note.getFooterTemplateSnapshot(), links(release), note.getAudienceCode(), note.getLanguage(),
+                note.getAudienceName(), statuses(release));
+        AudienceNoteView latest = noteRevisions.latest(organizationId, note);
+        return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
+                localized.missingCharacters(), localized.glossary());
+    }
+
+    /** One revision of a published note, by its number. */
+    @Transactional(readOnly = true)
+    ReleaseNoteRevisionView noteRevision(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId, int revision) {
+        return noteRevisions(organizationId, projectId, releaseId, noteId).stream()
+                .filter(candidate -> candidate.revision() == revision)
+                .findFirst()
+                .orElseThrow(() -> new ReleaseNoteNotFoundException("error.release_note_not_found.revision"));
+    }
+
+    /**
+     * One audience's note as a Markdown file named {@code <version>-<audience>-<language>.md}:
+     * its latest revision, or, when a revision is named, that revision as
+     * {@code <version>-<audience>-<language>.r<n>.md} (ADR-0046).
+     */
+    @Transactional(readOnly = true)
+    ReleaseNoteFile noteFile(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId, Integer revision) {
         Release release = find(organizationId, projectId, releaseId);
         AudienceReleaseNote note = noteRepository.findByIdAndReleaseIdAndOrganizationId(noteId, releaseId, organizationId)
                 .orElseThrow(ReleaseNoteNotFoundException::new);
         // Anything but letters, digits, dots, dashes, and underscores in the version is replaced.
         String name = release.getVersion().replaceAll("[^A-Za-z0-9._-]", "-") + "-" + note.getAudienceCode() + "-"
-                + note.getLanguage() + ".md";
-        return new ReleaseNoteFile(name, note.view().content());
+                + note.getLanguage();
+        if (revision == null) {
+            return new ReleaseNoteFile(name + ".md", noteRevisions.latest(organizationId, note).content());
+        }
+        return new ReleaseNoteFile(name + ".r" + revision + ".md",
+                noteRevision(organizationId, projectId, releaseId, noteId, revision).content());
     }
 
     /**
@@ -970,9 +1259,7 @@ public class ReleaseService {
         ReleaseLinks links = links(release);
         IssueStatuses statuses = statuses(release);
         List<AudienceReleaseNote> notes = notes(release);
-        // A note written before its audience was retired still needs that audience's narratives.
-        Set<String> untranslated = new HashSet<>(audienceService.retiredCodes(release.getOrganizationId()));
-        notes.forEach(note -> untranslated.remove(note.getAudienceCode()));
+        Set<String> untranslated = untranslated(release, notes);
         for (AudienceReleaseNote note : notes) {
             if (!note.isAutoRerender() || (onlyLanguage != null && !onlyLanguage.equals(note.getLanguage()))) {
                 continue;
@@ -1045,6 +1332,11 @@ public class ReleaseService {
         return previousReleaseId;
     }
 
+    // The release's notes as their latest revisions read.
+    private List<AudienceNoteView> noteViews(Release release) {
+        return noteRevisions.latest(release.getOrganizationId(), release.getId(), notes(release));
+    }
+
     private List<AudienceReleaseNote> notes(Release release) {
         return noteRepository.findAllByReleaseIdAndOrganizationIdOrderByAudienceNameAscAudienceCodeAscLanguageAsc(
                 release.getId(),
@@ -1088,7 +1380,7 @@ public class ReleaseService {
                 .stream()
                 .map(ReleaseChangeReview::view)
                 .toList();
-        List<AudienceNoteView> notes = notes(release).stream().map(AudienceReleaseNote::view).toList();
+        List<AudienceNoteView> notes = noteViews(release);
         Review review = review(release, changes);
         if (!release.isPublished()) {
             return view(release, previousVersion, changes, decisions, ReleaseNotePreview.sections(changes), null, notes,
@@ -1149,7 +1441,7 @@ public class ReleaseService {
                 missing);
     }
 
-    private static ReleaseView view(
+    private ReleaseView view(
             Release release,
             String previousVersion,
             List<ChangeView> changes,
@@ -1171,7 +1463,7 @@ public class ReleaseService {
                 release.getUpgradeGuideUrl(),
                 release.getPreviousReleaseId(),
                 previousVersion,
-                changes,
+                changePlacements.place(release.getOrganizationId(), release.getProjectId(), changes),
                 decisions,
                 decisions.size(),
                 sections,
@@ -1181,12 +1473,17 @@ public class ReleaseService {
                 release.getPublisherName(),
                 markdown,
                 notes,
+                release.getStatus() == ReleaseStatus.APPROVED
+                        ? publicationPreview.warnings(release.getOrganizationId(), release.getProjectId(), release.getId(), notes)
+                        : List.of(),
                 ReleaseView.glossaries(notes),
                 review.linkedIssues(),
                 review.linkedIssueRead(),
                 review.foldingSuggestions(),
                 review.foldDecisions(),
-                review.missingNarratives()
+                review.missingNarratives(),
+                ReleaseView.ChangeAfterApproval.of(release.getSummaryChangerName(), release.getSummaryChangedAt()),
+                ReleaseView.ChangeAfterApproval.of(release.getUpgradeGuideChangerName(), release.getUpgradeGuideChangedAt())
         );
     }
 

@@ -16,7 +16,7 @@ deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
 health, member management, and audience retirement slices: one Spring Boot application,
-PostgreSQL/Flyway V1-V39,
+PostgreSQL/Flyway V1-V44,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -27,7 +27,8 @@ one, webhook endpoints that record normalized merged pull requests, merged merge
 requests, and completed issues idempotently once the source's own secret proves
 the delivery, scheduled Jira polls, Jira and Linear issues linked to the code changes
 that mention them and read again when a release's review is requested, suggestions
-to fold a tracker change into the code change of the same release,
+to fold a tracker change into the code change of the same release and a reviewer's own
+fold into the code change they choose, a mark on a tracker change whose work already shipped,
 write-only access tokens, a durable
 `SKIP LOCKED` worker that asks each provider for what it can add, outside
 transactions,
@@ -59,7 +60,7 @@ Sources can be disconnected, reconnected under their own ID, and have their webh
 secret rotated, and each one's health shows where people look. Administrators change
 members' roles and remove members, and a changed member's sessions stop. An audience
 can be retired, so it gets no note, narrative, or translation, and brought back.
-The decisions behind all of it are ADR-0001 through ADR-0045, indexed in
+The decisions behind all of it are the ADRs in `docs/adr/`, indexed in
 `docs/adr/README.md`. Read `README.md`, `docs/architecture.md`,
 `docs/implementation-status.md`, and the guide in `docs/` for the capability before
 changing behavior.
@@ -156,11 +157,19 @@ changing behavior.
   nor an open issue ever blocks approval or publication.
 - A folding suggestion is evidence only, computed from a stored linked key or a
   confirmed duplicate and never from a provider call. Nothing is folded, merged, or
-  deleted without a person's decision, each suggestion is decided once, and excluding
-  the tracker change takes an administrator and a reason. A fold never loses a flag: the
-  code change takes the tracker change's breaking and security flags, as a recorded
-  review naming the folded change that the suggestion announced, and an issue it adds is
-  read as of review like the others.
+  deleted without a person's decision, each suggestion is decided once, every fold takes a
+  reason, a reject as well as an exclude, and excluding the tracker change takes an
+  administrator. A reviewer may fold a tracker change into a code change of the release
+  they choose (evidence `CHOSEN`), with the same guarantees, never into a pair they
+  dismissed; there is one acceptance per release and tracker change. A fold never loses a
+  flag: the code change takes the tracker change's breaking and security flags, as a
+  recorded review naming the folded change that the fold announced, and an issue it adds is
+  read as of review like the others. A reject recorded before `V43` keeps no reason, and is
+  never given one.
+- A tracker change's shipped work is evidence only, read from stored rows: a published
+  code change holding its key from its own tracker, or a confirmed duplicate. It never
+  removes, excludes, or blocks anything; **Add all available** leaves such a change out only
+  when no code change of the release, or among those added, holds it, and names it.
 - A `PROCESSING` change cannot be reviewed, sent to AI, or released.
 - A release's changes are chosen while it is a draft; during review a change
   can only be rejected, which removes it. A release is approved only when every
@@ -230,6 +239,9 @@ changing behavior.
   sync and never for a failed or unsupported one. A DeepL `456` is a stop, never
   a retry. A note claims the glossary only when every translation behind it used
   the version it asked for, and a glossary never blocks approval or publication.
+  A language's text count is every field its translations hold, a shared text once per
+  field, and is never read as #146's characters, which count each distinct text once per
+  language; counts are recorded from V44 on and never backfilled.
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.
@@ -259,7 +271,13 @@ changing behavior.
   stub test pins the version and the `Authorization: Bearer` key, so an SDK release that
   moves either is a decision of its own (ADR-0045).
 - Applied Flyway migrations are immutable; add the next version for schema changes.
-- Published Release Notes are immutable snapshots.
+- Published Release Notes are immutable snapshots. A correction is a new revision, only ever
+  inserted, with a reason, written by an administrator (ADR-0046); revision 1 is the note as
+  published. Rendering a note again calls no provider: each translated text is read from the
+  cache under the job the release was published with and repaired, a note a person wrote or a
+  retired audience's note is corrected by hand only, and a rendered revision is saved only
+  with the hash of the preview a person read. A note whose latest revision a person wrote is
+  delivered as written.
 - Categories come from the Organization's catalog, and a change keeps a
   snapshot of its category. A category the AI proposes is never added to the
   catalog without an administrator's decision, and a change that takes it still
@@ -296,6 +314,12 @@ changing behavior.
   every note is ready, and translation retries stay bounded.
 - Tenant-owned repository lookups include both resource ID and the current
   principal's Organization ID.
+- An administrator-only write is refused to a member twice: by its URL rule in
+  `SecurityConfiguration`, and in its own service, first, by
+  `ReleaseFlowPrincipal.requireAdministrator()`. Such a service method takes the principal,
+  never a bare Organization ID. A new administrator path keeps both checks, and a member
+  refused by the service gets exactly what the URL rule gives. Reads may rely on the URL
+  rule alone.
 - A rule ReleaseFlow sets off itself may only tell people something: a cron or
   reminder rule takes only the actions that leave nothing behind — Slack, email,
   and Microsoft Teams. A cron rule repeats one
@@ -378,6 +402,12 @@ changing behavior.
   ancestor of `main` (a release candidate: not on its `release/` or `hotfix/`
   branch), or that `CHANGELOG.md` has no dated entry for, so a mistaken tag fails
   rather than ships. Releases are cut with `scripts/release.sh`, never by hand.
+- Pages and the API are never cached: they keep Spring Security's `no-store`, and only the
+  public changelog sets lifetimes of its own. Beside an earlier public revision, only a
+  content-hashed asset URL is immutable, and every page links its assets by one, an error page
+  included. Its plain path answers with `no-store`, a stale hash of a real asset gets the
+  current file with `no-store`, a trailing slash answers as the path without it, anything else
+  under those paths is `404`, and no asset sends `Last-Modified`.
 - The management port is not a product endpoint. It binds to loopback unless a
   deployment moves it onto a private network, it is never published, and it
   serves only health without component details and the Prometheus scrape; the

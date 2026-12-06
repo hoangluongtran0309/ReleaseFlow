@@ -85,7 +85,7 @@ public class GlossaryPageController {
             @PathVariable UUID termId,
             RedirectAttributes redirect
     ) {
-        glossaryService.deleteKeptTerm(principal.organizationId(), termId);
+        glossaryService.deleteKeptTerm(principal, termId);
         UiNotice.flash(redirect, UiNotice.success("ui.glossary.deleted"));
         return "redirect:/glossary";
     }
@@ -104,8 +104,7 @@ public class GlossaryPageController {
             return render(principal, model);
         }
         try {
-            glossaryService.addTranslation(principal.organizationId(), principal.userId(),
-                    principal.displayName(), request);
+            glossaryService.addTranslation(principal, request);
         } catch (GlossaryConflictException exception) {
             response.setStatus(HttpStatus.CONFLICT.value());
             if (exception.code().equals("glossary_limit")) {
@@ -125,7 +124,7 @@ public class GlossaryPageController {
             @PathVariable UUID translationId,
             RedirectAttributes redirect
     ) {
-        glossaryService.deleteTranslation(principal.organizationId(), translationId);
+        glossaryService.deleteTranslation(principal, translationId);
         UiNotice.flash(redirect, UiNotice.success("ui.glossary.deleted"));
         return "redirect:/glossary";
     }
@@ -144,8 +143,7 @@ public class GlossaryPageController {
             return render(principal, model);
         }
         try {
-            glossaryService.addKeptTerms(principal.organizationId(), principal.userId(), principal.displayName(),
-                    request);
+            glossaryService.addKeptTerms(principal, request);
         } catch (GlossaryConflictException exception) {
             response.setStatus(HttpStatus.CONFLICT.value());
             model.addAttribute(UiNotice.PAGE_ATTRIBUTE, UiNotice.error(exception));

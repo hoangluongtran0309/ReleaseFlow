@@ -22,15 +22,18 @@ public class ChangeApiController {
     private final ChangeReviewService reviewService;
     private final DuplicateCandidateService duplicateService;
     private final ChangeExclusionService exclusionService;
+    private final ChangePlacements placements;
 
     ChangeApiController(
             ChangeInboxService inboxService,
             ChangeAiClassificationService aiClassificationService,
             ChangeReviewService reviewService,
             DuplicateCandidateService duplicateService,
-            ChangeExclusionService exclusionService
+            ChangeExclusionService exclusionService,
+            ChangePlacements placements
     ) {
         this.exclusionService = exclusionService;
+        this.placements = placements;
         this.inboxService = inboxService;
         this.aiClassificationService = aiClassificationService;
         this.reviewService = reviewService;
@@ -76,7 +79,7 @@ public class ChangeApiController {
             @PathVariable UUID changeId,
             @Valid @RequestBody ChangeReviewRequest request
     ) {
-        return reviewService.review(principal, projectId, changeId, request);
+        return placed(principal, projectId, reviewService.review(principal, projectId, changeId, request));
     }
 
     @PostMapping("/api/projects/{projectId}/changes/{changeId}/exclusion")
@@ -86,7 +89,7 @@ public class ChangeApiController {
             @PathVariable UUID changeId,
             @Valid @RequestBody ChangeExclusionRequest request
     ) {
-        return exclusionService.exclude(principal, projectId, changeId, request);
+        return placed(principal, projectId, exclusionService.exclude(principal, projectId, changeId, request));
     }
 
     @DeleteMapping("/api/projects/{projectId}/changes/{changeId}/exclusion")
@@ -95,7 +98,7 @@ public class ChangeApiController {
             @PathVariable UUID projectId,
             @PathVariable UUID changeId
     ) {
-        return exclusionService.include(principal, projectId, changeId);
+        return placed(principal, projectId, exclusionService.include(principal, projectId, changeId));
     }
 
     /**
@@ -108,7 +111,8 @@ public class ChangeApiController {
             @PathVariable UUID projectId,
             @PathVariable UUID changeId
     ) {
-        return aiClassificationService.requestMissingNarratives(principal.organizationId(), projectId, changeId);
+        return placed(principal, projectId,
+                aiClassificationService.requestMissingNarratives(principal.organizationId(), projectId, changeId));
     }
 
     @PostMapping("/api/projects/{projectId}/changes/{changeId}/ai-classification")
@@ -117,6 +121,11 @@ public class ChangeApiController {
             @PathVariable UUID projectId,
             @PathVariable UUID changeId
     ) {
-        return aiClassificationService.classify(principal.organizationId(), projectId, changeId);
+        return placed(principal, projectId, aiClassificationService.classify(principal.organizationId(), projectId, changeId));
+    }
+
+    // Every change the API returns says where it went (ADR-0041, amended 2026-11-30).
+    private ChangeView placed(ReleaseFlowPrincipal principal, UUID projectId, ChangeView change) {
+        return placements.place(principal.organizationId(), projectId, change);
     }
 }

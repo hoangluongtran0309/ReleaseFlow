@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
@@ -26,10 +27,16 @@ public class AutomationRuleApiController {
 
     private final AutomationRuleService ruleService;
     private final AutomationRunService runService;
+    private final AutomationCorrectionService correctionService;
 
-    AutomationRuleApiController(AutomationRuleService ruleService, AutomationRunService runService) {
+    AutomationRuleApiController(
+            AutomationRuleService ruleService,
+            AutomationRunService runService,
+            AutomationCorrectionService correctionService
+    ) {
         this.ruleService = ruleService;
         this.runService = runService;
+        this.correctionService = correctionService;
     }
 
     @GetMapping
@@ -50,7 +57,7 @@ public class AutomationRuleApiController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
-                .body(ruleService.create(principal.organizationId(), request));
+                .body(ruleService.create(principal, request));
     }
 
     @PutMapping("/{ruleId}")
@@ -61,7 +68,7 @@ public class AutomationRuleApiController {
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(ruleService.update(principal.organizationId(), ruleId, request));
+                .body(ruleService.update(principal, ruleId, request));
     }
 
     /** When a schedule would next fire, so a person can check what they wrote. */
@@ -79,18 +86,18 @@ public class AutomationRuleApiController {
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(ruleService.rotateWebhookSecret(principal.organizationId(), ruleId));
+                .body(ruleService.rotateWebhookSecret(principal, ruleId));
     }
 
 
     @PostMapping("/{ruleId}/enable")
     AutomationRuleView enable(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID ruleId) {
-        return ruleService.enable(principal.organizationId(), ruleId);
+        return ruleService.enable(principal, ruleId);
     }
 
     @PostMapping("/{ruleId}/disable")
     AutomationRuleView disable(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID ruleId) {
-        return ruleService.disable(principal.organizationId(), ruleId);
+        return ruleService.disable(principal, ruleId);
     }
 
     // Archiving keeps the rule's runs and cancels the ones that had not finished.
@@ -99,7 +106,7 @@ public class AutomationRuleApiController {
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
             @PathVariable UUID ruleId
     ) {
-        ruleService.archive(principal.organizationId(), ruleId);
+        ruleService.archive(principal, ruleId);
         return ResponseEntity.noContent().build();
     }
 
@@ -111,6 +118,26 @@ public class AutomationRuleApiController {
             @Valid @RequestBody ExecuteRuleRequest request
     ) {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(runService.execute(principal, ruleId, request));
+    }
+
+    /** What a correction run of this rule could deliver for one published release (ADR-0046). */
+    @GetMapping("/{ruleId}/corrections")
+    CorrectionOffer correctionOffer(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID ruleId,
+            @RequestParam UUID releaseId
+    ) {
+        return correctionService.offer(principal, ruleId, releaseId);
+    }
+
+    // Queues a correction run of the actions picked; the worker delivers it.
+    @PostMapping("/{ruleId}/corrections")
+    ResponseEntity<AutomationRunView> correct(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID ruleId,
+            @Valid @RequestBody CorrectionRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(correctionService.start(principal, ruleId, request));
     }
 
     record CronPreviewResponse(Instant nextFireAt) {

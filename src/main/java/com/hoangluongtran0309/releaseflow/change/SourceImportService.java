@@ -53,6 +53,7 @@ class SourceImportService {
     /** Queues an import of the last {@value #WINDOW_DAYS} days of merged pull requests. */
     @Transactional
     SourceSyncView startImport(ReleaseFlowPrincipal administrator, UUID projectId, UUID sourceId) {
+        administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         IntegrationSourceView source = sourceService.get(organizationId, projectId, sourceId);
         requireImportable(source);
@@ -91,6 +92,7 @@ class SourceImportService {
     /** Continues the latest import, if it stopped at its limit or failed, from where it stopped. */
     @Transactional
     SourceSyncView resume(ReleaseFlowPrincipal administrator, UUID projectId, UUID sourceId) {
+        administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         IntegrationSourceView source = sourceService.get(organizationId, projectId, sourceId);
         requireImportable(source);
