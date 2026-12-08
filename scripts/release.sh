@@ -224,7 +224,12 @@ rc() {
   run git push --quiet "${REMOTE}" "refs/tags/${tag}"
 
   echo
-  echo "The Release workflow now publishes ${tag} as a pre-release:"
+  if "${dry_run}"; then
+    echo "(dry run) Nothing was tagged or pushed. Without --dry-run, ${tag} would be pushed,"
+    echo "and the Release workflow would publish it as a pre-release:"
+  else
+    echo "The Release workflow now publishes ${tag} as a pre-release:"
+  fi
   echo "    $(repository_url)/actions/workflows/release.yml"
 }
 
@@ -266,9 +271,15 @@ finish() {
   fi
 
   echo
-  echo "${tag} is pushed. The Release workflow is publishing it:"
-  echo "    ${url}/actions/workflows/release.yml"
-  echo "When it is done: ${url}/releases/tag/${tag}"
+  if "${dry_run}"; then
+    echo "(dry run) Nothing was tagged, pushed, or opened. Without --dry-run, ${tag} would be"
+    echo "pushed, and the Release workflow would publish it:"
+    echo "    ${url}/actions/workflows/release.yml"
+  else
+    echo "${tag} is pushed. The Release workflow is publishing it:"
+    echo "    ${url}/actions/workflows/release.yml"
+    echo "When it is done: ${url}/releases/tag/${tag}"
+  fi
 }
 
 main() {
