@@ -78,7 +78,7 @@ class GitHubReleaseActionExecutor implements RuleActionExecutor {
             case ABSENT -> create(command, owner, name, token.get(), marker);
             case REJECTED -> ActionResult.failed(REJECTED);
             // Nothing was written, so reading again later is safe.
-            case UNAVAILABLE, INVALID_RESPONSE, EXISTS -> ActionResult.failed(UNAVAILABLE);
+            case UNAVAILABLE, UNREACHABLE, INVALID_RESPONSE, EXISTS -> ActionResult.failed(UNAVAILABLE);
         };
     }
 
@@ -95,6 +95,8 @@ class GitHubReleaseActionExecutor implements RuleActionExecutor {
             // Someone tagged a release between the two calls; read it and see whose it is.
             case EXISTS -> settleRace(owner, name, command.releaseVersion(), token, marker);
             case REJECTED -> ActionResult.failed(REJECTED);
+            // The create call never left, so it wrote no release.
+            case UNREACHABLE -> ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
             // The release may exist: only a person may decide to publish it again.
             case ABSENT, UNAVAILABLE, INVALID_RESPONSE -> ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);
         };

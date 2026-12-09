@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,7 +17,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
 
@@ -52,14 +52,7 @@ class TeamsActionExecutor implements RuleActionExecutor {
         this.objectMapper = objectMapper;
         this.webhookUrl = webhookUrl;
         this.apiBaseUrl = apiBaseUrl == null || apiBaseUrl.isBlank() ? null : withoutTrailingSlashes(apiBaseUrl.strip());
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
-                        .connectTimeout(timeout)
-                        // The URL is a credential: a redirect would hand it to another origin.
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        JdkClientHttpRequestFactory requestFactory = OutboundCalls.requestFactory(timeout);
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
@@ -125,6 +118,10 @@ class TeamsActionExecutor implements RuleActionExecutor {
             log.warn("Microsoft Teams refused the note of release {} with HTTP {}.", command.releaseId(), status);
             return ActionResult.failed(REJECTED);
         } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Microsoft Teams with the note of release {}; nothing was sent.", command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // Teams may have posted the message before the connection failed.
             log.warn("Could not reach Microsoft Teams with the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);

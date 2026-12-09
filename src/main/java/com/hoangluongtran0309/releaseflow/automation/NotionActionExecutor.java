@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,7 +16,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -49,14 +49,7 @@ class NotionActionExecutor implements RuleActionExecutor {
     ) {
         this.objectMapper = objectMapper;
         this.apiVersion = apiVersion;
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
-                        .connectTimeout(timeout)
-                        // A redirect proves nothing about who answered, so it is never followed.
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        JdkClientHttpRequestFactory requestFactory = OutboundCalls.requestFactory(timeout);
         this.restClient = RestClient.builder()
                 .baseUrl(apiBaseUrl)
                 .requestFactory(requestFactory)
@@ -121,6 +114,10 @@ class NotionActionExecutor implements RuleActionExecutor {
             log.warn("Notion refused the note of release {} with HTTP {}.", command.releaseId(), status);
             return ActionResult.failed(REJECTED);
         } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Notion with the note of release {}; nothing was sent.", command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // Notion may have created the page before the connection failed.
             log.warn("Could not reach Notion with the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);

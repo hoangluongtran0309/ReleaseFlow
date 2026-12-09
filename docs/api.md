@@ -282,6 +282,8 @@ note with `POST …/revisions` and `{"corrects", "content", "reason"}`, or rende
 A run's action that was skipped is `SKIPPED`, and its `errorCode` says why:
 `audience_retired` or `nothing_for_audience`. A skip is not an error and has no Problem
 Details; see [Runs](automation.md#runs).
+A run's action whose destination could not be reached is `FAILED` with
+`destination_unreachable`: nothing was sent, so its retry needs no `confirmUnknown`.
 
 ### Signed webhooks
 

@@ -7,6 +7,8 @@ package com.hoangluongtran0309.releaseflow.automation;
 record ActionResult(ExecutionStatus outcome, String externalReference, String errorCode) {
 
     static final String OUTCOME_UNKNOWN = "execution_outcome_unknown";
+    // The request provably never left, so nothing can have been delivered (ADR-0020).
+    static final String DESTINATION_UNREACHABLE = "destination_unreachable";
     static final String NOTE_MISSING = "release_note_missing";
     static final String ACTION_UNSUPPORTED = "action_unsupported";
     static final String AUDIENCE_RETIRED = "audience_retired";

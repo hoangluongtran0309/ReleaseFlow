@@ -5,6 +5,7 @@ import com.hoangluongtran0309.releaseflow.source.ChangedFileKind;
 import com.hoangluongtran0309.releaseflow.source.ChangedFiles;
 import com.hoangluongtran0309.releaseflow.source.ProviderAccess;
 import com.hoangluongtran0309.releaseflow.source.ProviderListing;
+import com.hoangluongtran0309.releaseflow.support.DeadEnds;
 import com.hoangluongtran0309.releaseflow.support.GitHubStub;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -189,7 +190,39 @@ class GitHubApiClientTest {
         assertThat(GITHUB.requests()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"refused", "unresolved", "tls", "connect-timeout"})
+    void aCreateThatNeverLeftIsUnreachable(String kind) {
+        try (DeadEnds closesOnAccept = DeadEnds.closesOnAccept(); DeadEnds connectTimeout = DeadEnds.connectTimeout()) {
+            String baseUrl = switch (kind) {
+                case "refused" -> "http://127.0.0.1:" + DeadEnds.closedPort();
+                case "unresolved" -> "http://" + DeadEnds.UNRESOLVABLE_HOST;
+                case "tls" -> closesOnAccept.origin("https");
+                default -> connectTimeout.origin("http");
+            };
+
+            GitHubReleaseResult created = client(baseUrl, Duration.ofSeconds(1))
+                    .createRelease("acme", "releaseflow", "1.5.0", "Notes.", TOKEN);
+
+            assertThat(created.status()).isEqualTo(GitHubReleaseResult.Status.UNREACHABLE);
+        }
+    }
+
+    @Test
+    void aCreateThatMayHaveArrivedIsUnavailable() {
+        try (DeadEnds drops = DeadEnds.dropsAfterRequest()) {
+            GitHubReleaseResult created = client(drops.origin("http"), Duration.ofSeconds(1))
+                    .createRelease("acme", "releaseflow", "1.5.0", "Notes.", TOKEN);
+
+            assertThat(created.status()).isEqualTo(GitHubReleaseResult.Status.UNAVAILABLE);
+        }
+    }
+
     private static GitHubApiClient client(Duration timeout) {
-        return new GitHubApiClient(GITHUB.baseUrl(), timeout, new ObjectMapper(), Clock.systemUTC());
+        return client(GITHUB.baseUrl(), timeout);
+    }
+
+    private static GitHubApiClient client(String baseUrl, Duration timeout) {
+        return new GitHubApiClient(baseUrl, timeout, new ObjectMapper(), Clock.systemUTC());
     }
 }
