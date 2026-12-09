@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.audience.MarkdownHtml;
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import org.slf4j.Logger;
@@ -17,7 +18,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -63,14 +63,7 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
         this.apiBaseUrl = apiBaseUrl == null || apiBaseUrl.isBlank()
                 ? null
                 : withoutTrailingSlashes(apiBaseUrl.strip());
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
-                        .connectTimeout(timeout)
-                        // A redirect proves nothing about who answered, so it is never followed.
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        JdkClientHttpRequestFactory requestFactory = OutboundCalls.requestFactory(timeout);
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
@@ -134,6 +127,10 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
             log.warn("Confluence refused the note of release {} with HTTP {}.", command.releaseId(), status);
             return ActionResult.failed(REJECTED);
         } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Confluence with the note of release {}; nothing was sent.", command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // Confluence may have created the page before the connection failed.
             log.warn("Could not reach Confluence with the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);

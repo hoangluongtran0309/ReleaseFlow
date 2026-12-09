@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.audience.MarkdownHtml;
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
@@ -10,11 +11,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.HtmlUtils;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -41,9 +44,17 @@ class EmailActionExecutor implements RuleActionExecutor {
     EmailActionExecutor(
             ObjectProvider<JavaMailSender> mailSender,
             @Value("${spring.mail.host:}") String host,
-            @Value("${releaseflow.automation.email.from:}") String from
+            @Value("${releaseflow.automation.email.from:}") String from,
+            @Value("${releaseflow.automation.timeout}") Duration timeout
     ) {
         this.mailSender = mailSender;
+        // JavaMail waits forever by default. The same bound as every other delivery keeps a
+        // mail server that stops answering from holding the worker until stale recovery.
+        mailSender.ifAvailable(sender -> {
+            if (sender instanceof JavaMailSenderImpl impl) {
+                OutboundCalls.bound(impl, timeout);
+            }
+        });
         this.host = host == null ? "" : host.strip();
         this.from = from == null ? "" : from.strip();
     }
@@ -97,6 +108,11 @@ class EmailActionExecutor implements RuleActionExecutor {
             sender.send(message);
             return ActionResult.succeeded(null);
         } catch (MailSendException exception) {
+            if (OutboundCalls.neverConnected(exception)) {
+                log.warn("Could not reach the mail server with the note of release {}; nothing was sent.",
+                        command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // SMTP may have accepted the message for some or all of the recipients.
             log.warn("SMTP did not confirm the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);

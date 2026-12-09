@@ -135,8 +135,13 @@ lần chạy cho mỗi quy tắc khớp và đi qua lần lượt các action c�
 lần gửi và kết quả của nó. Action đầu tiên thất bại sẽ chặn các action phía sau, và **Chạy lại**
 chỉ lặp lại đúng action đó. Một action mà không ai xác nhận được kết quả — kết nối bị ngắt sau
 khi request đã đi, hoặc worker dừng trong năm phút — được ghi là không rõ kết quả và không bao
-giờ tự gửi lại; lặp lại nó sẽ yêu cầu bạn xác nhận rằng lần gửi có thể xảy ra hai lần. **Huỷ**
-để action đang thực hiện ghi lại kết quả của nó và dừng các action còn lại.
+giờ tự gửi lại; lặp lại nó sẽ yêu cầu bạn xác nhận rằng lần gửi có thể xảy ra hai lần. Một
+action mà request chắc chắn chưa hề đi — nơi nhận từ chối kết nối, host của nó không phân giải
+được, kết nối hết thời gian khi đang mở, hoặc bắt tay TLS thất bại; với email, không kết nối được
+tới mail server — thì thất bại với `destination_unreachable`: không gì có thể đã tới nơi, nên
+**Chạy lại** gửi nó mà không hỏi. Mỗi lần gọi phải kết nối trong một nửa
+`RELEASEFLOW_AUTOMATION_TIMEOUT` và có câu trả lời trong toàn bộ thời gian đó, kể cả email.
+**Huỷ** để action đang thực hiện ghi lại kết quả của nó và dừng các action còn lại.
 
 Một action cho một audience đã [ngừng dùng](release-notes.md#retiring-an-audience) được **bỏ
 qua** với `audience_retired` trước khi gọi bất cứ thứ gì: không có gì được gửi cho nó, các action
@@ -303,6 +308,8 @@ Lời từ chối của action changelog công khai là `public_changelog_confli
 chứ không trả về cho ai; xem [Changelog công khai](#public-changelog). Tương tự, một action mà
 release của nó không có release note sẵn sàng cho audience và ngôn ngữ của action sẽ thất bại với
 `release_note_missing` khi worker tới lượt nó; release vẫn được publish dù thế nào.
+Một action không kết nối được tới nơi nhận thất bại với `destination_unreachable`, và chạy lại
+lần chạy của nó không cần `confirmUnknown` ([Lần chạy](#runs)).
 Một action bị bỏ qua có trạng thái `SKIPPED`, với lý do trong `errorCode` là `audience_retired`
 hoặc `nothing_for_audience` ([Lần chạy](#runs)); bỏ qua không phải là lời từ chối và không có
 Problem Details.

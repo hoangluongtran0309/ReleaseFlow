@@ -416,6 +416,10 @@
                                 <span class="text-xs text-slate-600"
                                       th:if="${action.status.name() == 'SKIPPED' && action.errorCode != 'nothing_for_audience'}"
                                       th:text="#{ui.automation.skippedRetired}">Its audience is retired, so nothing was sent.</span>
+                                <!--/* Failed, not unknown: the request never left (ADR-0020, amended 2026-12-09). */-->
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'destination_unreachable'}"
+                                      th:text="#{ui.automation.failedUnreachable}">Its destination could not be reached, so nothing was sent.</span>
                                 <a class="link" th:if="${action.externalReference != null}" th:href="${action.externalReference}"
                                    rel="noreferrer noopener" target="_blank" th:text="#{ui.automation.open}">Open</a>
                             </li>

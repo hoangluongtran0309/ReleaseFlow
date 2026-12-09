@@ -99,3 +99,37 @@ time. Rebuilding it raised four questions the existing code could not answer.
 - Only `RELEASE_PUBLISHED` and `MANUAL` exist. Cron schedules, upcoming-release
   reminders, and signed incoming webhooks are the next slice, and they add trigger kinds
   to the same tables.
+
+## Amendment, 2026-12-09: a request that never left
+
+An outcome nobody could confirm stays unknown, but a request that provably never left is a
+confirmed non-delivery, so it is `FAILED` with `destination_unreachable` (#136). This narrows
+"a connection that fails after a request was sent is `UNKNOWN`" rather than changing it.
+
+- **What counts.** An HTTP delivery's exception must have as its own cause a
+  `ConnectException` (refused, a host that does not resolve, no route), an
+  `HttpConnectTimeoutException`, or an `SSLHandshakeException`. A cause deeper in the chain
+  never counts: the JDK client wraps whatever it cannot place, a reset after the request was
+  written included, in a plain `IOException`. An email delivery counts only when Angus Mail
+  never connected (`MailConnectException`); a server that connected and then failed, even
+  before its greeting, is unknown. Everything else, a 5xx and a read timeout included, is
+  unknown as before. A proxy that answers for an upstream it could not reach answers with an
+  HTTP status, so it stays unknown; only an unreachable proxy itself is `FAILED`.
+- **Why a connect failure means nothing was written.** The JDK client sends a request again
+  on a new connection only for `GET` and `HEAD`, unless `jdk.httpclient.enableAllMethodRetry`
+  is set. Every delivery is a `POST`, so a connect failure comes from a connection that never
+  carried it. With that property set, nothing counts as never sent.
+- **The connection gets half the time.** Spring's read timeout starts before the connection
+  opens, so with both at `releaseflow.automation.timeout` a connect timeout ended as an
+  ordinary timeout. A connection now opens within half of it, and the GitHub client does the
+  same with `releaseflow.github.timeout`. JavaMail, which waited forever, is bounded the same
+  way: it connects within half the timeout and reads and writes within all of it.
+- **A delivery of more than one call.** Only a call that may have written something makes a
+  later failure unknown. Zendesk's token call writes nothing, so an article call that never
+  left is `FAILED`; GitHub's read of the tag writes nothing, so a create call that never left
+  is `FAILED` too. A read after GitHub answered `422` that cannot connect stays unknown,
+  because the release that tag has may be this action's own from an earlier attempt.
+- **What it changes.** A run whose action never reached its destination is `FAILED`: it is
+  retried without confirming a duplicate, and the metric records `FAILED`. Rows recorded
+  `UNKNOWN` before stay so. The publication preview calls nothing, so it never predicts the
+  reason, and an action behind it is not reached, as behind any failure.

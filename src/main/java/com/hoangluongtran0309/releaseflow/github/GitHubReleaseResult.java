@@ -18,6 +18,8 @@ public record GitHubReleaseResult(Status status, GitHubRelease release) {
         REJECTED,
         /** GitHub could not be reached or answered an error worth trying again. */
         UNAVAILABLE,
+        /** The create call provably never left, so no release was written. Only creating reports it. */
+        UNREACHABLE,
         /** GitHub answered something that is not a release. */
         INVALID_RESPONSE
     }

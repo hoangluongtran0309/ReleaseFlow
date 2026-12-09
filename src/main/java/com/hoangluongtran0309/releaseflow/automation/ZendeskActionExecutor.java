@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.audience.MarkdownHtml;
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -60,14 +60,7 @@ class ZendeskActionExecutor implements RuleActionExecutor {
         this.apiBaseUrl = apiBaseUrl == null || apiBaseUrl.isBlank()
                 ? null
                 : withoutTrailingSlashes(apiBaseUrl.strip());
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
-                        .connectTimeout(timeout)
-                        // A redirect proves nothing about who answered, so it is never followed.
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        JdkClientHttpRequestFactory requestFactory = OutboundCalls.requestFactory(timeout);
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
@@ -141,7 +134,10 @@ class ZendeskActionExecutor implements RuleActionExecutor {
         }
     }
 
-    /** The second call. From here an article may exist whatever the answer says. */
+    /**
+     * The second call. From here an article may exist whatever the answer says, unless the
+     * call provably never left: the token call before it wrote nothing.
+     */
     private ActionResult publish(ZendeskTenant tenant, ActionCommand command, String articleBody, String accessToken) {
         Map<String, Object> article = new LinkedHashMap<>();
         article.put("title", "Release " + command.releaseVersion());
@@ -179,6 +175,10 @@ class ZendeskActionExecutor implements RuleActionExecutor {
             log.warn("Zendesk refused the note of release {} with HTTP {}.", command.releaseId(), status);
             return ActionResult.failed(REJECTED);
         } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Zendesk with the note of release {}; nothing was sent.", command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // Zendesk may have created the article before the connection failed.
             log.warn("Could not reach Zendesk with the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);

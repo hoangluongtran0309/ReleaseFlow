@@ -285,6 +285,8 @@ với `{"corrects", "content", "reason"}`, hoặc dựng lại nó từ
 Một action của lần chạy bị bỏ qua có trạng thái `SKIPPED`, và `errorCode` của nó nói lý do:
 `audience_retired` hoặc `nothing_for_audience`. Bỏ qua không phải là lỗi và không có Problem
 Details; xem [Lần chạy](automation.md#runs).
+Một action của lần chạy không kết nối được tới nơi nhận có trạng thái `FAILED` với
+`destination_unreachable`: chưa gửi gì, nên chạy lại nó không cần `confirmUnknown`.
 
 ### Webhook có chữ ký {#signed-webhooks}
 

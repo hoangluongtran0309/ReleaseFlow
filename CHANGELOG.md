@@ -12,6 +12,22 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Changed
+
+- A connection must now open within half of the timeout that bounds its call:
+  `RELEASEFLOW_AUTOMATION_TIMEOUT` for a delivery and `RELEASEFLOW_GITHUB_TIMEOUT` for GitHub.
+  Email deliveries are bounded by `RELEASEFLOW_AUTOMATION_TIMEOUT` too: a mail server that
+  stopped answering used to hold the worker until the action was recorded unknown five minutes
+  later ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+
+### Fixed
+
+- An automation action whose request never reached its destination — a refused connection, a
+  host that does not resolve, a connection that timed out opening, a failed TLS handshake, or a
+  mail server that could not be connected to — now ends `FAILED` with `destination_unreachable`,
+  and running it again needs no confirmation. Anything that may have arrived is still `UNKNOWN`
+  ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

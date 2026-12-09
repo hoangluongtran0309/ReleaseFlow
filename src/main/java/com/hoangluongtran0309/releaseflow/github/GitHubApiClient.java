@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.github;
 
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import com.hoangluongtran0309.releaseflow.source.ChangedFile;
 import com.hoangluongtran0309.releaseflow.source.ChangedFileKind;
 import com.hoangluongtran0309.releaseflow.source.ChangedFiles;
@@ -20,7 +21,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -54,14 +54,7 @@ public class GitHubApiClient {
             ObjectMapper objectMapper,
             Clock clock
     ) {
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
-                        .connectTimeout(timeout)
-                        // A redirect proves nothing about who answered, so it is never followed.
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        JdkClientHttpRequestFactory requestFactory = OutboundCalls.requestFactory(timeout);
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
@@ -267,7 +260,8 @@ public class GitHubApiClient {
     /**
      * Publishes a release for a tag. GitHub answers 422 when one already exists, which
      * is a race the caller settles by reading the tag again. A connection that fails
-     * after the request was sent is {@code UNAVAILABLE}: the release may exist.
+     * after the request may have been sent is {@code UNAVAILABLE}: the release may exist.
+     * One that provably never left is {@code UNREACHABLE}.
      */
     public GitHubReleaseResult createRelease(
             String owner,
@@ -306,7 +300,9 @@ public class GitHubApiClient {
             );
         } catch (RestClientException exception) {
             log.warn("Could not reach GitHub to create the release of {}/{} tagged {}.", owner, repository, tag);
-            return new GitHubReleaseResult(GitHubReleaseResult.Status.UNAVAILABLE, null);
+            return new GitHubReleaseResult(OutboundCalls.neverSent(exception)
+                    ? GitHubReleaseResult.Status.UNREACHABLE
+                    : GitHubReleaseResult.Status.UNAVAILABLE, null);
         }
     }
 

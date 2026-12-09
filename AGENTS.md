@@ -352,9 +352,14 @@ changing behavior.
   left, so no rule can hold up or undo a release. A rule with nothing to deliver
   becomes a failed action, never a refused publication.
 - A delivery cannot be repeated safely. An action whose outcome nobody could
-  confirm is recorded as unknown, never retried on its own, and repeated only
-  when a person confirms the duplicate. The first action of a run that does not
-  succeed stops the ones behind it, and a retry resets only that action.
+  confirm is recorded as unknown, never retried on its own, and repeated only when
+  a person confirms the duplicate. A request that provably never left is a
+  failure, not unknown: only a `ConnectException`, `HttpConnectTimeoutException`,
+  or `SSLHandshakeException` as the exception's own cause, or a mail server never
+  connected to, and never while `jdk.httpclient.enableAllMethodRetry` is set. A
+  connection gets half the call's timeout, so a connect timeout can be told apart.
+  The first action of a run that does not succeed stops the ones behind it, and a
+  retry resets only that action.
 - An action for a retired audience is `SKIPPED` with `audience_retired` before it calls
   anything; a skipped action stops nothing and records no delivery metric, and a run
   whose actions all succeeded or were skipped succeeds. Enabling a rule that delivers a

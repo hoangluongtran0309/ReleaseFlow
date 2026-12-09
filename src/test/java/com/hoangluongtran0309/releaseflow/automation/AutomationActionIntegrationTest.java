@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.support.ConfluenceStub;
+import com.hoangluongtran0309.releaseflow.support.DeadEnds;
 import com.hoangluongtran0309.releaseflow.support.NotionStub;
 import com.hoangluongtran0309.releaseflow.support.SmtpStub;
 import com.hoangluongtran0309.releaseflow.support.TeamsStub;
@@ -333,6 +334,35 @@ class AutomationActionIntegrationTest extends AutomationIntegrationTestBase {
         mockMvc.perform(get("/api/automation/runs/{runId}", unconfirmed).session(owner.session()))
                 .andExpect(jsonPath("$.status").value("UNKNOWN"))
                 .andExpect(jsonPath("$.actions[0].errorCode").value("execution_outcome_unknown"));
+    }
+
+    @Test
+    void retriesADeliveryThatNeverLeftWithoutAskingToConfirmADuplicate() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID endUser = audienceId(owner, "end_user");
+        String rule = """
+                {"name":"Announce","triggerType":"MANUAL","projectId":"%s",
+                 "actions":[{"actionType":"SLACK","audienceId":"%s","language":"en",
+                             "secret":"http://%s/services/T0/B0/secret"}]}
+                """.formatted(projectId, endUser, DeadEnds.UNRESOLVABLE_HOST);
+        UUID ruleId = createdRuleId(createRule(owner, rule).andExpect(status().isCreated()));
+        enable(owner, ruleId).andExpect(status().isOk());
+
+        UUID runId = run(owner, ruleId, publishedRelease(owner, projectId, "1.4.0"));
+        work();
+
+        mockMvc.perform(get("/api/automation/runs/{runId}", runId).session(owner.session()))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.actions[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.actions[0].errorCode").value("destination_unreachable"));
+        mockMvc.perform(get("/automation").session(owner.session()))
+                .andExpect(content().string(containsString(
+                        "Its destination could not be reached, so nothing was sent; retrying it cannot deliver twice.")));
+        // Nothing can have arrived, so there is no duplicate to confirm.
+        mockMvc.perform(post("/api/automation/runs/{runId}/retry", runId).session(owner.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
     }
 
     @Test

@@ -139,7 +139,12 @@ delivery and how it ended. The first action that fails stops the ones behind it,
 and **Run again** repeats only that one. An action whose outcome nobody could
 confirm — a connection that dropped after the request went out, or a worker that
 stopped for five minutes — is recorded as unknown and never sent again on its
-own; repeating it asks you to confirm the delivery may happen twice. **Cancel**
+own; repeating it asks you to confirm the delivery may happen twice. An action whose
+request provably never went out — the destination refused the connection, its host did not
+resolve, the connection timed out opening, or the TLS handshake failed; for email, a mail
+server that could not be connected to — fails as `destination_unreachable` instead: nothing
+can have arrived, so **Run again** sends it without asking. Every call connects within half
+of `RELEASEFLOW_AUTOMATION_TIMEOUT` and answers within all of it, email included. **Cancel**
 lets the action already on its way record its result and stops the rest.
 
 An action for an audience that has been [retired](release-notes.md#retiring-an-audience)
@@ -308,6 +313,8 @@ A public changelog action's refusal is `public_changelog_conflict`, recorded on 
 action rather than returned to anybody; see [Public changelog](#public-changelog).
 Likewise, an action whose release has no ready note for its audience and language fails
 as `release_note_missing` when the worker reaches it; the release is published either way.
+An action whose destination could not be reached fails as `destination_unreachable`, and
+retrying its run needs no `confirmUnknown` ([Runs](#runs)).
 A skipped action is `SKIPPED` with its reason in `errorCode`, `audience_retired` or
 `nothing_for_audience` ([Runs](#runs)); a skip is not a refusal and has no Problem
 Details.

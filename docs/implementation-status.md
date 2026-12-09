@@ -244,6 +244,10 @@ where it first appears; ADRs are linked from the slice they record.
     whose worker stopped becomes unknown after five minutes and is never repeated
     without a person confirming the duplicate, a retry resets only that action,
     and cancelling lets the action already running record its result;
+  - a delivery whose request provably never left — refused, a host that does not resolve,
+    a connect timeout, a failed TLS handshake, or a mail server never connected to — is
+    `FAILED` with `destination_unreachable` and retried without confirmation; every call
+    connects within half of its timeout, and email is bounded like the rest;
   - GitHub Release deliveries that borrow the project's source token and mark
     their own release, Slack deliveries to an allowlisted incoming webhook, and
     email deliveries through the deployment's SMTP server;
