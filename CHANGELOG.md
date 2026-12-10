@@ -38,6 +38,12 @@ section into the version's entry, and the GitHub release is written from it.
   classifications held up change processing, translations, linked-issue reads, Jira polls,
   scheduled rules, and every other delivery until it finished. Each worker now has a thread of
   its own ([#180](https://github.com/hoangluongtran0309/ReleaseFlow/issues/180)).
+- A Zendesk help centre that cannot be reached ends `destination_unreachable`, with the runs
+  page's sentence that nothing was sent; it read as `zendesk_auth_unavailable`, an
+  authentication failure
+  ([#182](https://github.com/hoangluongtran0309/ReleaseFlow/issues/182)). GitHub's
+  release-creation call now logs that nothing was sent when that is so, as every other
+  delivery does ([#181](https://github.com/hoangluongtran0309/ReleaseFlow/issues/181)).
 
 ## [1.4.0] - 2026-12-06
 

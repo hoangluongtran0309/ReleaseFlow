@@ -10,8 +10,11 @@ import com.hoangluongtran0309.releaseflow.support.GitHubStub;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
@@ -22,6 +25,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GitHubApiClientTest {
 
     private static final String TOKEN = "github_pat_test-token";
@@ -192,7 +196,7 @@ class GitHubApiClientTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"refused", "unresolved", "tls", "connect-timeout"})
-    void aCreateThatNeverLeftIsUnreachable(String kind) {
+    void aCreateThatNeverLeftIsUnreachable(String kind, CapturedOutput output) {
         try (DeadEnds closesOnAccept = DeadEnds.closesOnAccept(); DeadEnds connectTimeout = DeadEnds.connectTimeout()) {
             String baseUrl = switch (kind) {
                 case "refused" -> "http://127.0.0.1:" + DeadEnds.closedPort();
@@ -205,16 +209,21 @@ class GitHubApiClientTest {
                     .createRelease("acme", "releaseflow", "1.5.0", "Notes.", TOKEN);
 
             assertThat(created.status()).isEqualTo(GitHubReleaseResult.Status.UNREACHABLE);
+            assertThat(output).contains(
+                    "Could not reach GitHub to create the release of acme/releaseflow tagged 1.5.0; nothing was sent.");
         }
     }
 
     @Test
-    void aCreateThatMayHaveArrivedIsUnavailable() {
+    void aCreateThatMayHaveArrivedIsUnavailable(CapturedOutput output) {
         try (DeadEnds drops = DeadEnds.dropsAfterRequest()) {
             GitHubReleaseResult created = client(drops.origin("http"), Duration.ofSeconds(1))
                     .createRelease("acme", "releaseflow", "1.5.0", "Notes.", TOKEN);
 
             assertThat(created.status()).isEqualTo(GitHubReleaseResult.Status.UNAVAILABLE);
+            // It may have been created, so the log does not say otherwise.
+            assertThat(output).contains("Could not reach GitHub to create the release of acme/releaseflow tagged 1.5.0.")
+                    .doesNotContain("nothing was sent");
         }
     }
 
