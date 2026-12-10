@@ -143,7 +143,9 @@ own; repeating it asks you to confirm the delivery may happen twice. An action w
 request provably never went out — the destination refused the connection, its host did not
 resolve, the connection timed out opening, or the TLS handshake failed; for email, a mail
 server that could not be connected to — fails as `destination_unreachable` instead: nothing
-can have arrived, so **Run again** sends it without asking. Every call connects within half
+can have arrived, so **Run again** sends it without asking. A Zendesk help centre that cannot
+be reached fails this way at its token request; any other failure of that request is
+`zendesk_auth_rejected` or `zendesk_auth_unavailable`. Every call connects within half
 of `RELEASEFLOW_AUTOMATION_TIMEOUT` and answers within all of it, email included. **Cancel**
 lets the action already on its way record its result and stops the rest.
 

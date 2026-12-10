@@ -128,7 +128,13 @@ class ZendeskActionExecutor implements RuleActionExecutor {
             return Token.failed(ActionResult.failed(
                     exception.getStatusCode().is5xxServerError() ? AUTH_UNAVAILABLE : AUTH_REJECTED));
         } catch (RestClientException exception) {
-            // Nothing was published, so trying again later cannot duplicate anything.
+            // Nothing was published, so trying again later cannot duplicate anything. A help
+            // centre that could not be reached at all is not an authentication failure.
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Zendesk for the release {} access token; nothing was sent.",
+                        command.releaseId());
+                return Token.failed(ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE));
+            }
             log.warn("Could not reach Zendesk for the release {} access token.", command.releaseId());
             return Token.failed(ActionResult.failed(AUTH_UNAVAILABLE));
         }

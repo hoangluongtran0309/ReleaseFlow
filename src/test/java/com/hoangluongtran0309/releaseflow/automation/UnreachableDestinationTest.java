@@ -85,6 +85,25 @@ class UnreachableDestinationTest {
         assertThat(result.outcome()).isEqualTo(ExecutionStatus.UNKNOWN);
     }
 
+    @ParameterizedTest
+    @EnumSource(NeverSent.class)
+    void failsAZendeskHelpCentreThatCouldNotBeReachedAsUnreachable(NeverSent kind) {
+        // The first call, the token request, never left: not an authentication failure.
+        ActionResult result = zendesk(origin(kind));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
+        assertThat(result.errorCode()).isEqualTo(ActionResult.DESTINATION_UNREACHABLE);
+    }
+
+    @Test
+    void failsAZendeskTokenCallDroppedAfterItsRequestAsAuthUnavailable() {
+        // It may have reached Zendesk, but it publishes nothing, so it is still a failure.
+        ActionResult result = zendesk(origin(MaybeArrived.DROPPED_AFTER_REQUEST));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
+        assertThat(result.errorCode()).isEqualTo(ZendeskActionExecutor.AUTH_UNAVAILABLE);
+    }
+
     @Test
     void failsAZendeskArticleThatNeverLeftAfterItsTokenCall() {
         // The token call writes nothing, so an article call that cannot connect is a failure.

@@ -139,7 +139,9 @@ giờ tự gửi lại; lặp lại nó sẽ yêu cầu bạn xác nhận rằng
 action mà request chắc chắn chưa hề đi — nơi nhận từ chối kết nối, host của nó không phân giải
 được, kết nối hết thời gian khi đang mở, hoặc bắt tay TLS thất bại; với email, không kết nối được
 tới mail server — thì thất bại với `destination_unreachable`: không gì có thể đã tới nơi, nên
-**Chạy lại** gửi nó mà không hỏi. Mỗi lần gọi phải kết nối trong một nửa
+**Chạy lại** gửi nó mà không hỏi. Một help centre Zendesk không kết nối được cũng thất bại như vậy
+ngay ở request lấy token; mọi lỗi khác của request đó là `zendesk_auth_rejected` hoặc
+`zendesk_auth_unavailable`. Mỗi lần gọi phải kết nối trong một nửa
 `RELEASEFLOW_AUTOMATION_TIMEOUT` và có câu trả lời trong toàn bộ thời gian đó, kể cả email.
 **Huỷ** để action đang thực hiện ghi lại kết quả của nó và dừng các action còn lại.
 

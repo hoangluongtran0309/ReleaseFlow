@@ -126,7 +126,8 @@ confirmed non-delivery, so it is `FAILED` with `destination_unreachable` (#136).
   way: it connects within half the timeout and reads and writes within all of it.
 - **A delivery of more than one call.** Only a call that may have written something makes a
   later failure unknown. Zendesk's token call writes nothing, so an article call that never
-  left is `FAILED`; GitHub's read of the tag writes nothing, so a create call that never left
+  left is `FAILED`, and so is a token call that never left, as `destination_unreachable`
+  rather than `zendesk_auth_unavailable`, which reads as an authentication failure; GitHub's read of the tag writes nothing, so a create call that never left
   is `FAILED` too. A read after GitHub answered `422` that cannot connect stays unknown,
   because the release that tag has may be this action's own from an earlier attempt.
 - **What it changes.** A run whose action never reached its destination is `FAILED`: it is

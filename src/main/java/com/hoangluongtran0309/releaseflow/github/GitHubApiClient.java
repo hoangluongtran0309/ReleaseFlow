@@ -299,10 +299,13 @@ public class GitHubApiClient {
                     null
             );
         } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach GitHub to create the release of {}/{} tagged {}; nothing was sent.",
+                        owner, repository, tag);
+                return new GitHubReleaseResult(GitHubReleaseResult.Status.UNREACHABLE, null);
+            }
             log.warn("Could not reach GitHub to create the release of {}/{} tagged {}.", owner, repository, tag);
-            return new GitHubReleaseResult(OutboundCalls.neverSent(exception)
-                    ? GitHubReleaseResult.Status.UNREACHABLE
-                    : GitHubReleaseResult.Status.UNAVAILABLE, null);
+            return new GitHubReleaseResult(GitHubReleaseResult.Status.UNAVAILABLE, null);
         }
     }
 
