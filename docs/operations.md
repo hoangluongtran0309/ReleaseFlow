@@ -126,6 +126,11 @@ and are written to run in every instance
 instances and nothing in CI runs more than one. Run a single instance unless you have
 tested more behind sticky sessions.
 
+**Background workers.** Each background worker runs on a scheduling thread of its own, so
+a delivery waiting on a slow destination or a long import never holds up the others. A
+worker still takes its own jobs one at a time: a held delivery delays the deliveries behind
+it until its timeout ends it.
+
 **The database.** Every test and both Compose stacks run PostgreSQL 17. Give ReleaseFlow
 a database of its own, owned by the user it connects as: Flyway creates the tables,
 constraints, and triggers when the application starts.

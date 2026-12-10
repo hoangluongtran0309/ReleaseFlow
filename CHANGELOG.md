@@ -17,8 +17,8 @@ section into the version's entry, and the GitHub release is written from it.
 - A connection must now open within half of the timeout that bounds its call:
   `RELEASEFLOW_AUTOMATION_TIMEOUT` for a delivery and `RELEASEFLOW_GITHUB_TIMEOUT` for GitHub.
   Email deliveries are bounded by `RELEASEFLOW_AUTOMATION_TIMEOUT` too: a mail server that
-  stopped answering used to hold the worker until the action was recorded unknown five minutes
-  later ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+  stopped answering used to hold the worker until the server itself gave up
+  ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
 - The stylesheet is about a third smaller, 139 KB where 1.4.0's was 223 KB. Its classes now
   come from the templates alone; before, Tailwind also read the files around the build, the
   Node executable in the image among them, and generated rules no page uses. Pages look the
@@ -33,6 +33,11 @@ section into the version's entry, and the GitHub release is written from it.
   ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
 - Success and information alerts show their colours, green and blue. They were the neutral grey
   of an alert with no colour, because the stylesheet had no rule for either.
+- One held job no longer stalls every background worker. All of them shared one scheduling
+  thread, so a delivery waiting on a slow destination, a long import, or a backlog of
+  classifications held up change processing, translations, linked-issue reads, Jira polls,
+  scheduled rules, and every other delivery until it finished. Each worker now has a thread of
+  its own ([#180](https://github.com/hoangluongtran0309/ReleaseFlow/issues/180)).
 
 ## [1.4.0] - 2026-12-06
 

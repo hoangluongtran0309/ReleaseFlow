@@ -49,7 +49,8 @@ class EmailActionExecutor implements RuleActionExecutor {
     ) {
         this.mailSender = mailSender;
         // JavaMail waits forever by default. The same bound as every other delivery keeps a
-        // mail server that stops answering from holding the worker until stale recovery.
+        // mail server that stops answering from holding the worker until the server gives up:
+        // stale recovery cannot end it, because it runs on the thread the send is holding.
         mailSender.ifAvailable(sender -> {
             if (sender instanceof JavaMailSenderImpl impl) {
                 OutboundCalls.bound(impl, timeout);
