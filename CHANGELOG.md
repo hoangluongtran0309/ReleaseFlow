@@ -44,6 +44,10 @@ section into the version's entry, and the GitHub release is written from it.
   ([#182](https://github.com/hoangluongtran0309/ReleaseFlow/issues/182)). GitHub's
   release-creation call now logs that nothing was sent when that is so, as every other
   delivery does ([#181](https://github.com/hoangluongtran0309/ReleaseFlow/issues/181)).
+- The runs page offers **Cancel** only while an action is still pending or on its way. It was
+  offered on every failed or unknown run, where it left the status and actions as they were once
+  every action had ended, and stayed after it was pressed
+  ([#183](https://github.com/hoangluongtran0309/ReleaseFlow/issues/183)).
 
 ## [1.4.0] - 2026-12-06
 

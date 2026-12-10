@@ -147,7 +147,8 @@ can have arrived, so **Run again** sends it without asking. A Zendesk help centr
 be reached fails this way at its token request; any other failure of that request is
 `zendesk_auth_rejected` or `zendesk_auth_unavailable`. Every call connects within half
 of `RELEASEFLOW_AUTOMATION_TIMEOUT` and answers within all of it, email included. **Cancel**
-lets the action already on its way record its result and stops the rest.
+lets the action already on its way record its result and stops the rest. It is offered only
+while an action is still pending or on its way.
 
 An action for an audience that has been [retired](release-notes.md#retiring-an-audience)
 is **skipped** with `audience_retired` before it calls anything: nothing is sent for it,
