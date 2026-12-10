@@ -31,6 +31,8 @@ section into the version's entry, and the GitHub release is written from it.
   mail server that could not be connected to — now ends `FAILED` with `destination_unreachable`,
   and running it again needs no confirmation. Anything that may have arrived is still `UNKNOWN`
   ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+- Success and information alerts show their colours, green and blue. They were the neutral grey
+  of an alert with no colour, because the stylesheet had no rule for either.
 
 ## [1.4.0] - 2026-12-06
 
