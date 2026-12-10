@@ -15,9 +15,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -258,6 +261,52 @@ class AutomationWorkerIntegrationTest extends AutomationIntegrationTestBase {
 
         assertThat(worker.processOne()).isFalse();
         assertThat(SLACK.messages()).hasSize(1);
+    }
+
+    @Test
+    void offersCancelOnlyWhileAnActionIsStillToCome() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID endUser = audienceId(owner, "end_user");
+        UUID operator = audienceId(owner, "operator");
+        UUID twoActions = createdRuleId(createRule(owner, """
+                {"name":"Announce twice","triggerType":"MANUAL","projectId":"%s","actions":[
+                  {"actionType":"SLACK","audienceId":"%s","language":"en","secret":"%s"},
+                  {"actionType":"SLACK","audienceId":"%s","language":"en","secret":"%s"}]}
+                """.formatted(projectId, endUser, slackWebhook(), operator, slackWebhook()))
+                .andExpect(status().isCreated()));
+        UUID oneAction = createdRuleId(createRule(owner, slackRule("Announce once", "MANUAL", projectId, endUser, "en"))
+                .andExpect(status().isCreated()));
+        enable(owner, twoActions).andExpect(status().isOk());
+        enable(owner, oneAction).andExpect(status().isOk());
+        UUID releaseId = publishedRelease(owner, projectId, "1.4.0");
+        SLACK.respondWith(400);
+
+        // The first action failed, and the one behind it is still pending: that can be cancelled.
+        UUID pendingBehind = run(owner, twoActions, releaseId);
+        assertThat(worker.processOne()).isTrue();
+        mockMvc.perform(get("/automation").session(owner.session()))
+                .andExpect(content().string(containsString(cancelForm(pendingBehind))));
+        mockMvc.perform(post("/api/automation/runs/{runId}/cancel", pendingBehind).session(owner.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.actions[1].status").value("CANCELLED"));
+
+        // Its only action failed, so nothing is left to cancel.
+        UUID nothingLeft = run(owner, oneAction, releaseId);
+        assertThat(worker.processOne()).isTrue();
+        mockMvc.perform(get("/automation").session(owner.session()))
+                .andExpect(content().string(not(containsString(cancelForm(pendingBehind)))))
+                .andExpect(content().string(not(containsString(cancelForm(nothingLeft)))));
+        // The API answers as before: the run, unchanged.
+        mockMvc.perform(post("/api/automation/runs/{runId}/cancel", nothingLeft).session(owner.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.actions[0].status").value("FAILED"));
+    }
+
+    private static String cancelForm(UUID runId) {
+        return "/automation/runs/" + runId + "/cancel";
     }
 
     @Test
