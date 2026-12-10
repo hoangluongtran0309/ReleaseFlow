@@ -118,6 +118,11 @@ trong mọi instance ([ADR-0008](adr/0008-durable-change-processing.md)), nhưng
 không được chia sẻ giữa các instance và CI không chạy nhiều hơn một instance. Chỉ chạy một
 instance, trừ khi bạn đã tự kiểm thử nhiều instance sau sticky session.
 
+**Worker nền.** Mỗi worker nền chạy trên một luồng lập lịch riêng, nên một lần gửi đang chờ một
+nơi nhận chậm hay một lần import dài không bao giờ làm các worker khác phải chờ. Mỗi worker vẫn
+nhận việc của chính nó lần lượt từng việc: một lần gửi bị giữ làm các lần gửi sau nó phải chờ
+cho tới khi timeout của nó kết thúc nó.
+
 **Cơ sở dữ liệu.** Mọi bài test và cả hai stack Compose đều chạy PostgreSQL 17. Cấp cho
 ReleaseFlow một cơ sở dữ liệu riêng, do chính user mà nó kết nối sở hữu: Flyway tạo bảng,
 ràng buộc và trigger khi ứng dụng khởi động.

@@ -732,6 +732,14 @@ short transaction that first checks the claim is still its own. Retries are boun
 | `AutomationWorker` | second | `automation_publish_jobs`, `automation_action_runs` | Turn publications into runs, then deliver one action at a time |
 | `AutomationTriggerWorker` | `RELEASEFLOW_AUTOMATION_TRIGGER_DELAY` (15 s) | `automation_rules`, `automation_runs` | Book runs for due schedules and reminders; it never calls a provider |
 
+Each worker drains its due work before it sleeps, on a scheduling thread of its own:
+`spring.task.scheduling.pool.size` is at least the number of `@Scheduled` methods, the
+seven workers above plus `SignatureFailureRecorder` and the Linear refusal-log sweep, and
+`SchedulingIntegrationTest` keeps it so. One worker waiting on a slow call therefore never
+holds up another. Spring never overlaps a fixed-delay method with itself, so each worker
+still takes its own jobs one at a time. A worker's stale recovery runs on its own thread,
+so it recovers a claim whose worker stopped, never one a live thread still holds.
+
 ## Change processing
 
 `ChangeProcessingWorker` runs every second on the scheduler and drains due

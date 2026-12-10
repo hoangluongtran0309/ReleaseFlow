@@ -248,6 +248,8 @@ where it first appears; ADRs are linked from the slice they record.
     a connect timeout, a failed TLS handshake, or a mail server never connected to — is
     `FAILED` with `destination_unreachable` and retried without confirmation; every call
     connects within half of its timeout, and email is bounded like the rest;
+  - every scheduled worker on a scheduling thread of its own, so one held job no longer
+    stalls the others;
   - GitHub Release deliveries that borrow the project's source token and mark
     their own release, Slack deliveries to an allowlisted incoming webhook, and
     email deliveries through the deployment's SMTP server;
