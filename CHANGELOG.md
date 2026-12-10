@@ -19,6 +19,10 @@ section into the version's entry, and the GitHub release is written from it.
   Email deliveries are bounded by `RELEASEFLOW_AUTOMATION_TIMEOUT` too: a mail server that
   stopped answering used to hold the worker until the action was recorded unknown five minutes
   later ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+- The stylesheet is about a third smaller, 139 KB where 1.4.0's was 223 KB. Its classes now
+  come from the templates alone; before, Tailwind also read the files around the build, the
+  Node executable in the image among them, and generated rules no page uses. Pages look the
+  same.
 
 ### Fixed
 
