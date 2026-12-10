@@ -169,7 +169,20 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+      # The local repository under a key of this job's own: CodeQL, which never runs the
+      # tests, cannot save a repository without the test providers under it. The restore key
+      # starts a changed POM from the last full repository, so only what changed comes from
+      # Maven Central. The cache is saved only when the job succeeds, so a refused run leaves
+      # the key to the next one rather than a partial repository.
+      - name: Cache the local Maven repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-verify-${{ runner.os }}-
       # mvnw tries the jar's download once and fails on any error; a cached jar is still
       # checked against wrapperSha256Sum before it runs. A run that cannot read the cache
       # (a tag, a first push to main, an evicted entry) downloads it, so the wrapper's first
