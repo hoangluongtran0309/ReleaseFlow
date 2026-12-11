@@ -329,7 +329,12 @@ them weekly).
   only when the POM or the wrapper changes or the cache is evicted; the suite then
   starts the stack with `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright
   run Compose with `--no-build`. A release builds its image without that cache, with
-  the retry.
+  the retry. CI's Maven verification keeps its local repository under a key of its own
+  (`maven-verify-`), starts a changed POM from the latest one, and saves it only when
+  the job succeeds, so it asks Maven Central only for what changed. `.mvn/maven.config`
+  makes every Maven run (CI, the image's build stage, a release, and a local build) retry
+  a `429`, `502`, `503`, or `504` up to six times, waiting the server's `Retry-After` or
+  else 10 s more each time: up to 210 s for one file before the build fails.
 - "Failed to validate Maven wrapper SHA-256, your Maven wrapper might be compromised"
   after a fresh checkout almost always means the download failed: `mvnw` deletes a
   failed download and then checks a file that is no longer there. Run `./mvnw --version`
