@@ -275,7 +275,9 @@ locks:
   - `release_id` and `release_version` (50), with no foreign key;
   - `decision`, checked against `APPROVE` and `EDIT`;
   - `note`, valid as `V12`'s decision note is;
-  - `folded_change_id`;
+  - `folded_change_id`, with a foreign key to `changes (id, organization_id, project_id)` and no
+    `ON DELETE` action, so a fold's row names only a change of the same Project, as `V36`'s
+    `release_change_reviews_folded_change_fk` does;
   - `category`, `category_display_name`, and `category_group`, as on `changes`;
   - `breaking` and `security`;
   - `corrected`, which is `null` only for `RECORDED_BEFORE_HISTORY`.
