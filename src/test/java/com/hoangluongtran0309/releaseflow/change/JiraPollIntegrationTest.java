@@ -69,6 +69,7 @@ class JiraPollIntegrationTest extends PostgreSqlIntegrationTest {
     void clearDatabase() {
         JIRA.reset();
         jdbcTemplate.update("DELETE FROM change_processing_jobs");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM source_sync_jobs");
         jdbcTemplate.update("DELETE FROM integration_sources");

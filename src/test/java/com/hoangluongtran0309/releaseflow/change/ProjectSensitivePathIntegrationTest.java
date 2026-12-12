@@ -63,6 +63,7 @@ class ProjectSensitivePathIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         jdbcTemplate.update("DELETE FROM project_sensitive_paths");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM app_users");

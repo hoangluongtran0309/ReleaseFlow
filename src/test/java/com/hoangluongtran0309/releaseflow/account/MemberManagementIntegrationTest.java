@@ -73,6 +73,7 @@ class MemberManagementIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         jdbcTemplate.update("DELETE FROM membership_changes");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM organization_invitations");

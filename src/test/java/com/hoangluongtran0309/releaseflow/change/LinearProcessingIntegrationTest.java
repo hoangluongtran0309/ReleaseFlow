@@ -76,6 +76,7 @@ class LinearProcessingIntegrationTest extends PostgreSqlIntegrationTest {
     void clearDatabase() {
         LINEAR.reset();
         jdbcTemplate.update("DELETE FROM change_processing_jobs");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM integration_sources");
         jdbcTemplate.update("DELETE FROM projects");

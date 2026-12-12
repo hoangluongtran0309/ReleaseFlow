@@ -524,7 +524,12 @@ A release moves through four steps, shown at the top of its page:
    them, and
    **Reject** removes the change from the release so it becomes available for
    another one. Approving and editing record the reviewer on the change itself,
-   exactly like a review in the Change Inbox, with an optional note. An Unknown
+   exactly like a review in the Change Inbox, with an optional note. Each one is
+   also kept: under each change, **Reviews (n)** lists every review of it, newest
+   first, from the Inbox, from a release's decisions with that release's version,
+   and from a fold, the way the Change Inbox does (see
+   [Human review](changes.md#human-review)). Rejecting, returning to draft, and
+   discarding the release leave that list as it is. An Unknown
    change must be edited. **Approve release** becomes available once every
    change has a decision. A change whose title is fewer than three words, once
    its Conventional Commit prefix and issue keys are removed (`fix`,

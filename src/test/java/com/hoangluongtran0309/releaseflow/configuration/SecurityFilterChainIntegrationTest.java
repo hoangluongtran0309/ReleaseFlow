@@ -47,6 +47,7 @@ class SecurityFilterChainIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         jdbcTemplate.update("DELETE FROM projects");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM app_users");
         deleteOrganizationSettings();
         jdbcTemplate.update("DELETE FROM organizations");

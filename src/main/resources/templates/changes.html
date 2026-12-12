@@ -230,6 +230,7 @@
                     <time th:datetime="${change.reviewedAt}"
                           th:text="|${#temporals.format(change.reviewedAt, 'd MMM yyyy, HH:mm', 'UTC')} UTC|">11 Sep 2026, 09:14 UTC</time>
                 </p>
+                <th:block th:replace="~{fragments/review-history :: history(${change})}"></th:block>
 
                 <p class="mt-2 text-xs text-slate-500" th:if="${change.excluded()}" th:id="|exclusion-${change.id}|">
                     <span th:text="#{ui.changes.excludedBy}">Excluded from releases by</span>

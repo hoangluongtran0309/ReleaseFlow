@@ -12,6 +12,17 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Added
+
+- Every review of a change is kept: who reviewed it and when, where (the Change Inbox, a
+  release's decision with its note, or a fold), the category and flags it recorded, and whether
+  it corrected or confirmed the classification. The Change Inbox and a release's Review tab list
+  them under **Reviews**, newest first, and the changes API and a release's `GET` give each
+  change `reviews`. A return to draft or a discarded release no longer loses who reviewed a
+  change. For a change reviewed before this version, only its latest review was ever stored; it
+  is kept as the first entry, and the page says so
+  ([#143](https://github.com/hoangluongtran0309/ReleaseFlow/issues/143)).
+
 ### Changed
 
 - A connection must now open within half of the timeout that bounds its call:

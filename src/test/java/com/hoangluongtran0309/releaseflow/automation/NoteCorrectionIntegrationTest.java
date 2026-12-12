@@ -44,6 +44,7 @@ class NoteCorrectionIntegrationTest extends AutomationIntegrationTestBase {
         UUID noteId = noteId(owner.session(), projectId, releaseId, "operator");
         String published = noteContent(owner.session(), projectId, releaseId, noteId);
         long runs = runCount();
+        int reviews = jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class);
 
         correct(owner.session(), projectId, releaseId, noteId, 1, CORRECTED, "Placeholders in the right case.")
                 .andExpect(status().isCreated())
@@ -65,6 +66,8 @@ class NoteCorrectionIntegrationTest extends AutomationIntegrationTestBase {
         assertThat(jdbcTemplate.queryForObject("SELECT content FROM release_audience_notes WHERE id = ?", String.class,
                 noteId)).isEqualTo(published);
         assertThat(runCount()).isEqualTo(runs);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("a correction is not a review (ADR-0048)").isEqualTo(reviews);
 
         // A second correction names revision 2.
         correct(owner.session(), projectId, releaseId, noteId, 2, CORRECTED + "\nAnd verify it.\n", "One more step.")

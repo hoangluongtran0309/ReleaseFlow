@@ -232,6 +232,42 @@ class PublicChangelogIntegrationTest extends AutomationIntegrationTestBase {
                 .isEqualTo(2);
     }
 
+    // ADR-0048: a review after publication is kept in the change's history and changes nothing
+    // anybody may already have read or cached.
+    @Test
+    void aReviewAfterPublicationLeavesThePublicEntryAsItWas() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID endUser = audienceId(owner, "end_user");
+        UUID ruleId = createdRuleId(createRule(owner, changelogRule("Publish", projectId, endUser))
+                .andExpect(status().isCreated()));
+        enable(owner, ruleId).andExpect(status().isOk());
+        publishedRelease(owner, projectId, "1.4.0");
+        deliverEverything();
+        String slug = slug(owner);
+        UUID entryId = onlyEntryId();
+        UUID changeId = jdbcTemplate.queryForObject(
+                "SELECT change_id FROM release_changes WHERE release_id = ? LIMIT 1", UUID.class, releaseId(owner));
+
+        MvcResult before = mockMvc.perform(get("/changelog/{slug}/releases/{entryId}", slug, entryId))
+                .andExpect(status().isOk()).andReturn();
+        mockMvc.perform(post("/api/projects/{projectId}/changes/{changeId}/review", projectId, changeId)
+                        .session(owner.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"documentation\",\"breaking\":true}"))
+                .andExpect(status().isOk());
+        MvcResult after = mockMvc.perform(get("/changelog/{slug}/releases/{entryId}", slug, entryId))
+                .andExpect(status().isOk()).andReturn();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM change_reviews WHERE change_id = ? AND origin = 'INBOX'", Integer.class, changeId))
+                .isOne();
+        assertThat(after.getResponse().getHeader("ETag")).isNotNull()
+                .isEqualTo(before.getResponse().getHeader("ETag"));
+        assertThat(after.getResponse().getContentAsByteArray()).isEqualTo(before.getResponse().getContentAsByteArray());
+    }
+
     private String changelogRule(String name, UUID projectId, UUID audienceId) {
         return """
                 {"name":"%s","triggerType":"RELEASE_PUBLISHED","projectId":"%s",

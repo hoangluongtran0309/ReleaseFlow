@@ -173,7 +173,7 @@ public class ChangeInboxPageController {
         model.addAttribute("failingChangeId", changeId);
         if (!bindingResult.hasErrors()) {
             try {
-                reviewService.review(principal, projectId, changeId, request);
+                reviewService.review(principal, projectId, changeId, request, ReviewOrigin.inbox());
             } catch (InvalidChangeReviewException exception) {
                 bindingResult.rejectValue("category", exception.messageKey(), exception.arguments(), null);
             }

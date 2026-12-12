@@ -13,10 +13,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -24,12 +26,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -44,11 +50,14 @@ class ReleaseReviewIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @BeforeEach
     @AfterEach
     void clearDatabase() {
         // Published releases reject DELETE by design; TRUNCATE bypasses row triggers.
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE membership_changes, change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM change_processing_jobs");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM integration_sources");
@@ -246,6 +255,8 @@ class ReleaseReviewIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.decisions.length()").value(0));
         assertThat(jdbcTemplate.queryForObject("SELECT reviewed_by FROM changes WHERE id = ?", UUID.class, kept))
                 .isEqualTo(owner.userId());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("a rejection and a return to draft add no row and keep the two decisions' rows (ADR-0048)").isEqualTo(2);
 
         action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
         decide(owner, projectId, releaseId, kept, "APPROVE", "feature", false, null).andExpect(status().isOk());
@@ -264,6 +275,138 @@ class ReleaseReviewIntegrationTest extends PostgreSqlIntegrationTest {
                         .content("{\"version\":\"1.4.1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value("1.4.1"));
+    }
+
+    // #143's done-when (ADR-0048): a change reviewed by two people shows both reviews, in both
+    // interface languages and in the API, after one of them is removed and after its release
+    // returns to draft and is approved again. The removed member keeps the name recorded then.
+    @Test
+    void showsEveryReviewByTwoPeopleAfterOneIsRemovedAndTheReleaseIsApprovedAgain() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID lan = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO app_users (id, organization_id, email, password_hash, display_name, role, created_at)
+                VALUES (?, ?, 'lan@example.com', ?, 'Lan Nguyen', 'MEMBER', now())
+                """, lan, owner.organizationId(), passwordEncoder.encode("member-password"));
+        MockHttpSession lanSession = (MockHttpSession) mockMvc.perform(post("/login").with(csrf())
+                        .param("email", "lan@example.com").param("password", "member-password"))
+                .andExpect(status().isFound()).andReturn().getRequest().getSession(false);
+        UUID projectId = createProject(owner);
+        UUID changeId = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add the inbox", "FEATURE", false, false, null);
+
+        mockMvc.perform(post("/api/projects/{projectId}/changes/{changeId}/review", projectId, changeId)
+                        .session(lanSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"documentation\",\"breaking\":false}"))
+                .andExpect(status().isOk());
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+        action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
+        decide(owner, projectId, releaseId, changeId, "APPROVE", "documentation", false, "Lan checked the guide.")
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/members/{memberId}", lan).session(owner.session()).with(csrf()))
+                .andExpect(status().is2xxSuccessful());
+        action(owner, projectId, releaseId, "return-to-draft").andExpect(status().isOk());
+        action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
+        decide(owner, projectId, releaseId, changeId, "APPROVE", "documentation", false, null).andExpect(status().isOk());
+        action(owner, projectId, releaseId, "approve").andExpect(status().isOk());
+
+        for (String path : List.of("/api/projects/" + projectId + "/changes",
+                "/api/projects/" + projectId + "/releases/" + releaseId)) {
+            String prefix = path.endsWith("/changes") ? "$[0]" : "$.changes[0]";
+            mockMvc.perform(get(path).session(owner.session()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(prefix + ".reviews[*].reviewerName").value(contains("Mai Tran", "Mai Tran", "Lan Nguyen")))
+                    .andExpect(jsonPath(prefix + ".reviews[*].origin").value(contains("RELEASE_DECISION", "RELEASE_DECISION", "INBOX")))
+                    .andExpect(jsonPath(prefix + ".reviews[2].reviewerId").value(lan.toString()))
+                    .andExpect(jsonPath(prefix + ".reviews[2].corrected").value(true))
+                    .andExpect(jsonPath(prefix + ".reviews[1].note").value("Lan checked the guide."));
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT password_hash IS NULL FROM app_users WHERE id = ?", Boolean.class, lan))
+                .as("Lan was removed").isTrue();
+
+        String inbox = "/changes";
+        String reviewTab = "/projects/" + projectId + "/releases/" + releaseId;
+        for (String page : List.of(inbox, reviewTab)) {
+            mockMvc.perform(get(page).session(owner.session()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(matchesPattern("(?s).*id=\"review-history-" + changeId + "\".*Reviews \\(3\\).*"
+                            + "Mai Tran.*deciding release 1\\.4\\.0: approved.*Confirmed the classification.*"
+                            + "Mai Tran.*deciding release 1\\.4\\.0: approved.*Lan checked the guide\\..*"
+                            + "Lan Nguyen.*in the Inbox.*Documentation.*Corrected the classification.*")));
+            mockMvc.perform(get(page).param("lang", "vi").session(owner.session()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(matchesPattern("(?s).*id=\"review-history-" + changeId + "\".*Các lần review \\(3\\).*"
+                            + "Mai Tran.*khi quyết định release 1\\.4\\.0: đã duyệt.*Xác nhận phân loại.*"
+                            + "Mai Tran.*khi quyết định release 1\\.4\\.0: đã duyệt.*Lan checked the guide\\..*"
+                            + "Lan Nguyen.*trong Hộp thay đổi.*Documentation.*Sửa lại phân loại.*")))
+                    .andExpect(content().string(not(containsString("ui.reviewHistory."))));
+        }
+    }
+
+    // ADR-0048: a return to draft deletes the decisions, never the reviews they recorded.
+    @Test
+    void keepsEveryReviewTheDecisionsRecordedAfterAReturnToDraftAndADiscard() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID changeId = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add the inbox", "FEATURE", false, false, null);
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+        action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
+        decide(owner, projectId, releaseId, changeId, "APPROVE", "feature", false, "Checked with the docs team.")
+                .andExpect(status().isOk())
+                // A write answers without the history; a read carries it.
+                .andExpect(jsonPath("$.changes[0].reviews").doesNotExist());
+        action(owner, projectId, releaseId, "return-to-draft").andExpect(status().isOk());
+        mockMvc.perform(put("/api/projects/{projectId}/releases/{releaseId}", projectId, releaseId)
+                        .session(owner.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":\"1.4.1\"}"))
+                .andExpect(status().isOk());
+        action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
+        decide(owner, projectId, releaseId, changeId, "EDIT", "fix", true, null).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/projects/{projectId}/releases/{releaseId}", projectId, releaseId)
+                        .session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decisions.length()").value(1))
+                .andExpect(jsonPath("$.changes[0].reviews.length()").value(2))
+                .andExpect(jsonPath("$.changes[0].reviews[0].origin").value("RELEASE_DECISION"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].releaseId").value(releaseId.toString()))
+                .andExpect(jsonPath("$.changes[0].reviews[0].releaseVersion").value("1.4.1"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].decision").value("EDIT"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].note").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].reviews[0].category.code").value("FIX"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].category.displayName").value("Fix"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].breaking").value(true))
+                .andExpect(jsonPath("$.changes[0].reviews[0].corrected").value(true))
+                .andExpect(jsonPath("$.changes[0].reviews[0].foldedChangeId").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].reviews[0].foldedChangeReference").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].reviews[1].releaseVersion").value("1.4.0"))
+                .andExpect(jsonPath("$.changes[0].reviews[1].decision").value("APPROVE"))
+                .andExpect(jsonPath("$.changes[0].reviews[1].note").value("Checked with the docs team."))
+                .andExpect(jsonPath("$.changes[0].reviews[1].category.code").value("FEATURE"))
+                .andExpect(jsonPath("$.changes[0].reviews[1].corrected").value(false))
+                .andExpect(jsonPath("$.changes[0].reviews[1].reviewerId").value(owner.userId().toString()))
+                .andExpect(jsonPath("$.changes[0].reviews[1].reviewerName").value("Mai Tran"));
+
+        // The Review tab lists both, newest first, in the reader's language.
+        mockMvc.perform(get("/projects/{projectId}/releases/{releaseId}", projectId, releaseId)
+                        .session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(matchesPattern("(?s).*id=\"review-history-" + changeId + "\".*Reviews \\(2\\).*"
+                        + "deciding release 1\\.4\\.1: edited.*Corrected the classification.*"
+                        + "deciding release 1\\.4\\.0: approved.*Confirmed the classification.*Checked with the docs team\\..*")));
+
+        // Discarded, the release is gone; its version still names where the reviews happened.
+        mockMvc.perform(delete("/api/projects/{projectId}/releases/{releaseId}", projectId, releaseId)
+                        .session(owner.session())
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/projects/{projectId}/changes", projectId).session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].reviews[*].releaseVersion").value(contains("1.4.1", "1.4.0")))
+                .andExpect(jsonPath("$[0].reviews[*].releaseId").value(contains(releaseId.toString(), releaseId.toString())));
     }
 
     @Test
@@ -437,6 +580,62 @@ class ReleaseReviewIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.changes[?(@.pullRequestNumber == 1)].security").value(contains(false)))
                 .andExpect(jsonPath("$.changes[?(@.pullRequestNumber == 1)].classificationSource").value(contains("HUMAN")));
         action(owner, projectId, releaseId, "approve").andExpect(status().isOk());
+    }
+
+    // ADR-0048: a change's reviews are read only inside its Organization, and none of the four
+    // responses that carry them is stored or tagged.
+    @Test
+    void keepsEveryReviewInsideItsOrganizationAndNeverCachesIt() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        Owner other = registerAndLogin("other@example.com", "Other Owner");
+        UUID projectId = createProject(owner);
+        UUID otherProjectId = createProject(other);
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add the inbox", "FEATURE", false, false, null);
+        UUID otherChange = TestChanges.insert(jdbcTemplate, other.organizationId(), otherProjectId, 1,
+                "feat: their inbox", "FEATURE", false, false, null);
+        inboxReview(owner, projectId, change, "fix");
+        inboxReview(other, otherProjectId, otherChange, "documentation");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+        UUID otherReleaseId = draftWithAllChanges(other, otherProjectId, "1.4.0");
+
+        mockMvc.perform(get("/api/projects/{projectId}/changes", projectId).session(other.session()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("project_not_found"));
+        mockMvc.perform(get("/api/projects/{projectId}/releases/{releaseId}", projectId, releaseId).session(other.session()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("release_not_found"));
+        mockMvc.perform(get("/changes").param("project", projectId.toString()).session(other.session()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(not(containsString("Mai Tran"))));
+        mockMvc.perform(get("/projects/{projectId}/releases/{releaseId}", projectId, releaseId).session(other.session()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(not(containsString("Mai Tran"))));
+
+        // Each Organization's own responses carry its own review and nothing of the other's.
+        for (Object[] side : new Object[][]{{owner, projectId, releaseId, "Mai Tran"}, {other, otherProjectId, otherReleaseId, "Other Owner"}}) {
+            Owner who = (Owner) side[0];
+            mockMvc.perform(get("/api/projects/{projectId}/changes", side[1]).session(who.session()))
+                    .andExpect(jsonPath("$[*].reviews[*].reviewerName").value(contains(side[3])));
+            mockMvc.perform(get("/api/projects/{projectId}/releases/{releaseId}", side[1], side[2]).session(who.session()))
+                    .andExpect(jsonPath("$.changes[*].reviews[*].reviewerName").value(contains(side[3])));
+        }
+
+        for (String path : List.of("/changes?project=" + projectId, "/projects/" + projectId + "/releases/" + releaseId,
+                "/api/projects/" + projectId + "/changes", "/api/projects/" + projectId + "/releases/" + releaseId)) {
+            mockMvc.perform(get(path).session(owner.session()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Mai Tran")))
+                    .andExpect(header().string("Cache-Control", containsString("no-store")))
+                    .andExpect(header().doesNotExist("ETag"));
+        }
+    }
+
+    private void inboxReview(Owner owner, UUID projectId, UUID changeId, String category) throws Exception {
+        mockMvc.perform(post("/api/projects/{projectId}/changes/{changeId}/review", projectId, changeId)
+                        .session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"%s\",\"breaking\":false}".formatted(category)))
+                .andExpect(status().isOk());
     }
 
     private ResultActions decideSecurity(

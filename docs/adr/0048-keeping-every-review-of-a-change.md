@@ -96,7 +96,7 @@ caller. The change's own review columns are read in many places:
     two reviews of one change are ordered in time. Today it reads the change without a lock, so
     the Inbox and a release decision racing on one change could leave the change naming the
     earlier review.
-  - `changes_review_recorded` is a deferred constraint trigger on `changes`. It refuses a commit
+  - `changes_review_in_history` is a deferred constraint trigger on `changes`. It refuses a commit
     in which a change's `reviewed_at` or `reviewed_by` took a new value with no `change_reviews`
     row of that change with that time, reviewer, and name. A future path that reviews without the
     service fails in tests rather than leaving a gap in the history.
@@ -284,11 +284,12 @@ locks:
 - **A check ties each origin to its columns:**
   - a release only for `RELEASE_DECISION` and `RELEASE_FOLD`;
   - a decision only for `RELEASE_DECISION`;
+  - a note only for `RELEASE_DECISION`;
   - a folded change only for `RELEASE_FOLD`;
   - none of them for `INBOX` and `RECORDED_BEFORE_HISTORY`.
 - **An index** on `(change_id, reviewed_at DESC)`.
 - **`change_reviews_append_only`**, `BEFORE UPDATE OR DELETE … FOR EACH ROW`, refuses both.
-- **`changes_review_recorded`**, a constraint trigger `AFTER UPDATE OF reviewed_at, reviewed_by
+- **`changes_review_in_history`**, a constraint trigger `AFTER UPDATE OF reviewed_at, reviewed_by
   ON changes`, `DEFERRABLE INITIALLY DEFERRED`, `FOR EACH ROW`, `WHEN (NEW.reviewed_at IS NOT
   NULL AND (OLD.reviewed_at IS DISTINCT FROM NEW.reviewed_at OR OLD.reviewed_by IS DISTINCT FROM
   NEW.reviewed_by))`, requires the matching row described in section 2.
@@ -312,3 +313,15 @@ locks:
 - The history of summaries and narratives is not kept.
 - Filtering or searching by reviewer.
 - What a path that clears a review, or deletes a change, does with its history.
+
+## Amendment, 2026-12-11: the constraint trigger's name, and the note's origin
+
+This record first named its constraint trigger on `changes` `changes_review_recorded`. That name
+collides with `V6`'s CHECK constraint `changes_review_recorded` on the same table: PostgreSQL
+keeps one namespace for a table's constraints, and a constraint trigger is one, so `V45` could
+not create it. The trigger is `changes_review_in_history`, in section 2 and in the Schema list.
+Nothing was built under the old name, and `V6` is unchanged.
+
+The Schema list tied a release, a decision, and a folded change to their origins, and left the
+note out. Section 1 records a note only for a release's decision, so the same check ties it: a
+note only for `RELEASE_DECISION`.

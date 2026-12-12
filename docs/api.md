@@ -170,6 +170,15 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `GET /api/category-suggestions` | admin |
 | `POST /api/category-suggestions/{suggestionId}/decision` | admin |
 
+Each change of `GET …/changes`, and of a release's `GET …/releases/{releaseId}`, has `reviews`:
+every review of it, newest first ([ADR-0048](adr/0048-keeping-every-review-of-a-change.md)). A
+review has `reviewerId`, `reviewerName`, `reviewedAt`, `origin`, `releaseId`, `releaseVersion`,
+`decision`, `note`, `foldedChangeId`, `category` (`code` and `displayName`), `breaking`,
+`security`, and `corrected`. `origin` is `INBOX`, `RELEASE_DECISION`, `RELEASE_FOLD`, or
+`RECORDED_BEFORE_HISTORY`, a code that is never translated; the last is a change reviewed
+before history was kept, as it stood then, whose `corrected` is `null`. The fields that do not
+apply to a review's origin are `null`. Other responses that return a change leave `reviews` out.
+
 ### Releases and notes — [Release notes](release-notes.md)
 
 | Method and path | Role |

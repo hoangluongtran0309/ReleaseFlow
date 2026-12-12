@@ -5,9 +5,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * What folding a tracker change into a code change of the same release needs from changes
@@ -19,10 +22,16 @@ public class ChangeFoldingService {
 
     private final ChangeRepository changeRepository;
     private final DuplicateCandidateRepository duplicateRepository;
+    private final LockedChanges lockedChanges;
 
-    ChangeFoldingService(ChangeRepository changeRepository, DuplicateCandidateRepository duplicateRepository) {
+    ChangeFoldingService(
+            ChangeRepository changeRepository,
+            DuplicateCandidateRepository duplicateRepository,
+            LockedChanges lockedChanges
+    ) {
         this.changeRepository = changeRepository;
         this.duplicateRepository = duplicateRepository;
+        this.lockedChanges = lockedChanges;
     }
 
     /** A pair of changes a person confirmed as possible duplicates (ADR-0013). */
@@ -45,6 +54,21 @@ public class ChangeFoldingService {
                 .map(candidate -> new ConfirmedDuplicate(candidate.getChangeId(), candidate.getDuplicateOfId(),
                         candidate.getDeciderName()))
                 .toList();
+    }
+
+    /**
+     * Locks a fold's code change and tracker change, in ascending ID (ADR-0048): a transaction that
+     * locks more than one change takes them in that order, after the release. Answers both as they
+     * are under the locks, keyed by ID, so the fold reads their flags only once nothing else can
+     * review them.
+     */
+    @Transactional
+    public Map<UUID, ChangeView> lockForFold(UUID organizationId, UUID projectId, UUID codeChangeId, UUID trackerChangeId) {
+        Map<UUID, ChangeView> locked = new HashMap<>();
+        for (UUID changeId : Stream.of(codeChangeId, trackerChangeId).sorted().toList()) {
+            locked.put(changeId, ChangeView.from(lockedChanges.lock(changeId, organizationId, projectId)));
+        }
+        return locked;
     }
 
     /** Keeps the issue as the code change's linked context, unless it already holds it. */
