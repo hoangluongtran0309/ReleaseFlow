@@ -786,7 +786,7 @@ where it first appears; ADRs are linked from the slice they record.
   - a note's `updated_at` moves only when its ready text changes, by `ready_content_sha256`;
   - `V42` fills `last_edited_at` and the digest for approved releases' notes only, since a
     published release's notes cannot be written.
-- The review history of a change, #114's other part, is #143.
+- The review history of a change, #114's other part, is #143; see [Review history (V45)](#review-history-v45).
 
 ### Folds after the release, and without evidence (V43)
 
@@ -836,6 +836,22 @@ where it first appears; ADRs are linked from the slice they record.
   - error pages, such as a member's `403` or an expired form, link hashed assets too: the
     filter that rewrites the links runs in the error dispatch as well as the request;
   - the browser suite checks that a second page takes its stylesheet and scripts from the cache.
+
+### Review history (V45)
+
+- [ADR-0048](adr/0048-keeping-every-review-of-a-change.md) (#143), with Flyway `V45`:
+  - every review of a change is a `change_reviews` row, written by `ChangeReviewService` in the
+    change's transaction after it locks the change: who, when, where from (the Inbox, a
+    release's decision with its version, action, and note, or a fold with the folded change),
+    the category and flags it recorded, and whether it corrected or confirmed;
+  - the database refuses every update and delete of a row, and `changes_review_in_history`
+    refuses a commit that changes a change's review without one; a fold locks its two changes
+    in ascending ID;
+  - `V45` copies each change reviewed before it as `RECORDED_BEFORE_HISTORY`, and the pages say
+    earlier reviews were not kept;
+  - the Change Inbox and a release's Review tab list every review under **Reviews (n)**; the
+    changes API and a release's `GET` give each change `reviews`;
+  - a return to draft and a discarded release keep the reviews their decisions recorded.
 
 ## In progress
 
@@ -887,7 +903,7 @@ deliberately deferred list below, one reviewed slice at a time.
 - A release that collects changes from more than one Project.
 - Change Inbox pagination and search.
 - A dashboard beyond one Project at a time, and figures on it that are not counts.
-- Review history, comments, reviewer roles, and bulk review.
+- Comments on a review, reviewer roles, and bulk review.
 - Item reordering.
 - Unpublishing a release or withdrawing a public changelog entry; ADR-0046 corrects a
   published note with a new revision and decides neither.

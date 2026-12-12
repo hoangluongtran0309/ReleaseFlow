@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.change;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.hoangluongtran0309.releaseflow.category.CategoryGroup;
@@ -61,7 +62,9 @@ public record ChangeView(
         SourceType sourceType,
         ChangeExclusion exclusion,
         // Where the change went (ADR-0041, amended 2026-11-30): release, folds, and shippedWith.
-        @JsonUnwrapped ChangePlacement placement
+        @JsonUnwrapped ChangePlacement placement,
+        // Every review, newest first (ADR-0048); null, and left out of a response, unless read.
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<ChangeReviewView> reviews
 ) {
 
     // An issue key as Jira and Linear print it, read from the address of the issue.
@@ -75,6 +78,7 @@ public record ChangeView(
                 : Collections.unmodifiableMap(new TreeMap<>(audienceNarrativeDetails));
         linkedIssues = linkedIssues == null ? List.of() : List.copyOf(linkedIssues);
         placement = placement == null ? ChangePlacement.NONE : placement;
+        reviews = reviews == null ? null : List.copyOf(reviews);
     }
 
     /**
@@ -105,7 +109,8 @@ public record ChangeView(
                 mergedAt, url, category, categoryName, categoryGroup, breaking, security, needsReview, reasons,
                 classificationSource, aiStatus, aiModel, aiFailure, aiEligible, reviewedBy, reviewerName, reviewedAt,
                 processingStatus, changedFileStatus, linkedContextStatus, linkedIssues, changedFiles, reviewTriggers, summary, language, aiProvider,
-                narratives, summaryEditorName, summaryEditedAt, context, sourceId, origin, sourceType, exclusion, placement);
+                narratives, summaryEditorName, summaryEditedAt, context, sourceId, origin, sourceType, exclusion, placement,
+                reviews);
     }
 
     /** The same change, with where it went. */
@@ -115,7 +120,26 @@ public record ChangeView(
                 classificationSource, aiStatus, aiModel, aiFailure, aiEligible, reviewedBy, reviewerName, reviewedAt,
                 processingStatus, changedFileStatus, linkedContextStatus, linkedIssues, changedFiles, reviewTriggers,
                 neutralSummary, contentLanguage, aiProvider, audienceNarrativeDetails, summaryEditorName, summaryEditedAt,
-                context, sourceId, origin, sourceType, exclusion, where);
+                context, sourceId, origin, sourceType, exclusion, where, reviews);
+    }
+
+    /** The same change, with every review of it, newest first. */
+    public ChangeView withReviews(List<ChangeReviewView> history) {
+        return new ChangeView(id, pullRequestNumber, title, description, authorLogin, labels, targetBranch, mergeCommitSha,
+                mergedAt, url, category, categoryName, categoryGroup, breaking, security, needsReview, reasons,
+                classificationSource, aiStatus, aiModel, aiFailure, aiEligible, reviewedBy, reviewerName, reviewedAt,
+                processingStatus, changedFileStatus, linkedContextStatus, linkedIssues, changedFiles, reviewTriggers,
+                neutralSummary, contentLanguage, aiProvider, audienceNarrativeDetails, summaryEditorName, summaryEditedAt,
+                context, sourceId, origin, sourceType, exclusion, placement, history);
+    }
+
+    /**
+     * Whether its oldest review was recorded when history began (ADR-0048), so earlier reviews
+     * are not known.
+     */
+    public boolean reviewsBeganBeforeHistory() {
+        return reviews != null && !reviews.isEmpty()
+                && reviews.getLast().origin() == ChangeReviewOrigin.RECORDED_BEFORE_HISTORY;
     }
 
     /**
@@ -204,7 +228,8 @@ public record ChangeView(
                 change.getOrigin(),
                 change.getSourceType(),
                 change.getExclusion(),
-                ChangePlacement.NONE
+                ChangePlacement.NONE,
+                null
         );
     }
 }

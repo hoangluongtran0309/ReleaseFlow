@@ -502,7 +502,11 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
    mỗi thay đổi nhận một quyết định: **Duyệt đúng như hiển thị** xác nhận category, cờ phá vỡ
    tương thích và cờ bảo mật của nó, **Sửa phân loại** sửa lại chúng, và **Từ chối** bỏ thay đổi khỏi release
    để nó dùng được cho release khác. Duyệt và sửa đều ghi người review lên chính thay đổi, giống
-   hệt một lần review trong Hộp thay đổi, kèm ghi chú không bắt buộc. Thay đổi Unknown bắt buộc
+   hệt một lần review trong Hộp thay đổi, kèm ghi chú không bắt buộc. Mỗi lần như vậy cũng được
+   giữ: dưới mỗi thay đổi, **Các lần review (n)** liệt kê mọi lần review của nó, mới nhất trước, từ
+   Hộp thay đổi, từ các quyết định của một release kèm phiên bản của release đó, và từ việc gộp,
+   giống như trong Hộp thay đổi (xem [Review của con người](changes.md#human-review)). Từ chối, đưa
+   release về nháp hay huỷ bỏ release đều để nguyên danh sách đó. Thay đổi Unknown bắt buộc
    phải sửa. **Duyệt release** dùng được khi mọi thay đổi đã có quyết định. Một thay đổi mà tiêu
    đề, sau khi bỏ tiền tố Conventional Commit và key issue, còn dưới ba từ (`fix`, `update deps`)
    được đánh dấu **Cần viết tóm tắt**, trừ khi tóm tắt do người viết, hoặc AI viết nó từ một mô tả

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* ADR-0048: every review of a change, newest first, in a closed disclosure below the line
+       that names the latest reviewer. Rendered by the server alone. The reviewer's name, the
+       category's display name, the version, and the note stay as recorded; only the labels
+       around them are translated. A change never reviewed shows nothing. */-->
+<details class="mt-2" th:fragment="history(change)" th:if="${change.reviews != null and !#lists.isEmpty(change.reviews)}"
+         th:id="|review-history-${change.id}|">
+    <summary class="cursor-pointer text-xs font-semibold text-indigo-700"
+             th:text="#{ui.reviewHistory.summary(${#lists.size(change.reviews)})}">Reviews (2)</summary>
+    <ol class="mt-2 grid gap-2 border-l-2 border-slate-200 pl-3 text-xs text-slate-600">
+        <li th:each="review : ${change.reviews}" th:with="recordedAt=|${#temporals.format(review.reviewedAt, 'd MMM yyyy, HH:mm', 'UTC')} UTC|">
+            <th:block th:if="${review.origin.name() == 'RECORDED_BEFORE_HISTORY'}">
+                <p th:text="#{ui.reviewHistory.beforeHistory(${review.reviewerName},${recordedAt})}">Recorded when ReleaseFlow began keeping every review: the change as it stood then, last reviewed by Mai Tran on 3 Dec 2026, 09:14 UTC. Earlier reviews were not kept.</p>
+            </th:block>
+            <th:block th:unless="${review.origin.name() == 'RECORDED_BEFORE_HISTORY'}">
+                <p>
+                    <span class="font-semibold" th:text="${review.reviewerName}">Mai Tran</span>
+                    <span aria-hidden="true">·</span>
+                    <time th:datetime="${review.reviewedAt}" th:text="${recordedAt}">11 Dec 2026, 09:14 UTC</time>
+                    <span aria-hidden="true">·</span>
+                    <span th:switch="${review.origin.name()}">
+                        <th:block th:case="'INBOX'" th:text="#{ui.reviewHistory.inInbox}">in the Inbox</th:block>
+                        <th:block th:case="'RELEASE_DECISION'"
+                                  th:text="${review.decision.name() == 'APPROVE'} ? #{ui.reviewHistory.decisionApproved(${review.releaseVersion})} : #{ui.reviewHistory.decisionEdited(${review.releaseVersion})}">deciding release 1.4.0: approved</th:block>
+                        <th:block th:case="'RELEASE_FOLD'"
+                                  th:text="#{ui.reviewHistory.fold(${review.foldedChangeReference},${review.releaseVersion})}">folding DBV-19 into it in release 1.4.0</th:block>
+                    </span>
+                </p>
+            </th:block>
+            <p class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span class="badge badge-ghost badge-sm" th:text="${review.category.displayName}">Feature</span>
+                <span class="badge badge-error badge-sm" th:if="${review.breaking}" th:text="#{ui.reviewHistory.breaking}">Breaking</span>
+                <span class="badge badge-info badge-sm" th:if="${review.security}" th:text="#{ui.reviewHistory.security}">Security</span>
+                <th:block th:if="${review.corrected != null}"
+                          th:text="${review.corrected} ? #{ui.reviewHistory.corrected} : #{ui.reviewHistory.confirmed}">Confirmed the classification</th:block>
+            </p>
+            <p class="mt-1 whitespace-pre-line" th:if="${review.note != null}" th:text="${review.note}">Checked with the docs team.</p>
+        </li>
+    </ol>
+</details>
+</body>
+</html>

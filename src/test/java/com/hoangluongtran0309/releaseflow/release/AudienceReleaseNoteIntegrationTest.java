@@ -71,7 +71,7 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         // Published releases reject DELETE by design; TRUNCATE bypasses row triggers.
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM app_users");
@@ -194,6 +194,8 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.headline").value(""))
                 .andExpect(jsonPath("$.changes[0].summaryEditorName").value("Mai Tran"))
                 .andExpect(jsonPath("$.changes[0].contentLanguage").value("en"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("a summary edit is not a review (ADR-0048)").isZero();
         editSummary(owner, projectId, releaseId, outside, "Not in this release.", Map.of())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("change_not_found"));

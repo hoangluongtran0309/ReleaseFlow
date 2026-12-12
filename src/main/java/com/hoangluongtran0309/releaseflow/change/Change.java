@@ -435,8 +435,10 @@ class Change {
     }
 
     // Stores exactly what the reviewer confirmed. Changing any of the values makes the
-    // reviewer the source of the classification.
-    void review(
+    // reviewer the source of the classification. Answers whether it corrected the
+    // classification rather than confirming it (ADR-0048). The only write to the three review
+    // columns: V45's changes_review_in_history requires a history row for each new value.
+    boolean review(
             CategoryRef reviewedCategory,
             boolean reviewedBreaking,
             boolean reviewedSecurity,
@@ -447,7 +449,9 @@ class Change {
         if (isProcessing()) {
             throw new ChangeProcessingException();
         }
-        if (!reviewedCategory.code().equals(category) || reviewedBreaking != breaking || reviewedSecurity != security) {
+        boolean corrected = !reviewedCategory.code().equals(category) || reviewedBreaking != breaking
+                || reviewedSecurity != security;
+        if (corrected) {
             this.classificationSource = ClassificationSource.HUMAN;
         }
         setCategory(reviewedCategory);
@@ -457,6 +461,7 @@ class Change {
         this.reviewedBy = reviewer;
         this.reviewerName = name;
         this.reviewedAt = at;
+        return corrected;
     }
 
     /**

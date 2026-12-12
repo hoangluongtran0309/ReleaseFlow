@@ -84,6 +84,10 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
     @MockitoSpyBean
     private ReleaseLinkedIssueRepository linkedIssueRows;
 
+    // Real in every test; the fold race holds a fold inside its look-up of the pair (ADR-0048).
+    @MockitoSpyBean
+    private ReleaseFoldDecisionRepository foldRows;
+
     @DynamicPropertySource
     static void providers(DynamicPropertyRegistry registry) {
         registry.add("releaseflow.jira.api-base-url", JIRA::baseUrl);
@@ -103,7 +107,7 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
     void clearDatabase() {
         JIRA.reset();
         LINEAR.reset();
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
                 + "automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, "
                 + "release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, "
                 + "release_linked_issues, release_fold_decisions, releases");
@@ -319,6 +323,8 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.foldDecisions[0].deciderName").value("Member"));
         assertThat(jdbcTemplate.queryForObject("SELECT excluded_at IS NULL FROM changes WHERE id = ?", Boolean.class, tracker))
                 .as("rejected, so available again").isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews WHERE origin = 'RELEASE_FOLD'", Integer.class))
+                .as("a fold that adds no flag reviews nothing (ADR-0048)").isZero();
         send(workspace.member(), put(release + "/folding-suggestions/" + tracker + "/decision"),
                 Map.of("codeChangeId", code.toString(), "decision", "DISMISS"))
                 .andExpect(status().isNotFound())
@@ -465,6 +471,19 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.linkedIssues[0].open").value(false));
         mockMvc.perform(get(release.substring("/api".length())).session(workspace.member()))
                 .andExpect(content().string(containsString("Marked security when OPS-7 was folded in.")));
+        // ADR-0048: the fold's review is kept, naming the release and the folded change.
+        send(workspace.admin(), get(release), null)
+                .andExpect(jsonPath("$.changes[0].reviews.length()").value(1))
+                .andExpect(jsonPath("$.changes[0].reviews[0].origin").value("RELEASE_FOLD"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].releaseVersion").value("0.2.0"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].foldedChangeId").value(tracker.toString()))
+                .andExpect(jsonPath("$.changes[0].reviews[0].decision").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].reviews[0].note").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].reviews[0].reviewerName").value("Member"))
+                .andExpect(jsonPath("$.changes[0].reviews[0].security").value(true))
+                .andExpect(jsonPath("$.changes[0].reviews[0].corrected").value(true));
+        mockMvc.perform(get(release.substring("/api".length())).session(workspace.member()))
+                .andExpect(content().string(containsString("folding OPS-7 into it in release 0.2.0")));
 
         send(workspace.admin(), post(release + "/approve"), null).andExpect(status().isOk());
         assertThat(note(release))
@@ -566,6 +585,48 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT evidence FROM release_fold_decisions", String.class))
                 .isEqualTo("CHOSEN");
         assertThat(waited).as("the fold waited for the release's lock").isTrue();
+    }
+
+    // ADR-0048: a fold reads its two changes' flags only under their locks. An Inbox review of the
+    // code change that commits after the fold read the release, and before it locked the changes,
+    // is what the fold builds on: never overwritten with what the fold read first.
+    @Test
+    void aFoldCarriesOverTheReviewThatCommittedBeforeItLockedTheChanges() throws Exception {
+        Workspace workspace = workspace();
+        UUID code = code(workspace, 30, "ci: rotate S3 credentials used by integration tests", null);
+        UUID tracker = tracker(workspace, "LINEAR", "OPS-7", "Rotate S3 credentials",
+                "https://linear.app/acme/issue/OPS-7/rotate-s3-credentials");
+        jdbcTemplate.update("UPDATE changes SET security = true WHERE id = ?", tracker);
+        String release = draft(workspace, "0.2.0", code, tracker);
+        send(workspace.admin(), post(release + "/request-review"), null).andExpect(status().isOk());
+        // A chosen fold looks the pair up after it read the release's changes, and before it locks them.
+        Pause pause = holdFoldPairLookedUp(1);
+
+        CompletableFuture<Integer> fold = pause.start(() -> send(workspace.member(), post(release + "/folds"),
+                Map.of("trackerChangeId", tracker.toString(), "codeChangeId", code.toString(), "removal", "REJECT",
+                        "reason", REASON)).andReturn().getResponse().getStatus());
+        pause.awaitHeld();
+        send(workspace.admin(), post("/api/projects/" + workspace.projectId() + "/changes/" + code + "/review"),
+                Map.of("category", "fix", "breaking", true)).andExpect(status().isOk());
+        pause.release();
+
+        assertThat(fold.get(15, TimeUnit.SECONDS)).isEqualTo(200);
+        assertThat(jdbcTemplate.queryForMap("SELECT category, breaking, security, reviewer_name FROM changes WHERE id = ?", code))
+                .as("the Inbox review's category and breaking flag, and the tracker change's security flag")
+                .containsEntry("category", "FIX").containsEntry("breaking", true).containsEntry("security", true)
+                .containsEntry("reviewer_name", "Member");
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT origin, category, breaking, security, corrected, reviewer_name FROM change_reviews
+                WHERE change_id = ? ORDER BY reviewed_at
+                """, code))
+                .extracting(row -> List.of(row.get("origin"), row.get("category"), row.get("breaking"), row.get("security"),
+                        row.get("corrected"), row.get("reviewer_name")))
+                .containsExactly(
+                        List.of("INBOX", "FIX", true, false, true, "Owner"),
+                        // Corrected: it adds the security flag to what the Inbox review left.
+                        List.<Object>of("RELEASE_FOLD", "FIX", true, true, true, "Member"));
+        assertThat(jdbcTemplate.queryForMap("SELECT adds_breaking, adds_security FROM release_fold_decisions"))
+                .containsEntry("adds_breaking", false).containsEntry("adds_security", true);
     }
 
     @Test
@@ -718,6 +779,15 @@ class LinkedIssuesAtReviewIntegrationTest extends PostgreSqlIntegrationTest {
         Answer<Object> real = (Answer<Object>) Mockito.mockingDetails(linkedIssueRows).getMockCreationSettings().getDefaultAnswer();
         Mockito.doAnswer(invocation -> pause.after(real.answer(invocation)))
                 .when(linkedIssueRows).findAllByReleaseIdAndOrganizationId(any(), any());
+        return pause;
+    }
+
+    // Holds the thread a Pause started inside its n-th look-up of a fold's pair.
+    @SuppressWarnings("unchecked")
+    private Pause holdFoldPairLookedUp(int onCall) {
+        Pause pause = new Pause(onCall);
+        Answer<Object> real = (Answer<Object>) Mockito.mockingDetails(foldRows).getMockCreationSettings().getDefaultAnswer();
+        Mockito.doAnswer(invocation -> pause.after(real.answer(invocation))).when(foldRows).findById(any());
         return pause;
     }
 

@@ -93,7 +93,7 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
     void clearDatabase() {
         GITHUB.reset();
         OPENAI.reset();
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM change_processing_jobs");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM integration_sources");
@@ -438,6 +438,8 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(decided.getCategory().group()).isEqualTo(CategoryGroup.FIX);
         assertThat(decided.getClassificationSource()).isEqualTo(ClassificationSource.SUGGESTION);
         assertThat(decided.isNeedsReview()).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("approving a suggested category is not a review (ADR-0048)").isZero();
         assertThat(decided.getReviewedAt()).isNull();
         mockMvc.perform(get("/api/categories").session(repository.session()))
                 .andExpect(jsonPath("$[?(@.code == 'SECURITY')].active").value(org.hamcrest.Matchers.contains(true)));
@@ -481,6 +483,8 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(change(32).getCategory().code()).isEqualTo("FIX");
         assertThat(change(32).getClassificationSource()).isEqualTo(ClassificationSource.SUGGESTION);
         assertThat(change(31).getCategory().isUnknown()).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("mapping or rejecting a suggested category is not a review (ADR-0048)").isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM category_definitions WHERE code = 'HOTFIX'", Long.class))
                 .isZero();
     }
@@ -580,6 +584,8 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("duplicate_candidate_not_found"));
         assertThat(change(52).isNeedsReview()).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("a duplicate decision is not a review (ADR-0048)").isZero();
         assertThat(changeRepository.count()).isEqualTo(2);
         mockMvc.perform(get("/changes").param("project", repository.projectId().toString()).session(repository.session()))
                 .andExpect(content().string(containsString("Confirmed by Owner")))

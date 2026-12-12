@@ -214,6 +214,16 @@ changes
   linked_context_status (NOT_SUPPORTED | NOT_CONFIGURED | NOT_FOUND | PARTIAL | UNAVAILABLE | COLLECTED; null before V21)
   linked_issues (jsonb array; only when the lookup got as far as PARTIAL, UNAVAILABLE, or COLLECTED)
 
+change_reviews (V45, only ever inserted; ADR-0048)
+  id (UUID PK); (change_id, organization_id, project_id) FK -> changes, no ON DELETE action
+  reviewer_id (composite FK with organization_id -> app_users, no ON DELETE action), reviewer_name, reviewed_at
+  origin (INBOX | RELEASE_DECISION | RELEASE_FOLD | RECORDED_BEFORE_HISTORY)
+  release_id, release_version (no FK; only for RELEASE_DECISION and RELEASE_FOLD)
+  decision (APPROVE | EDIT) and note (only for RELEASE_DECISION)
+  folded_change_id ((folded_change_id, organization_id, project_id) FK -> changes; only for RELEASE_FOLD)
+  category, category_display_name, category_group (snapshot), breaking, security
+  corrected (null only for RECORDED_BEFORE_HISTORY); index (change_id, reviewed_at DESC)
+
 change_processing_jobs (V10)
   id (UUID PK); change_id unique, composite FK -> changes
   status (PENDING | ENRICHING | CLASSIFYING | FALLBACK_REQUIRED | COMPLETED)
@@ -1181,7 +1191,28 @@ the reviewer submitted them, sets `needs_review = false`, and records
 submits explicit values rather than approving whatever is current, a stale
 page cannot confirm a classification it did not show. Any change may be
 reviewed, including one already settled by rules or by an earlier review; the
-latest review is kept.
+change names the latest review.
+
+Every review is also a row of the change's history (ADR-0048). The service locks the
+change before it reads the clock, so two reviews of one change are ordered in time, and
+writes one `change_reviews` row in the same transaction: who, when, where from, the
+category and flags it recorded, and whether it corrected or confirmed the classification.
+Its caller names where the review came from: `ReviewOrigin.inbox()` for the Change Inbox
+and its API, `releaseDecision` with the release, its version, the action, and the note,
+and `releaseFold` with the folded tracker change. `Change.review` is the only write to the
+three review columns. A fold locks its code change and tracker change in ascending ID after
+the release, so every path that locks more than one change takes them in the same order.
+
+Flyway `V45` creates `change_reviews` and copies every change reviewed before it as one
+`RECORDED_BEFORE_HISTORY` row: the change as it stood then, under its latest review, with no
+origin guessed. `change_reviews_append_only` refuses every update and delete, a cascade's
+included; its foreign keys have no `ON DELETE` action, so a delete of a change or a member
+with history fails rather than dropping it. `changes_review_in_history`, a deferred
+constraint trigger, refuses a commit in which a change's `reviewed_at` or `reviewed_by` took
+a new value without the matching row; its `WHEN` clause leaves any other update one
+comparison. `ChangeReviewHistory` reads the reviews of a page's or a response's changes in
+one query, for the Change Inbox, its list API, the release page, and a release's `GET`; a
+write's answer leaves `reviews` out.
 
 Confirming unchanged values keeps the classification source (`RULES` or `AI`).
 Changing any value sets it to `HUMAN`. A reviewer may clear a breaking or security
@@ -1263,7 +1294,8 @@ change removes it from the release, and the cascade removes its decision.
 Approval records the approver and time and requires a decision on every
 change, so no approved release contains a change that still needs review.
 Returning to draft deletes the decisions, the approval, and the notes; the
-reviews and summaries on the changes stay. Discarding deletes the release, and the cascade makes its changes
+reviews and summaries on the changes stay, and so does every review the decisions recorded
+in `change_reviews`, with the release's ID and version as text. Discarding deletes the release, and the cascade makes its changes
 available again.
 
 Flyway `V12` enforces the lifecycle in PostgreSQL too. Rows are added to

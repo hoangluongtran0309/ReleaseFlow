@@ -537,6 +537,8 @@
                                    th:text="${fold.evidence.name() == 'CHOSEN'} ? #{ui.release.foldedInChosen(${fold.issueKey},${fold.deciderName},${why})}
                                             : #{ui.release.foldedIn(${fold.issueKey},${fold.deciderName},${why})}">
                                     DBV-19 was folded in by Mai Tran, who chose this change: DBV-19 documents the S3 work of #27.</p>
+                                <!--/* ADR-0048: every review of the change, below its decision. */-->
+                                <th:block th:replace="~{fragments/review-history :: history(${change})}"></th:block>
                                 <!--/* ADR-0041, amended 2026-11-30: evidence only; it removes and blocks nothing. */-->
                                 <p class="mt-2 text-xs font-semibold" th:if="${change.placement.shipped()}" th:id="|review-shipped-${change.id}|">
                                     <th:block th:each="shipped : ${change.placement.shippedLatestFirst()}"><span th:text="#{ui.release.shippedWith(${change.reference()},${shipped.reference},${shipped.version})}">DBV-49: its work shipped in v1.3.0 with #65.</span> </th:block>

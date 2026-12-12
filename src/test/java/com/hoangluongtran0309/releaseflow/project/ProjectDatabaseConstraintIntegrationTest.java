@@ -25,6 +25,7 @@ class ProjectDatabaseConstraintIntegrationTest extends PostgreSqlIntegrationTest
     void clearDatabase() {
         jdbcTemplate.update("DELETE FROM integration_sources");
         jdbcTemplate.update("DELETE FROM projects");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM app_users");
         deleteOrganizationSettings();
         jdbcTemplate.update("DELETE FROM organizations");

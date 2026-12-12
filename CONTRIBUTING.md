@@ -131,6 +131,15 @@ application already running with `RELEASEFLOW_E2E_BASE_URL`, whose settings are 
 own: start it without an AI provider, and with `tests/e2e/compose.yaml` as well. A new or
 changed page keeps it green.
 
+A spec reaches the stack's database only for a state no page or endpoint can make, such as
+a review history entry only a migration writes, and only through `runSql` in
+`tests/e2e/support.js`, which runs `psql` in the `db` container of the stack under test, signed
+in with the container's own variables. The stack is named, never guessed: `npm run e2e`'s own
+project, `releaseflow`, or, with `RELEASEFLOW_E2E_BASE_URL`, the project
+`RELEASEFLOW_E2E_COMPOSE_PROJECT` names (`rfe2e` for an isolated stack). It refuses the lab's
+project, `rflab`, outright, and any project whose `app` container does not publish the address
+the suite is testing.
+
 DeepL is on in the suite's stack, and only ever reaches the stand-in. `tests/e2e/compose.yaml`
 sets `RELEASEFLOW_TRANSLATION_PROVIDER=deepl`, `RELEASEFLOW_DEEPL_API_KEY` to a key DeepL never
 issued, and `RELEASEFLOW_DEEPL_BASE_URL` to the stand-in, as written values that neither `.env`

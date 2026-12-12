@@ -74,6 +74,7 @@ class LinearSourceIntegrationTest extends PostgreSqlIntegrationTest {
         jdbcTemplate.update("DELETE FROM source_sync_jobs");
         jdbcTemplate.update("DELETE FROM integration_sources");
         jdbcTemplate.update("DELETE FROM projects");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM app_users");
         deleteOrganizationSettings();
         jdbcTemplate.update("DELETE FROM organizations");

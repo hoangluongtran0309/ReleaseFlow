@@ -31,6 +31,7 @@ class CategoryDatabaseIntegrationTest extends PostgreSqlIntegrationTest {
     @BeforeEach
     @AfterEach
     void clearDatabase() {
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM app_users");
@@ -135,6 +136,7 @@ class CategoryDatabaseIntegrationTest extends PostgreSqlIntegrationTest {
                         + "decided_by = ?, decider_name = 'Admin' WHERE id = ?", decider, suggestion))
                 .doesNotThrowAnyException();
 
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes WHERE id = ?", change);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM category_suggestions", Long.class)).isZero();
     }

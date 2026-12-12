@@ -9,6 +9,9 @@ import com.hoangluongtran0309.releaseflow.audience.ReleaseLanguageService;
 import com.hoangluongtran0309.releaseflow.audience.ReleaseLinks;
 import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeExcludedException;
+import com.hoangluongtran0309.releaseflow.change.ChangeReviewDecision;
+import com.hoangluongtran0309.releaseflow.change.ChangeReviewHistory;
+import com.hoangluongtran0309.releaseflow.change.ReviewOrigin;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionRequest;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionService;
 import com.hoangluongtran0309.releaseflow.change.ChangeFoldingService;
@@ -75,6 +78,7 @@ public class ReleaseService {
     private final ProjectService projectService;
     private final ChangeInboxService changeService;
     private final ChangeReviewService changeReviewService;
+    private final ChangeReviewHistory changeReviewHistory;
     private final ChangeSummaryService changeSummaryService;
     private final AudienceService audienceService;
     private final ReleaseLanguageService releaseLanguageService;
@@ -103,6 +107,7 @@ public class ReleaseService {
             ProjectService projectService,
             ChangeInboxService changeService,
             ChangeReviewService changeReviewService,
+            ChangeReviewHistory changeReviewHistory,
             ChangeSummaryService changeSummaryService,
             AudienceService audienceService,
             ReleaseLanguageService releaseLanguageService,
@@ -130,6 +135,7 @@ public class ReleaseService {
         this.projectService = projectService;
         this.changeService = changeService;
         this.changeReviewService = changeReviewService;
+        this.changeReviewHistory = changeReviewHistory;
         this.changeSummaryService = changeSummaryService;
         this.audienceService = audienceService;
         this.releaseLanguageService = releaseLanguageService;
@@ -252,7 +258,8 @@ public class ReleaseService {
     @Transactional(readOnly = true)
     ReleaseView get(UUID organizationId, UUID projectId, UUID releaseId) {
         Release release = find(organizationId, projectId, releaseId);
-        return view(release, includedChanges(release));
+        // Read, each change carries every review of it (ADR-0048); a write's answer does not.
+        return view(release, changeReviewHistory.attach(organizationId, projectId, includedChanges(release)));
     }
 
     @Transactional
@@ -700,10 +707,22 @@ public class ReleaseService {
             throw new InvalidFoldDecisionException("error.invalid_fold_decision.reasonRequired");
         }
         UUID trackerChangeId = suggestion.trackerChangeId();
-        ChangeView tracker = changes.stream().filter(change -> change.id().equals(trackerChangeId)).findFirst()
-                .orElseThrow(ChangeNotFoundException::new);
-        ChangeView code = changes.stream().filter(change -> change.id().equals(suggestion.codeChangeId())).findFirst()
-                .orElseThrow(ChangeNotFoundException::new);
+        UUID codeChangeId = suggestion.codeChangeId();
+        if (changes.stream().noneMatch(change -> change.id().equals(trackerChangeId))
+                || changes.stream().noneMatch(change -> change.id().equals(codeChangeId))) {
+            throw new ChangeNotFoundException();
+        }
+        // Both changes are locked as the fold starts, in ascending ID after the release, and their
+        // flags are read only under the locks (ADR-0048): a review that committed before them is
+        // what the fold carries over, never what this transaction read before it.
+        Map<UUID, ChangeView> locked = changeFoldingService.lockForFold(organizationId, projectId, codeChangeId,
+                trackerChangeId);
+        ChangeView tracker = locked.get(trackerChangeId);
+        ChangeView code = locked.get(codeChangeId);
+        suggestion = new FoldingSuggestion(suggestion.trackerChangeId(), suggestion.trackerReference(),
+                suggestion.trackerTitle(), codeChangeId, suggestion.codeReference(), suggestion.codeTitle(),
+                suggestion.evidence(), suggestion.issueKey(), suggestion.confirmedBy(),
+                tracker.breaking() && !code.breaking(), tracker.security() && !code.security());
         if (suggestion.addsFlags() && code.unknownCategory()) {
             throw new InvalidFoldDecisionException("error.invalid_fold_decision.classifyFirst");
         }
@@ -741,7 +760,8 @@ public class ReleaseService {
         review.setCategory(code.category());
         review.setBreaking(code.breaking() || tracker.breaking());
         review.setSecurity(code.security() || tracker.security());
-        changeReviewService.review(person, release.getProjectId(), code.id(), review);
+        changeReviewService.review(person, release.getProjectId(), code.id(), review,
+                ReviewOrigin.releaseFold(release.getId(), release.getVersion(), tracker.id()));
         ReleaseChangeReview decision = reviewRepository.findById(new ReleaseChange.Key(release.getId(), code.id()))
                 .orElseGet(() -> new ReleaseChangeReview(release.getId(), code.id(), release.getOrganizationId(),
                         release.getProjectId()));
@@ -909,7 +929,9 @@ public class ReleaseService {
                 throw new ClassificationChangedException();
             }
         }
-        changeReviewService.review(reviewer, projectId, changeId, request.changeReview());
+        changeReviewService.review(reviewer, projectId, changeId, request.changeReview(),
+                ReviewOrigin.releaseDecision(releaseId, release.getVersion(),
+                        ChangeReviewDecision.valueOf(request.getAction().name()), request.getNote()));
 
         Instant now = clock.instant();
         ReleaseChangeReview decision = reviewRepository.findById(new ReleaseChange.Key(releaseId, changeId))

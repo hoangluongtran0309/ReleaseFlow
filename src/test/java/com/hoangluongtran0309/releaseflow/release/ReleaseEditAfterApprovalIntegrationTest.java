@@ -99,7 +99,7 @@ class ReleaseEditAfterApprovalIntegrationTest extends PostgreSqlIntegrationTest 
     @AfterEach
     void clearDatabase() {
         DEEPL.reset();
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, translation_cache, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, translation_cache, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM organization_translation_settings");
@@ -137,6 +137,7 @@ class ReleaseEditAfterApprovalIntegrationTest extends PostgreSqlIntegrationTest 
                 .andExpect(status().isBadRequest());
 
         approveEverything(owner, projectId, releaseId);
+        int reviews = jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class);
         String before = notes(owner, projectId, releaseId);
         edit(owner, projectId, releaseId, Map.of("version", "1.4.0", "summary", "Approved summary.",
                 "upgradeGuideUrl", "https://docs.example.com/upgrade"))
@@ -147,6 +148,8 @@ class ReleaseEditAfterApprovalIntegrationTest extends PostgreSqlIntegrationTest 
                 .andExpect(jsonPath("$.upgradeGuideChange").doesNotExist())
                 .andExpect(jsonPath("$.notes[*].content").value(everyItem(containsString("Approved summary."))));
         assertThat(before).contains("Reviewed summary.");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("an edit after approval is not a review (ADR-0048)").isEqualTo(reviews);
 
         // A return to draft takes what changed after approval with the approval.
         action(owner, projectId, releaseId, "return-to-draft")

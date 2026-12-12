@@ -15,8 +15,8 @@ trigger, public changelog, wiki page action, chat and help centre action,
 deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
-health, member management, and audience retirement slices: one Spring Boot application,
-PostgreSQL/Flyway V1-V44,
+health, member management, audience retirement, and review history slices: one Spring Boot
+application, PostgreSQL/Flyway V1-V45,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -170,6 +170,14 @@ changing behavior.
   code change holding its key from its own tracker, or a confirmed duplicate. It never
   removes, excludes, or blocks anything; **Add all available** leaves such a change out only
   when no code change of the release, or among those added, holds it, and names it.
+- Every review of a change is one `change_reviews` row, written by
+  `ChangeReviewService.review`, the only way to review, in the change's transaction after it
+  locks the change; no row is ever updated or deleted. The change's own review columns always
+  equal its latest row, which `changes_review_in_history` checks at commit, and only
+  `Change.review` writes them. A review recorded before `V45` is one
+  `RECORDED_BEFORE_HISTORY` row, and its origin is never guessed. Nothing deletes a change or
+  a member with history; a transaction that locks more than one change takes them in
+  ascending ID after the release (ADR-0048).
 - A `PROCESSING` change cannot be reviewed, sent to AI, or released.
 - A release's changes are chosen while it is a draft; during review a change
   can only be rejected, which removes it. A release is approved only when every

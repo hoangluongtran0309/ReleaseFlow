@@ -168,6 +168,15 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `GET /api/category-suggestions` | quản trị viên |
 | `POST /api/category-suggestions/{suggestionId}/decision` | quản trị viên |
 
+Mỗi thay đổi của `GET …/changes`, và của `GET …/releases/{releaseId}` của một release, có `reviews`:
+mọi lần review của nó, mới nhất trước ([ADR-0048](adr/0048-keeping-every-review-of-a-change.md)). Một
+lần review có `reviewerId`, `reviewerName`, `reviewedAt`, `origin`, `releaseId`, `releaseVersion`,
+`decision`, `note`, `foldedChangeId`, `category` (`code` và `displayName`), `breaking`, `security` và
+`corrected`. `origin` là `INBOX`, `RELEASE_DECISION`, `RELEASE_FOLD` hoặc `RECORDED_BEFORE_HISTORY`,
+một mã không bao giờ được dịch; giá trị cuối là thay đổi được review trước khi lịch sử được giữ, như
+lúc đó, với `corrected` là `null`. Các trường không áp dụng cho nguồn gốc của lần review là `null`. Các
+phản hồi khác trả về một thay đổi thì không có `reviews`.
+
 ### Release và release note — [Release note](release-notes.md) {#releases-and-notes--release-notes}
 
 | Phương thức và đường dẫn | Vai trò |

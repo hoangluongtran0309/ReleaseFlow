@@ -77,6 +77,8 @@ class ChangeExclusionIntegrationTest extends AutomationIntegrationTestBase {
                         .session(owner.session()).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exclusion").doesNotExist());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("excluding and including again are not reviews (ADR-0048)").isZero();
         mockMvc.perform(get("/api/projects/{projectId}/releases/{releaseId}/available-changes", projectId, releaseId)
                         .session(owner.session()))
                 .andExpect(jsonPath("$[*].id").value(contains(duplicate.toString())));
