@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -86,14 +87,17 @@ class AutomationRunFactory {
     }
 
     /**
-     * A correction run (ADR-0046, part 5): only the actions a person picked, each carrying its
-     * note's latest revision and naming the successful delivery it replaces, keyed here by
-     * rule action. The reason is the run's, and is what each corrected destination shows.
+     * A correction run (ADR-0046, part 5, amended 2026-12-13): only the actions a person picked,
+     * each carrying its note's latest revision. A correction names the successful delivery it
+     * replaces, keyed here by rule action; a first delivery, to an action that was only ever
+     * skipped, names none. The reason is the run's, and is what each corrected destination
+     * shows.
      */
     AutomationRun createCorrection(
             AutomationRule rule,
             ReleaseAccess.ReleaseSnapshot release,
             Map<UUID, UUID> correctedDeliveries,
+            Set<UUID> firstDeliveries,
             UUID requestId,
             UUID initiatedBy,
             String initiatorName,
@@ -117,9 +121,12 @@ class AutomationRunFactory {
         Map<UUID, String> audienceNames = audienceService.displayNames(run.getOrganizationId());
         List<AutomationActionRun> actionRuns = ruleActionRepository.findAllByRuleIdOrderByPositionAsc(rule.getId())
                 .stream()
-                .filter(action -> correctedDeliveries.containsKey(action.getId()))
-                .map(action -> actionRun(run, action, release, audienceNames)
-                        .correcting(correctedDeliveries.get(action.getId())))
+                .filter(action -> correctedDeliveries.containsKey(action.getId()) || firstDeliveries.contains(action.getId()))
+                .map(action -> {
+                    AutomationActionRun actionRun = actionRun(run, action, release, audienceNames);
+                    UUID corrected = correctedDeliveries.get(action.getId());
+                    return corrected == null ? actionRun : actionRun.correcting(corrected);
+                })
                 .toList();
         actionRunRepository.saveAllAndFlush(actionRuns);
         return run;

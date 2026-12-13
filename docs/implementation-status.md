@@ -853,17 +853,40 @@ where it first appears; ADRs are linked from the slice they record.
     changes API and a release's `GET` give each change `reviews`;
   - a return to draft and a discarded release keep the reviews their decisions recorded.
 
+### Correcting a published note, Slice B: messages and first deliveries
+
+- The first part of #88 and all of #135, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  with no migration:
+  - the correction offer asks its reasons in the amendment's order, gives each offered item a
+    `kind`, `CORRECTION` or `FIRST_DELIVERY`, and drops `ONLY_SKIPPED`: an action whose runs were
+    all skipped is offered a first delivery of the latest revision unless ADR-0035's skip would
+    hold again (`NOTHING_FOR_AUDIENCE`), and is never picked by default;
+  - a first delivery is an action run of a `CORRECTION` run that names no corrected delivery,
+    decided when the run is created and delivered as at publication; one language per run counts
+    only the corrections;
+  - Slack, Microsoft Teams, and email take a correction as one new message, offered but not
+    picked: "Corrected: Release {version}" and the correction line, in the note's language, then
+    the note; GitHub Release, Confluence, and Notion corrections stay `LATER` until their parts;
+  - action runs give `kind` in a correction run, and the run history reads "Correction: revision
+    2, replaces revision 1" or "First delivery of revision 1";
+  - "Where it went" asks the form's own code: **Deliver the correction** only where the form
+    offers it, **Correct it in Zendesk** with the article and the latest revision's download
+    beside a Zendesk delivery (FINDINGS #44), and the form's reason anywhere else;
+  - the difference between two revisions is as tall as the note, so a later change is never
+    below a fixed box's fold (FINDINGS #46);
+  - the browser suite's stand-in answers Slack and Microsoft Teams, so a correction and a first
+    delivery reach them on the suite's stack.
+
 ## In progress
-
-Nothing is in progress.
-
-## Planned
 
 - ADR-0046's Slice B for 1.5.0, as
   [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
-  decides it: corrections to GitHub Releases, Confluence, Notion, Slack, Teams, and email, and
-  translating a published note again (#88), with a first delivery of the latest revision to an
-  action that was only skipped (#135). Zendesk stays out.
+  decides it. Messages and first deliveries are in place (above); translating a published note
+  again, and corrections to GitHub Releases, Confluence, and Notion, each after the dbvault
+  workspace confirms its calls, remain (#88). Zendesk stays out.
+
+## Planned
 
 Nothing else is planned beyond the slices above. New work starts from the
 deliberately deferred list below, one reviewed slice at a time.

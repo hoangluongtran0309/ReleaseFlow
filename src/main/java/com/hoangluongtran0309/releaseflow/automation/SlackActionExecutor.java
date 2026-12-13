@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.changelog.CorrectionLine;
 import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,7 +60,10 @@ class SlackActionExecutor implements RuleActionExecutor {
         } catch (AutomationActionInvalidException exception) {
             return ActionResult.failed(WEBHOOK_INVALID);
         }
-        String text = slackMessage(command.releaseVersion(), command.noteContent());
+        String text = command.correction() == null
+                ? slackMessage(command.releaseVersion(), command.noteContent())
+                : slackCorrection(command.language(), command.releaseVersion(), command.noteContent(),
+                        command.correction());
         if (text.length() > MAX_MESSAGE_LENGTH) {
             return ActionResult.failed(MESSAGE_TOO_LONG);
         }
@@ -107,6 +111,19 @@ class SlackActionExecutor implements RuleActionExecutor {
         }
         String title = "*Release " + SlackMrkdwn.escape(releaseVersion) + "*";
         return body.isEmpty() ? title : title + "\n\n" + body;
+    }
+
+    /**
+     * A correction is a new message (ADR-0046, amended 2026-12-13, part 1): the corrected
+     * subject, the correction line, then the note. The reason is a person's text, so it is
+     * escaped like the version and can make no link or mention.
+     */
+    static String slackCorrection(String language, String releaseVersion, String noteContent,
+                                  ActionCommand.Correction correction) {
+        String title = "*" + SlackMrkdwn.escape(CorrectionLine.subject(language, releaseVersion)) + "*";
+        String line = SlackMrkdwn.escape(CorrectionLine.of(language, correction.correctedAt(), correction.reason()));
+        String body = SlackMrkdwn.render(noteContent);
+        return body.isEmpty() ? title + "\n\n" + line : title + "\n\n" + line + "\n\n" + body;
     }
 
     private static void requireNoTransaction() {

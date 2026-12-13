@@ -209,37 +209,56 @@ person delivers it: saving a revision sends nothing, and publication, a schedule
 or a signed call never start a correction
 ([ADR-0046](adr/0046-correcting-a-published-note.md#amendment-2026-11-21-the-correction-run)).
 An administrator opens **Deliver a correction** on a rule, or **Deliver the correction** beside a
-destination the release page marks **Behind**, and chooses a published release. The form lists
-every action of the rule:
+destination the release page marks **Behind**, and chooses a published release. The release page
+shows that link only where the form offers the destination; anywhere else it gives the form's
+reason, and beside a Zendesk delivery it says **Correct it in Zendesk**, linked to the article,
+with the download of the latest revision. The form lists every action of the rule:
 
-- **Offered:** it delivered this release, and the note has a later revision than that delivery
-  carried. Public changelog actions are picked, and the line says which revision it delivers
-  and which the destination holds.
+- **Offered as a correction:** it delivered this release, and the note has a later revision
+  than that delivery carried. The line says which revision it delivers and which the destination
+  holds. Public changelog actions are picked; Slack, Microsoft Teams, and email actions are
+  offered but not picked, since each correction there is one more message.
+- **Offered as a first delivery:** every run of it for this release was skipped, so it never
+  received the note
+  ([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)).
+  It gets the latest revision as a publication would deliver it, with no reason and no
+  "Corrected" subject, and is never picked by default.
 - **Not offered**, with the first reason that holds, in this order: its audience is retired;
-  Zendesk keeps the article it published, so correct it there by hand; correcting GitHub
-  Releases, Confluence, Notion, Slack, Microsoft Teams, and email comes later
-  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)); nobody knows whether its
-  last delivery arrived, so settle that run first; a delivery of it has not finished; it was
-  only ever skipped; it never delivered the release; or it already holds the latest revision.
-  An action only skipped or never delivered has nothing to correct: deliver it through a rule
-  run by hand that holds the same action, which is a first delivery of the latest revision
-  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135) proposes a direct
-  path). One whose run failed can also be run again, which delivers the revision that run
+  Zendesk keeps the article it published, so correct it there by hand; nobody knows whether its
+  last delivery arrived, so settle that run first; a delivery of it has not finished; it was only
+  skipped and nothing in the release concerns its audience, so it would be skipped again; it
+  never delivered the release; it already holds the latest revision; or it is a GitHub Release,
+  Confluence, or Notion destination, whose correction comes in a change of its own
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). An action that never ran
+  for the release, such as one added to the rule afterwards, is delivered through a rule run by
+  hand that holds it. One whose run failed can be run again, which delivers the revision that run
   carried; a correction is offered after it.
 
-The **reason** is what every picked destination shows under "Corrected on". It starts as the
-reasons of the revisions they have not received; edit it to say what readers will see change.
-It is at most 500 characters, in the note's language, and one correction is in one language:
-deliver each language in a correction of its own.
+Settling an unknown delivery to Slack, Teams, or email by running it again sends the revision
+that run carried, a second time if the first arrived; a newer revision follows in a correction
+of its own.
+
+The **reason** is what every picked correction shows under "Corrected on"; a first delivery
+shows none. It starts as the reasons of the revisions the picked corrections have not received;
+edit it to say what readers will see change. It is at most 500 characters, in the note's
+language, and the corrections of one run are in one language: deliver each language in a
+correction of its own. A first delivery in another language may share the run.
+
+What each destination receives:
+
+| Destination | A correction |
+| --- | --- |
+| Public changelog | A revision appended to the entry; see [A corrected entry](#a-corrected-entry). |
+| Slack, Microsoft Teams, email | One new message: "Corrected: Release 1.4.0", the line "Corrected on 13 December 2026: {reason}", then the note. The subject and the line are in the note's language, and the day is the one the run was created, in UTC. A message cannot be edited or taken back, so the earlier one stays. |
 
 The run is a **Correction** in the run history, with its reason and who asked for it, and each
-action says which revision it delivers and which it replaces. It holds only the picked actions,
-in the rule's order, and otherwise runs as any other run: the first action that does not
-succeed stops those behind it, an unknown outcome is repeated only when a person confirms, and
-an action whose audience was retired meanwhile is skipped with `audience_retired`. It is never
-skipped with `nothing_for_audience`: a correction replaces what a destination already holds, and
-skipping it would leave text the note no longer says. A public changelog action appends a
-revision to the entry; see [A corrected entry](#a-corrected-entry).
+action says "Correction: revision 3, replaces revision 1" or "First delivery of revision 3". It
+holds only the picked actions, in the rule's order, and otherwise runs as any other run: the
+first action that does not succeed stops those behind it, an unknown outcome is repeated only
+when a person confirms, and an action whose audience was retired meanwhile is skipped with
+`audience_retired`. A correction is never skipped with `nothing_for_audience`: it replaces what
+a destination already holds, and skipping it would leave text the note no longer says. A first
+delivery is, as any delivery is.
 
 ## REST
 
@@ -304,13 +323,16 @@ a run made before revisions existed carried revision `1`.
 
 `GET /{id}/corrections?releaseId=` answers `{"ruleId", "releaseId", "releaseVersion", "items",
 "suggestedReason"}`. Each item is `{"ruleActionId", "position", "actionType", "audienceName",
-"language", "unavailable", "picked", "carriedRevision", "latestRevision"}`, where
-`unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`, `LATER`,
-`UNKNOWN`, `IN_PROGRESS`, `ONLY_SKIPPED`, `NEVER_DELIVERED`, or `NOTHING_NEWER`.
-`POST /{id}/corrections` answers `202` with the run, whose `triggerType` is `CORRECTION` and
-whose `reason` is the one given; the request ID makes a repeat the same run, as `execute`'s
-does. Each action of a correction has `correctsRevision`, the revision the delivery it replaces
-had carried, and `null` on any other run. A rule's `triggerType` can never be `CORRECTION`.
+"language", "kind", "unavailable", "picked", "carriedRevision", "latestRevision"}`, where
+`kind` is `CORRECTION` or `FIRST_DELIVERY` for an offered action and `null` otherwise, and
+`unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
+`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `NOTHING_NEWER`, or
+`LATER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
+`CORRECTION` and whose `reason` is the one given; the request ID makes a repeat the same run,
+as `execute`'s does. Each action of a correction run has `kind`, `CORRECTION` or
+`FIRST_DELIVERY`, and `null` on any other run; a correction also has `correctsRevision`, the
+revision the delivery it replaces had carried, which is `null` on anything else. A rule's
+`triggerType` can never be `CORRECTION`.
 
 A public changelog action's refusal is `public_changelog_conflict`, recorded on the
 action rather than returned to anybody; see [Public changelog](#public-changelog).

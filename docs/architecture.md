@@ -1855,18 +1855,26 @@ is the run already there.
 ### Corrections
 
 `AutomationCorrectionService` is the only place a `CORRECTION` run is made (ADR-0046, part 5,
-amended 2026-11-21); no rule is written with the trigger (`TriggerType.isRuleTrigger`). For a
-rule and a published release it builds a `CorrectionOffer`: each rule action, offered when its
-last successful delivery for the release carried an older revision than the note's latest, or
-with the first `CorrectionOffer.Unavailable` reason that holds, type first. It reads each
-action's history with `findAllForRuleActionsAndRelease`. Starting one takes an administrator,
-a request ID, the picked actions of one language, and a reason (V41's `automation_runs.reason`);
-`AutomationRunFactory.createCorrection` writes only the picked actions, each with
-`corrects_action_run_id`, the delivery it replaces. The worker never asks
-`hasNothingFor` of a correction, and passes `ActionCommand.Correction` (that delivery, the
-audience's name as it delivered it, the revision, the reason) to the executor. Slice A
-corrects the public changelog alone; any other action in a correction fails as
-`correction_not_supported`, which nothing can offer.
+amended 2026-11-21 and 2026-12-13); no rule is written with the trigger
+(`TriggerType.isRuleTrigger`). For a rule and a published release it builds a
+`CorrectionOffer`: each rule action, offered as a correction when its last successful delivery
+for the release carried an older revision than the note's latest, as a first delivery
+(`DeliveryKind.FIRST_DELIVERY`) when every run of it for the release was skipped and
+`ReleaseAccess.hasNothingFor` would not skip it again, or with the first
+`CorrectionOffer.Unavailable` reason that holds, in the amendment's order. It reads each
+action's history with `findAllForRuleActionsAndRelease`. Starting one takes an administrator, a
+request ID, the picked actions, of one language among the corrections, and a reason (V41's
+`automation_runs.reason`); `AutomationRunFactory.createCorrection` writes only the picked
+actions, a correction with `corrects_action_run_id`, the delivery it replaces, and a first
+delivery with none, so the kind is fixed when the run is created. The worker asks `hasNothingFor`
+of every delivery but a correction, and passes a correction `ActionCommand.Correction` (that
+delivery, the audience's name as it delivered it, the revision, the reason, and the run's
+creation time) to the executor; a first delivery goes as any delivery. The public changelog
+appends a revision; Slack, Microsoft Teams, and email send one new message that starts with
+`changelog.CorrectionLine`'s subject and line, in the note's language; any other destination
+fails a correction as `correction_not_supported`, which the offer gives as `LATER`.
+`standings` answers the release page's "Where it went" from the same offer, keyed by rule action,
+so the page offers a correction only where the form does.
 
 ### Schedules and reminders
 

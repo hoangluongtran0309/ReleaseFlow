@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.changelog.CorrectionLine;
 import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,8 +79,7 @@ class TeamsActionExecutor implements RuleActionExecutor {
         // Teams measures the request, not the message, so the payload is written first.
         final byte[] payload;
         try {
-            payload = objectMapper.writeValueAsBytes(Map.of(
-                    "text", "Release " + command.releaseVersion() + "\n" + TeamsText.render(command.noteContent())));
+            payload = objectMapper.writeValueAsBytes(Map.of("text", teamsMessage(command)));
         } catch (JacksonException exception) {
             log.warn("Could not write the Teams message for release {}.", command.releaseId());
             return ActionResult.failed(REJECTED);
@@ -132,6 +132,22 @@ class TeamsActionExecutor implements RuleActionExecutor {
      * Where the call goes: the callback itself, unless the deployment stands in for the
      * Power Platform, which replaces the origin and keeps the path and the signature.
      */
+    /**
+     * The message's plain text: "Release 1.4.0" and the note, or, for a correction, the
+     * corrected subject, the correction line, and the note (ADR-0046, amended 2026-12-13,
+     * part 1). Teams shows plain text as written, so the reason needs no escaping.
+     */
+    static String teamsMessage(ActionCommand command) {
+        String note = TeamsText.render(command.noteContent());
+        ActionCommand.Correction correction = command.correction();
+        if (correction == null) {
+            return "Release " + command.releaseVersion() + "\n" + note;
+        }
+        return CorrectionLine.subject(command.language(), command.releaseVersion()) + "\n"
+                + CorrectionLine.of(command.language(), correction.correctedAt(), correction.reason())
+                + (note.isEmpty() ? "" : "\n\n" + note);
+    }
+
     private URI callAddress(URI webhook) throws URISyntaxException {
         if (apiBaseUrl == null) {
             return webhook;

@@ -1,4 +1,4 @@
-// Stands in for Jira Cloud, GitHub, Linear, and DeepL in the browser suite, so a change can have
+// Stands in for Jira Cloud, GitHub, Linear, DeepL, Slack, and Microsoft Teams in the browser suite, so a change can have
 // a linked issue whose status is still open (ADR-0041). A change gets linked issues only when
 // its code host has an access token, so GitHub is here too. Linear is here so a team can be
 // connected, disconnected, and reconnected (ADR-0042). DeepL is here so a release's notes are
@@ -16,8 +16,11 @@
 // dictionary, both counting the entries sent, and translating. A translation is the text with
 // "(đã dịch)" after each sentence, which reads as Vietnamese to ReleaseFlow's guard; a text that
 // holds "kept in English", sent with a glossary, comes back as it was sent, as DeepL once
-// answered dbvault (finding 42). Anything else is a 404. The suite's Compose file points the
-// four API base URLs here; nothing else ever does.
+// answered dbvault (finding 42). Slack and Teams are here so a correction is delivered to a
+// message destination (ADR-0046, amended 2026-12-13): a Slack incoming webhook under
+// /services/ and a Workflows callback under /powerautomate/ take any message, as each service
+// does, and keep nothing. Anything else is a 404. The suite's Compose file points the four API
+// base URLs, the Slack host allowlist, and the Teams base URL here; nothing else ever does.
 import { createServer } from 'node:http';
 
 const JIRA_PROJECT = /^\/jira\/rest\/api\/3\/project\/([A-Z][A-Z0-9_]*)$/;
@@ -181,6 +184,18 @@ const server = createServer((request, response) => {
   }
   if (pathname.startsWith('/deepl/') && authorization.startsWith('DeepL-Auth-Key ')) {
     return deepl(request, pathname, response);
+  }
+  // Slack answers "ok"; a Workflows callback answers 202. Each reads the message and drops it.
+  if (request.method === 'POST' && pathname.startsWith('/services/')) {
+    request.resume();
+    return request.on('end', () => {
+      response.writeHead(200, { 'Content-Type': 'text/plain' });
+      response.end('ok');
+    });
+  }
+  if (request.method === 'POST' && pathname.startsWith('/powerautomate/')) {
+    request.resume();
+    return request.on('end', () => answer(response, 202));
   }
   return answer(response, request.method === 'GET' ? 401 : 404, { message: 'Not supported here.' });
 });

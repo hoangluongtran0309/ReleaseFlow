@@ -902,8 +902,11 @@ nên mỗi nơi nhận giữ những gì nó nhận lần cuối. Dưới mỗi 
 sửa đổi, mới nhất trước, với cách nội dung được tạo ra, thời điểm, người sửa, lý do, khác biệt so
 với bản trước, Markdown của nó, và một tệp tải về tên `<version>-<audience>-<language>.r<n>.md`.
 **Đã gửi tới đâu** liệt kê mỗi action automation đã gửi note, cùng bản sửa đổi nó mang theo, và
-đánh dấu **Chưa cập nhật** khi note đã được sửa kể từ đó; nút **Gửi bản sửa** của quản trị viên
-bên cạnh mở biểu mẫu sửa của quy tắc ([Gửi một bản sửa](automation.md#delivering-a-correction)).
+đánh dấu **Chưa cập nhật** khi note đã được sửa kể từ đó. Bên cạnh một nơi nhận mà biểu mẫu sửa
+của quy tắc sẽ đề xuất, nút **Gửi bản sửa** của quản trị viên mở biểu mẫu đó
+([Gửi một bản sửa](automation.md#delivering-a-correction)); bên cạnh nơi khác, trang nêu lý do của
+biểu mẫu, và bên cạnh một bài viết Zendesk nó ghi **Sửa nó trong Zendesk**, liên kết tới bài viết,
+kèm tệp tải về của bản sửa đổi mới nhất để sửa theo.
 Một bản sửa đổi không bao giờ bị đổi hay
 xoá; chỉ một bản mới hơn thay thế nó. Mọi thành viên đều đọc được các bản sửa đổi; chỉ quản trị
 viên được sửa.

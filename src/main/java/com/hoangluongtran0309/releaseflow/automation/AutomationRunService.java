@@ -217,7 +217,7 @@ public class AutomationRunService {
                         run.getStartedAt(),
                         run.getCompletedAt(),
                         byRun.getOrDefault(run.getId(), List.of()).stream()
-                                .map(action -> view(action, namedByItsId(action)
+                                .map(action -> view(run, action, namedByItsId(action)
                                         ? audienceNames.computeIfAbsent(action.getOrganizationId(), audienceService::displayNames)
                                         : Map.of(), correctedRevisions))
                                 .toList()
@@ -232,6 +232,7 @@ public class AutomationRunService {
     }
 
     private static AutomationActionRunView view(
+            AutomationRun run,
             AutomationActionRun action,
             Map<UUID, String> audienceNames,
             Map<UUID, Integer> correctedRevisions
@@ -253,7 +254,10 @@ public class AutomationRunService {
                 action.getStartedAt(),
                 action.getCompletedAt(),
                 action.getNoteRevision(),
-                action.getCorrectsActionRunId() == null ? null : correctedRevisions.get(action.getCorrectsActionRunId())
+                action.getCorrectsActionRunId() == null ? null : correctedRevisions.get(action.getCorrectsActionRunId()),
+                // Recorded when the run was created: a correction names the delivery it replaces.
+                run.getTriggerType() != TriggerType.CORRECTION ? null
+                        : action.getCorrectsActionRunId() == null ? DeliveryKind.FIRST_DELIVERY : DeliveryKind.CORRECTION
         );
     }
 

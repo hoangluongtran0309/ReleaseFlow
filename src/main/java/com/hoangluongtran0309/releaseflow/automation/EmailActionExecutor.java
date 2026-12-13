@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.audience.MarkdownHtml;
+import com.hoangluongtran0309.releaseflow.changelog.CorrectionLine;
 import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -98,8 +99,18 @@ class EmailActionExecutor implements RuleActionExecutor {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(from);
             helper.setTo(recipients.toArray(String[]::new));
-            helper.setSubject("Release " + command.releaseVersion());
-            helper.setText(command.noteContent(), emailHtml(command.language(), command.noteContent()));
+            ActionCommand.Correction correction = command.correction();
+            if (correction == null) {
+                helper.setSubject("Release " + command.releaseVersion());
+                helper.setText(command.noteContent(), emailHtml(command.language(), command.noteContent()));
+            } else {
+                // A correction is a new message: the corrected subject, then the line before the
+                // note (ADR-0046, amended 2026-12-13, part 1).
+                String line = CorrectionLine.of(command.language(), correction.correctedAt(), correction.reason());
+                helper.setSubject(CorrectionLine.subject(command.language(), command.releaseVersion()));
+                helper.setText(line + "\n\n" + command.noteContent(),
+                        emailHtml(command.language(), line, command.noteContent()));
+            }
         } catch (MessagingException exception) {
             // Nothing has left ReleaseFlow yet, so no recipient can have the note.
             log.warn("Could not compose the email for the note of release {}.", command.releaseId());
@@ -125,8 +136,14 @@ class EmailActionExecutor implements RuleActionExecutor {
 
     /** The note as a whole HTML document, rendered by the renderer that escapes raw HTML. */
     static String emailHtml(String language, String noteContent) {
+        return emailHtml(language, null, noteContent);
+    }
+
+    /** The same document with the correction line first, escaped as text: a reason makes no markup. */
+    static String emailHtml(String language, String correctionLine, String noteContent) {
         return "<!doctype html><html lang=\"" + HtmlUtils.htmlEscape(language == null ? "" : language)
                 + "\"><head><meta charset=\"utf-8\"></head><body>"
+                + (correctionLine == null ? "" : "<p>" + HtmlUtils.htmlEscape(correctionLine) + "</p>")
                 + MarkdownHtml.render(noteContent)
                 + "</body></html>";
     }

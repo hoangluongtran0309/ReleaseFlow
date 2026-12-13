@@ -34,17 +34,22 @@ class NoteDelivery {
         return note.translationStatus() == TranslationState.Status.READY;
     }
 
+    /**
+     * {@code correcting} is whether the delivery replaces one the destination holds: a
+     * correction's, never a first delivery's, even in a correction run.
+     */
     Optional<ActionResult> check(UUID organizationId, UUID releaseId, Target target, boolean hasReadyNote,
-                                 TriggerType trigger) {
+                                 boolean correcting) {
         if (audiences.isRetired(organizationId, target.audienceId())) {
             return Optional.of(ActionResult.skipped(ActionResult.AUDIENCE_RETIRED));
         }
         if (!hasReadyNote) {
             return Optional.of(ActionResult.failed(ActionResult.NOTE_MISSING));
         }
-        // A correction replaces text already delivered. Ordinary runs respect a person's
-        // latest text and use the digest's relevance rule for a note that follows its template.
-        if (trigger != TriggerType.CORRECTION
+        // A correction replaces text already delivered. Every other delivery, a first delivery
+        // from a correction run included, respects a person's latest text and uses the digest's
+        // relevance rule for a note that follows its template.
+        if (!correcting
                 && releases.hasNothingFor(organizationId, releaseId, target.audienceId(), target.language())) {
             return Optional.of(ActionResult.skipped(ActionResult.NOTHING_FOR_AUDIENCE));
         }

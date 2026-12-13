@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,11 +26,22 @@ import java.util.stream.Collectors;
  * publication, a schedule, a reminder, and a signed call never do, and saving a revision
  * delivers nothing.
  *
- * <p>Slice A corrects the public changelog alone. Every other action of the rule is named in
- * the offer with the reason it is not offered, so the person sees what still holds the old text.
+ * <p>The public changelog, Slack, Microsoft Teams, and email take a correction, and an action
+ * that was only ever skipped takes a first delivery of the latest revision (ADR-0046, amended
+ * 2026-12-13). Every other action of the rule is named in the offer with the reason it is not
+ * offered, so the person sees what still holds the old text.
  */
 @Service
 public class AutomationCorrectionService {
+
+    /** The destinations a correction reaches; the others wait for their own changes (#88). */
+    static final Set<ActionType> CORRECTABLE = EnumSet.of(
+            ActionType.PUBLIC_CHANGELOG, ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
+
+    // Picked by default, since a correction there replaces a text people read; a message is
+    // another message, so a person picks it.
+    private static final Set<ActionType> PICKED_BY_DEFAULT = EnumSet.of(
+            ActionType.PUBLIC_CHANGELOG, ActionType.GITHUB_RELEASE, ActionType.CONFLUENCE, ActionType.NOTION);
 
     private final AutomationRuleService ruleService;
     private final AutomationRuleActionRepository ruleActionRepository;
@@ -103,9 +115,11 @@ public class AutomationCorrectionService {
         if (picked.stream().anyMatch(ruleActionId -> !items.containsKey(ruleActionId))) {
             throw AutomationActionInvalidException.correctionActionUnknown();
         }
-        // The reason is one text, shown by every picked destination as written: one language.
-        // That is a question of what was asked, so it is answered before what can be delivered.
-        if (picked.stream().map(items::get).map(CorrectionOffer.Item::language).distinct().count() > 1) {
+        // The reason is one text, shown by every picked correction as written: one language. A
+        // first delivery shows no reason, so it is not counted. That is a question of what was
+        // asked, so it is answered before what can be delivered.
+        if (picked.stream().map(items::get).filter(item -> item.kind() != DeliveryKind.FIRST_DELIVERY)
+                .map(CorrectionOffer.Item::language).distinct().count() > 1) {
             throw AutomationActionInvalidException.correctionLanguagesMixed();
         }
         for (UUID ruleActionId : picked) {
@@ -117,20 +131,65 @@ public class AutomationCorrectionService {
         }
         Map<UUID, List<AutomationActionRun>> histories = histories(principal.organizationId(), release.releaseId(),
                 picked);
+        // The kind is decided here, once: a correction names the delivery it replaces, and a
+        // first delivery names none.
         Map<UUID, UUID> corrected = new LinkedHashMap<>();
+        Set<UUID> firstDeliveries = new LinkedHashSet<>();
         for (UUID ruleActionId : picked) {
-            corrected.put(ruleActionId, lastSuccess(histories.get(ruleActionId)).orElseThrow().getId());
+            if (items.get(ruleActionId).correction()) {
+                corrected.put(ruleActionId, lastSuccess(histories.get(ruleActionId)).orElseThrow().getId());
+            } else {
+                firstDeliveries.add(ruleActionId);
+            }
         }
         AutomationRun run = runFactory.createCorrection(
                 rule,
                 release,
                 corrected,
+                firstDeliveries,
                 request.getRequestId(),
                 principal.userId(),
                 principal.displayName(),
                 request.getReason()
         );
         return runService.view(run);
+    }
+
+    /**
+     * What "Where it went" says beside each of these rules' actions (ADR-0046, amended
+     * 2026-12-13, part 5), keyed by rule action: the answer the correction form gives, or, for
+     * a rule the form refuses, that refusal. An archived rule's actions, and an action no longer
+     * in its rule, are not in the map. It reads only.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, CorrectionOffer.Standing> standings(UUID organizationId, UUID releaseId,
+                                                        java.util.Collection<UUID> ruleIds) {
+        Optional<ReleaseAccess.ReleaseSnapshot> release = releaseAccess.find(organizationId, releaseId);
+        if (release.isEmpty() || ruleIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, CorrectionOffer.Standing> standings = new LinkedHashMap<>();
+        for (UUID ruleId : new LinkedHashSet<>(ruleIds)) {
+            final AutomationRule rule;
+            try {
+                rule = ruleService.require(organizationId, ruleId);
+            } catch (AutomationRuleNotFoundException archived) {
+                // An archived rule offers nothing, and its actions are left out: the page says so.
+                continue;
+            }
+            try {
+                requireCorrectable(rule, release.get());
+            } catch (AutomationConflictException refused) {
+                ruleActionRepository.findAllByRuleIdOrderByPositionAsc(ruleId).forEach(action -> standings.put(
+                        action.getId(),
+                        new CorrectionOffer.Standing(action.getActionType(), false, refused.messageKey())));
+                continue;
+            }
+            offer(rule, release.get()).items().forEach(item -> standings.put(item.ruleActionId(),
+                    new CorrectionOffer.Standing(item.actionType(), item.offered(),
+                            item.offered() ? null : item.unavailable().getLabelKey())));
+        }
+        return standings;
     }
 
     private CorrectionOffer offer(AutomationRule rule, ReleaseAccess.ReleaseSnapshot release) {
@@ -165,7 +224,9 @@ public class AutomationCorrectionService {
         Optional<AutomationActionRun> lastSuccess = lastSuccess(history);
         Integer carried = lastSuccess.map(AutomationActionRun::getNoteRevision).orElse(null);
         Integer latest = note.map(AudienceNoteView::revision).orElse(null);
-        CorrectionOffer.Unavailable unavailable = unavailable(action, history, lastSuccess, carried, latest);
+        CorrectionOffer.Unavailable unavailable = unavailable(action, release, history, lastSuccess, carried, latest);
+        DeliveryKind kind = unavailable != null ? null
+                : lastSuccess.isPresent() ? DeliveryKind.CORRECTION : DeliveryKind.FIRST_DELIVERY;
         return new CorrectionOffer.Item(
                 action.getId(),
                 action.getPosition(),
@@ -173,15 +234,18 @@ public class AutomationCorrectionService {
                 note.map(AudienceNoteView::audienceName)
                         .orElseGet(() -> audienceNames.getOrDefault(action.getAudienceId(), action.getAudienceId().toString())),
                 action.getTargetLanguage(),
+                kind,
                 unavailable,
-                unavailable == null && action.getActionType() == ActionType.PUBLIC_CHANGELOG,
+                kind == DeliveryKind.CORRECTION && PICKED_BY_DEFAULT.contains(action.getActionType()),
                 carried,
                 latest
         );
     }
 
+    /** The first reason an action is not offered, in the amendment's order, or null when it is. */
     private CorrectionOffer.Unavailable unavailable(
             AutomationRuleAction action,
+            ReleaseAccess.ReleaseSnapshot release,
             List<AutomationActionRun> history,
             Optional<AutomationActionRun> lastSuccess,
             Integer carried,
@@ -193,9 +257,6 @@ public class AutomationCorrectionService {
         if (action.getActionType() == ActionType.ZENDESK) {
             return CorrectionOffer.Unavailable.NOT_SUPPORTED;
         }
-        if (action.getActionType() != ActionType.PUBLIC_CHANGELOG) {
-            return CorrectionOffer.Unavailable.LATER;
-        }
         if (!history.isEmpty() && history.getLast().getStatus() == ExecutionStatus.UNKNOWN) {
             return CorrectionOffer.Unavailable.UNKNOWN;
         }
@@ -204,12 +265,24 @@ public class AutomationCorrectionService {
             return CorrectionOffer.Unavailable.IN_PROGRESS;
         }
         if (lastSuccess.isEmpty()) {
-            return !history.isEmpty() && history.stream().allMatch(run -> run.getStatus() == ExecutionStatus.SKIPPED)
-                    ? CorrectionOffer.Unavailable.ONLY_SKIPPED
-                    : CorrectionOffer.Unavailable.NEVER_DELIVERED;
+            // Only skipped: a first delivery of the latest revision, unless the run would skip
+            // it again for the same reason it asks (ADR-0035). An action that never ran, or that
+            // failed, is delivered by a run of its own rule, as before.
+            boolean onlySkipped = !history.isEmpty()
+                    && history.stream().allMatch(run -> run.getStatus() == ExecutionStatus.SKIPPED);
+            if (!onlySkipped || latest == null) {
+                return CorrectionOffer.Unavailable.NEVER_DELIVERED;
+            }
+            return releaseAccess.hasNothingFor(action.getOrganizationId(), release.releaseId(),
+                    action.getAudienceId(), action.getTargetLanguage())
+                    ? CorrectionOffer.Unavailable.NOTHING_FOR_AUDIENCE
+                    : null;
         }
         if (latest == null || carried == null || latest <= carried) {
             return CorrectionOffer.Unavailable.NOTHING_NEWER;
+        }
+        if (!CORRECTABLE.contains(action.getActionType())) {
+            return CorrectionOffer.Unavailable.LATER;
         }
         return null;
     }
