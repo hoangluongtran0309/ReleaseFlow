@@ -867,11 +867,12 @@ English notes at approval. It is published with the release candidate, and the m
 then a genuine correction: written by hand in `contributor`/en, `dba`/en, and `operator`/en with
 one reason, and delivered by one correction run of R1 to the GitHub Release, Notion, Confluence,
 Slack, email, and Teams (on its stand-in). The three Vietnamese notes of those audiences get the
-same correction by hand, delivered in a correction run of their own, since a run's corrections
-are in one language: translating again works from the change texts, so it cannot carry a step
-written only in a revision a person made. The acceptance also refuses, on the real services, a
-GitHub body, a Confluence version, and a Notion page a person edited, and delivers a first
-delivery to an action R1 only skipped.
+same correction by hand, since translating again works from the change texts and cannot carry a
+step written only in a revision a person made. R1 delivers none of them, so they are saved as
+revisions and show only in ReleaseFlow; had an action delivered them, they would go in a
+correction run of their own, since a run's corrections are in one language. The acceptance also
+refuses, on the real services, a GitHub body, a Confluence version, and a Notion page a person
+edited, and delivers a first delivery to an action R1 only skipped.
 
 Translating again is accepted on the lab's DeepL, keeping the account at or above 200,000
 characters left. First with nothing changed (0 characters), then, after a kept term for
