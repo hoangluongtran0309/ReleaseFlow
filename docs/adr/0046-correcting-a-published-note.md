@@ -848,13 +848,28 @@ relies on them, read-only except one write to a throwaway Notion page:
 GitHub's correction waits for GitHub's result, Confluence's for Confluence's, and Notion's for
 Notion's. A result that differs from this amendment changes the amendment first.
 
+All three were confirmed on 2026-12-13, and none changes this amendment:
+
+- **GitHub:** the body comes back byte for byte as it was sent, the snapshot and the marker,
+  with no `\r\n`. The release's `updated_at` moves when the release workflow attaches its JARs,
+  so only the body tells an edit, as part 1 has it.
+- **Confluence:** R1's `dba`/en page is at version 1, as R1 created it, and the v2 `GET` returns
+  `version.message`, empty since R1 sent none. The lab uses a classic token.
+- **Notion:** the `GET` and a `PATCH …/markdown` with `replace_content` on `2026-03-11` both
+  answered `200`, and the integration was still the page's last editor afterwards. Notion's
+  markdown comes back in its own rendering and its times are rounded to the minute, so neither
+  is compared; `last_edited_by` is the check.
+
 ### 8. Acceptance on the lab
 
 The dbvault workspace plans its next release so that a real upgrade step is left out of its
 English notes at approval. It is published with the release candidate, and the missing step is
 then a genuine correction: written by hand in `contributor`/en, `dba`/en, and `operator`/en with
 one reason, and delivered by one correction run of R1 to the GitHub Release, Notion, Confluence,
-Slack, email, and Teams (on its stand-in). The acceptance also refuses, on the real services, a
+Slack, email, and Teams (on its stand-in). The three Vietnamese notes of those audiences get the
+same correction by hand, delivered in a correction run of their own, since a run's corrections
+are in one language: translating again works from the change texts, so it cannot carry a step
+written only in a revision a person made. The acceptance also refuses, on the real services, a
 GitHub body, a Confluence version, and a Notion page a person edited, and delivers a first
 delivery to an action R1 only skipped.
 
