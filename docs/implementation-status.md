@@ -859,7 +859,13 @@ Nothing is in progress.
 
 ## Planned
 
-Nothing is planned beyond the slices above. New work starts from the
+- ADR-0046's Slice B for 1.5.0, as
+  [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
+  decides it: corrections to GitHub Releases, Confluence, Notion, Slack, Teams, and email, and
+  translating a published note again (#88), with a first delivery of the latest revision to an
+  action that was only skipped (#135). Zendesk stays out.
+
+Nothing else is planned beyond the slices above. New work starts from the
 deliberately deferred list below, one reviewed slice at a time.
 
 ## Deliberately deferred
@@ -907,9 +913,5 @@ deliberately deferred list below, one reviewed slice at a time.
 - Item reordering.
 - Unpublishing a release or withdrawing a public changelog entry; ADR-0046 corrects a
   published note with a new revision and decides neither.
-- Translating a published note again, and carrying a correction to GitHub Releases,
-  Confluence, Notion, Slack, Teams, and email (ADR-0046's Slice B, #88), and delivering
-  directly to an action that was only ever skipped (#135): 1.5.0, designed together (ADR-0046,
-  amended 2026-12-01).
 - Deleting an audience together with its notes, archiving its published notes, and asking
   the AI for a returning audience's missing narratives without a person asking.
