@@ -95,7 +95,7 @@ public class PublicationActionPreview {
     private Optional<ActionResult> checkForPublication(UUID organizationId, UUID releaseId, NoteDelivery.Target target,
                                                        Optional<AudienceNoteView> note) {
         Optional<ActionResult> result = delivery.check(organizationId, releaseId, target,
-                note.filter(NoteDelivery::ready).isPresent(), TriggerType.RELEASE_PUBLISHED);
+                note.filter(NoteDelivery::ready).isPresent(), false);
         // Publication waits for every existing translation. Only an absent note can
         // still be missing when a publication run takes its snapshot.
         return result.filter(reason -> !ActionResult.NOTE_MISSING.equals(reason.errorCode()) || note.isEmpty());

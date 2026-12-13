@@ -41,4 +41,14 @@ class EmailHtmlTest {
                 .doesNotContain("<img")
                 .contains("<a href=\"https://example.com/chart.png\"");
     }
+
+    @Test
+    void putsACorrectionsLineFirstAsTextThatMakesNoMarkup() {
+        String html = EmailActionExecutor.emailHtml("en", "Corrected on 13 December 2026: <b>every</b> & more",
+                "# Release 1.4.0");
+
+        assertThat(html)
+                .contains("<body><p>Corrected on 13 December 2026: &lt;b&gt;every&lt;/b&gt; &amp; more</p><h1>Release 1.4.0</h1>")
+                .doesNotContain("<b>");
+    }
 }

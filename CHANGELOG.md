@@ -22,9 +22,22 @@ section into the version's entry, and the GitHub release is written from it.
   change. For a change reviewed before this version, only its latest review was ever stored; it
   is kept as the first entry, and the page says so
   ([#143](https://github.com/hoangluongtran0309/ReleaseFlow/issues/143)).
+- A correction can be delivered to Slack, Microsoft Teams, and email. Each gets one new message
+  that starts "Corrected: Release 1.4.0" and "Corrected on {day}: {reason}", in the note's
+  language, then the note; the form offers them without picking them, since each is another
+  message ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- An action that was only ever skipped for a release, such as one whose audience was retired
+  then, is offered in the correction form as a first delivery of the latest revision, delivered
+  as at publication with no reason shown. The run history says "First delivery of revision 3"
+  or "Correction: revision 3, replaces revision 1"
+  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135)).
 
 ### Changed
 
+- The correction offer's items and the actions of a correction run have `kind`, `CORRECTION` or
+  `FIRST_DELIVERY`. The offer no longer gives `ONLY_SKIPPED`: an action only skipped is offered a
+  first delivery, or is `NOTHING_FOR_AUDIENCE`, new, when nothing in the release concerns its
+  audience, so it would be skipped again.
 - A connection must now open within half of the timeout that bounds its call:
   `RELEASEFLOW_AUTOMATION_TIMEOUT` for a delivery and `RELEASEFLOW_GITHUB_TIMEOUT` for GitHub.
   Email deliveries are bounded by `RELEASEFLOW_AUTOMATION_TIMEOUT` too: a mail server that
@@ -37,6 +50,12 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- "Where it went" on a published note offers **Deliver the correction** only beside a
+  destination the correction form offers. Beside a Zendesk article it offered a form that then
+  refused it; it now says **Correct it in Zendesk**, links the article, and offers the latest
+  revision's download. Beside any other destination it gives the form's reason.
+- The difference between two revisions of a note is as tall as the note. It was a box of fixed
+  height, so on a long note a later change sat below the box's fold whatever the window size.
 - An automation action whose request never reached its destination — a refused connection, a
   host that does not resolve, a connection that timed out opening, a failed TLS handshake, or a
   mail server that could not be connected to — now ends `FAILED` with `destination_unreachable`,

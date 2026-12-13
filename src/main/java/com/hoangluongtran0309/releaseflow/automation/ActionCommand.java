@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -46,9 +47,11 @@ record ActionCommand(
     /**
      * What a correction delivers beyond the note (ADR-0046, part 5): the successful delivery
      * it replaces and the audience's name as that delivery gave it, the revision of the note
-     * it carries, and the reason its run gives.
+     * it carries, the reason its run gives, and when its run was created, the day its
+     * correction line names (amended 2026-12-13, part 1). A first delivery has none.
      */
-    record Correction(UUID correctsActionRunId, String deliveredAudienceName, int noteRevision, String reason) {
+    record Correction(UUID correctsActionRunId, String deliveredAudienceName, int noteRevision, String reason,
+                      Instant correctedAt) {
     }
 
     @Override

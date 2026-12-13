@@ -407,7 +407,9 @@
                             <li th:each="action : ${run.actions}" th:id="|action-run-${action.id}|">
                                 <span th:text="#{ui.automation.runActionLine(${action.position + 1},#{${action.actionType.labelKey}},#{${action.status.labelKey}})}">1. Slack — Succeeded</span>
                                 <span class="text-xs text-slate-600" th:if="${action.correctsRevision != null}"
-                                      th:text="#{ui.automation.correctsRevision(${action.noteRevision}, ${action.correctsRevision})}">revision 3, replaces revision 1</span>
+                                      th:text="#{ui.automation.correctsRevision(${action.noteRevision}, ${action.correctsRevision})}">Correction: revision 3, replaces revision 1</span>
+                                <span class="text-xs text-slate-600" th:if="${action.kind != null and action.kind.name() == 'FIRST_DELIVERY' and action.noteRevision != null}"
+                                      th:text="#{ui.automation.firstDeliveryRevision(${action.noteRevision})}">First delivery of revision 3</span>
                                 <code class="text-xs" th:if="${action.errorCode != null}" th:text="${action.errorCode}">slack_rejected</code>
                                 <!--/* Skipped, not failed: the actions behind it still ran (ADR-0044, amended 2026-11-19). */-->
                                 <span class="text-xs text-slate-600"

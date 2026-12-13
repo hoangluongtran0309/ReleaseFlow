@@ -944,8 +944,11 @@ lists every revision, newest first, with how its text was made, when, by whom, i
 its difference from the one before, its Markdown, and a download named
 `<version>-<audience>-<language>.r<n>.md`. **Where it went** lists each automation action
 that delivered the note, with the revision it carried, and marks one **Behind** when the
-note has been corrected since; an administrator's **Deliver the correction** beside it opens
-the rule's correction form ([Delivering a correction](automation.md#delivering-a-correction)).
+note has been corrected since. Beside a destination the rule's correction form would offer, an
+administrator's **Deliver the correction** opens that form
+([Delivering a correction](automation.md#delivering-a-correction)); beside any other, the page
+gives the form's reason, and beside a Zendesk article it says **Correct it in Zendesk**, linked to
+the article, with the download of the latest revision to correct it from.
 A revision is never changed or removed; only a newer one
 supersedes it. Every member reads revisions; only administrators correct.
 

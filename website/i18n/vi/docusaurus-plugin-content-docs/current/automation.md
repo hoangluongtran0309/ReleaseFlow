@@ -204,37 +204,56 @@ một người gửi nó: lưu một bản sửa đổi không gửi gì, và vi
 một lời gọi có chữ ký không bao giờ bắt đầu một bản sửa
 ([ADR-0046](adr/0046-correcting-a-published-note.md#amendment-2026-11-21-the-correction-run)).
 Quản trị viên mở **Gửi bản sửa** trên một quy tắc, hoặc **Gửi bản sửa** bên cạnh một nơi nhận mà
-trang release đánh dấu **Chưa cập nhật**, rồi chọn một release đã publish. Biểu mẫu liệt kê mọi
-action của quy tắc:
+trang release đánh dấu **Chưa cập nhật**, rồi chọn một release đã publish. Trang release chỉ hiện
+liên kết đó ở nơi mà biểu mẫu đề xuất; ở nơi khác nó nêu lý do của biểu mẫu, và bên cạnh một lần
+gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết tới bài viết, kèm tệp tải về của bản sửa
+đổi mới nhất. Biểu mẫu liệt kê mọi action của quy tắc:
 
-- **Được đề xuất:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản mà lần gửi đó
-  mang theo. Các action changelog công khai được chọn sẵn, và dòng của nó cho biết bản sửa đổi
-  nào sẽ được gửi và nơi nhận đang giữ bản nào.
+- **Được đề xuất như một bản sửa:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản
+  mà lần gửi đó mang theo. Dòng của nó cho biết bản sửa đổi nào sẽ được gửi và nơi nhận đang giữ
+  bản nào. Các action changelog công khai được chọn sẵn; các action Slack, Microsoft Teams và
+  email được đề xuất nhưng không chọn sẵn, vì mỗi bản sửa ở đó là thêm một tin nhắn.
+- **Được đề xuất như lần gửi đầu tiên:** mọi lần chạy của nó cho release này đều bị bỏ qua, nên nó
+  chưa từng nhận note
+  ([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)).
+  Nó nhận bản sửa đổi mới nhất đúng như lúc publish sẽ gửi, không có lý do và không có tiêu đề
+  "Đã sửa", và không bao giờ được chọn sẵn.
 - **Không được đề xuất**, với lý do đầu tiên đúng, theo thứ tự này: audience của nó đã ngừng
-  dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; việc sửa GitHub Release,
-  Confluence, Notion, Slack, Microsoft Teams và email sẽ có sau
-  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)); không ai biết lần gửi gần
-  nhất của nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó
-  chỉ từng bị bỏ qua; nó chưa từng gửi release này; hoặc nó đã giữ bản sửa đổi mới nhất. Một
-  action chỉ từng bị bỏ qua hoặc chưa từng gửi thì không có gì để sửa: hãy gửi nó qua một quy tắc
-  chạy bằng tay có cùng action đó, tức một lần gửi đầu tiên của bản sửa đổi mới nhất
-  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135) đề xuất một cách trực
-  tiếp). Action có lần chạy thất bại cũng có thể được chạy lại, việc này gửi bản sửa đổi mà lần
-  chạy đó mang theo; sau đó sẽ có đề xuất sửa.
+  dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; không ai biết lần gửi gần nhất của
+  nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó chỉ từng bị
+  bỏ qua và không có gì trong release liên quan tới audience của nó, nên nó sẽ lại bị bỏ qua; nó
+  chưa từng gửi release này; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận GitHub
+  Release, Confluence hay Notion, mà việc sửa sẽ có trong một thay đổi riêng
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). Một action chưa từng chạy
+  cho release này, chẳng hạn một action được thêm vào quy tắc về sau, được gửi qua một quy tắc
+  chạy bằng tay có action đó. Action có lần chạy thất bại có thể được chạy lại, việc này gửi bản
+  sửa đổi mà lần chạy đó mang theo; sau đó sẽ có đề xuất sửa.
 
-**Lý do** là điều mọi nơi nhận được chọn hiển thị dưới dòng "Đã sửa vào". Ban đầu nó là lý do của
-các bản sửa đổi mà chúng chưa nhận; hãy sửa nó để nói người đọc sẽ thấy gì thay đổi. Tối đa 500
-ký tự, bằng ngôn ngữ của note, và một bản sửa chỉ dùng một ngôn ngữ: hãy gửi mỗi ngôn ngữ bằng một
-bản sửa riêng.
+Xử lý một lần gửi không rõ kết quả tới Slack, Teams hoặc email bằng cách chạy lại sẽ gửi bản sửa
+đổi mà lần chạy đó mang theo, lần thứ hai nếu lần đầu đã đến; bản sửa đổi mới hơn sẽ đi sau trong
+một bản sửa riêng.
 
-Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action cho
-biết bản sửa đổi nó gửi và bản nó thay thế. Nó chỉ gồm các action được chọn, theo thứ tự của quy
-tắc, và ngoài ra chạy như mọi lần chạy khác: action đầu tiên không thành công sẽ chặn các action
-sau nó, một kết quả không rõ chỉ được lặp lại khi một người xác nhận, và action có audience đã
-ngừng dùng trong lúc đó bị bỏ qua với `audience_retired`. Nó không bao giờ bị bỏ qua với
-`nothing_for_audience`: một bản sửa thay thế thứ mà nơi nhận đang giữ, và bỏ qua nó sẽ để lại một
-nội dung mà note không còn nói. Một action changelog công khai thêm một bản sửa đổi vào mục; xem
-[Một mục đã sửa](#a-corrected-entry).
+**Lý do** là điều mọi bản sửa được chọn hiển thị dưới dòng "Đã sửa vào"; lần gửi đầu tiên thì không
+hiển thị. Ban đầu nó là lý do của các bản sửa đổi mà các bản sửa được chọn chưa nhận; hãy sửa nó
+để nói người đọc sẽ thấy gì thay đổi. Tối đa 500 ký tự, bằng ngôn ngữ của note, và các bản sửa của
+một lần chạy dùng một ngôn ngữ: hãy gửi mỗi ngôn ngữ bằng một bản sửa riêng. Một lần gửi đầu tiên
+bằng ngôn ngữ khác có thể đi chung lần chạy.
+
+Mỗi nơi nhận nhận được gì:
+
+| Nơi nhận | Một bản sửa |
+| --- | --- |
+| Changelog công khai | Một bản sửa đổi được thêm vào mục; xem [Một mục đã sửa](#a-corrected-entry). |
+| Slack, Microsoft Teams, email | Một tin nhắn mới: "Corrected: Release 1.4.0", dòng "Corrected on 13 December 2026: {lý do}", rồi tới note. Tiêu đề và dòng đó theo ngôn ngữ của note (tiếng Việt: "Đã sửa: Bản phát hành 1.4.0" và "Đã sửa vào ngày 13 tháng 12 năm 2026: {lý do}"), và ngày là ngày lần chạy được tạo, theo UTC. Tin nhắn không sửa hay thu hồi được, nên tin trước vẫn còn. |
+
+Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action ghi
+"Bản sửa: bản sửa đổi 3, thay cho bản sửa đổi 1" hoặc "Lần gửi đầu tiên của bản sửa đổi 3". Nó chỉ
+gồm các action được chọn, theo thứ tự của quy tắc, và ngoài ra chạy như mọi lần chạy khác: action
+đầu tiên không thành công sẽ chặn các action sau nó, một kết quả không rõ chỉ được lặp lại khi một
+người xác nhận, và action có audience đã ngừng dùng trong lúc đó bị bỏ qua với `audience_retired`.
+Một bản sửa không bao giờ bị bỏ qua với `nothing_for_audience`: nó thay thế thứ mà nơi nhận đang
+giữ, và bỏ qua nó sẽ để lại một nội dung mà note không còn nói. Lần gửi đầu tiên thì có thể bị bỏ
+qua, như mọi lần gửi.
 
 ## REST {#rest}
 
@@ -299,13 +318,15 @@ một lần chạy có từ trước khi có bản sửa đổi đã mang bản 
 
 `GET /{id}/corrections?releaseId=` trả về `{"ruleId", "releaseId", "releaseVersion", "items",
 "suggestedReason"}`. Mỗi mục là `{"ruleActionId", "position", "actionType", "audienceName",
-"language", "unavailable", "picked", "carriedRevision", "latestRevision"}`, trong đó
+"language", "kind", "unavailable", "picked", "carriedRevision", "latestRevision"}`, trong đó
+`kind` là `CORRECTION` hoặc `FIRST_DELIVERY` với một action được đề xuất và `null` nếu không, còn
 `unavailable` là `null` với một action được đề xuất, hoặc `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
-`LATER`, `UNKNOWN`, `IN_PROGRESS`, `ONLY_SKIPPED`, `NEVER_DELIVERED` hay `NOTHING_NEWER`.
+`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `NOTHING_NEWER` hay `LATER`.
 `POST /{id}/corrections` trả về `202` kèm lần chạy, có `triggerType` là `CORRECTION` và `reason`
 là lý do đã nhập; request ID làm một lần lặp lại thành cùng một lần chạy, như với `execute`. Mỗi
-action của một bản sửa có `correctsRevision`, bản sửa đổi mà lần gửi nó thay thế đã mang theo, và
-`null` ở mọi lần chạy khác. `triggerType` của một quy tắc không bao giờ là `CORRECTION`.
+action của một lần chạy sửa có `kind`, `CORRECTION` hoặc `FIRST_DELIVERY`, và `null` ở mọi lần
+chạy khác; một bản sửa còn có `correctsRevision`, bản sửa đổi mà lần gửi nó thay thế đã mang theo,
+là `null` ở mọi action khác. `triggerType` của một quy tắc không bao giờ là `CORRECTION`.
 
 Lời từ chối của action changelog công khai là `public_changelog_conflict`, được ghi trên action
 chứ không trả về cho ai; xem [Changelog công khai](#public-changelog). Tương tự, một action mà

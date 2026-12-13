@@ -2,8 +2,10 @@
 // (ADR-0046, parts 4 and 5). A rule run by hand publishes the end users' note; the list and
 // the uncorrected entry are read; a person corrects the note by hand and delivers the
 // correction from the rule's correction form; then the corrected entry, its earlier revision,
-// and the list's mark are read. Each interface language is a reader context of its own, and
-// every page on the path is checked by Axe at both sizes.
+// and the list's mark are read. A second path delivers a correction to Slack beside the public
+// changelog and a first delivery to a Microsoft Teams action that was only skipped (amended
+// 2026-12-13), through the suite's stand-ins. Each interface language is a reader context of
+// its own, and every page on the path is checked by Axe at both sizes.
 import { createHmac, randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { createProject, expectNoAccessibilityViolations, registerAndSignIn, unique } from './support.js';
@@ -120,6 +122,131 @@ for (const language of ['en', 'vi']) {
       await expect(page.locator('.badge', { hasText: /^(corrected|đã sửa)$/i })).toHaveCount(1);
       await expectNoAccessibilityViolations(page, `the public changelog with a corrected entry (${language})`);
     });
+}
+
+for (const language of ['en', 'vi']) {
+  test(`a correction reaches Slack as a new message, and a skipped action gets a first delivery (${language})`,
+    async ({ page, context, request, baseURL }) => {
+      test.setTimeout(180_000);
+      await context.addCookies([{ name: 'releaseflow_lang', value: language, url: baseURL }]);
+      await registerAndSignIn(page);
+      const source = await projectWithGitHubSource(page);
+      await deliver(request, source, 1, 'feat: restore a backup by its id');
+      await waitUntilProcessed(page, source.project.id);
+      await page.goto(`/releases?project=${source.project.id}`);
+      await page.getByLabel(/^version|phiên bản/i).fill('v1.3.0');
+      await page.getByRole('button', { name: /create release|tạo release/i }).click();
+      await expect(page.locator('h1.page-heading')).toHaveText('v1.3.0');
+      await approveAndPublish(page);
+      const releaseUrl = page.url();
+
+      // A rule run by hand: the end users' note to the public changelog and to Slack, and the
+      // support note to Teams, whose audience is retired while the rule runs.
+      const ruleName = unique('Announce');
+      await page.goto('/automation');
+      await page.locator('#name').fill(ruleName);
+      await page.locator('#triggerType').selectOption('MANUAL');
+      await page.locator('#projectId').selectOption(source.project.id);
+      const audience = async (pattern) => page.locator('select[name="actions[0].audienceId"] option', { hasText: pattern })
+        .getAttribute('value');
+      const endUser = await audience(/end user|người dùng cuối/i);
+      const support = await audience(/^(support|hỗ trợ)$/i);
+      const actions = [
+        ['PUBLIC_CHANGELOG', endUser, null],
+        ['SLACK', endUser, 'http://providers:8080/services/T0E2E/B0E2E/correction'],
+        ['MICROSOFT_TEAMS', support, 'https://contoso.environment.api.powerplatform.com/powerautomate/automations/direct'
+          + '/workflows/2f1a6c/triggers/manual/paths/invoke?api-version=1&sig=e2e-signature'],
+      ];
+      for (const [index, [type, audienceId, secret]] of actions.entries()) {
+        await page.locator(`select[name="actions[${index}].actionType"]`).selectOption(type);
+        await page.locator(`select[name="actions[${index}].audienceId"]`).selectOption(audienceId);
+        await page.locator(`select[name="actions[${index}].language"]`).selectOption('en');
+        if (secret) {
+          await page.locator(`input[name="actions[${index}].secret"]`).fill(secret);
+        }
+      }
+      await page.getByRole('button', { name: /add rule|thêm quy tắc/i }).click();
+      const rule = page.locator('tr[id^="rule-"]', { hasText: ruleName });
+      await rule.getByRole('button', { name: /enable|bật/i }).click();
+      await setRetired(page, 'support', true);
+      await page.goto('/automation');
+      await rule.locator('summary').filter({ hasText: /^(run now|chạy ngay)$/i }).click();
+      await rule.getByRole('button', { name: /^(run|chạy)$/i }).click();
+      const run = page.locator('tr[id^="run-"]', { hasText: ruleName }).first();
+      await expect(async () => {
+        await page.goto('/automation');
+        await expect(run.locator('li[id^="action-run-"]').nth(2)).toContainText(/skipped|bỏ qua/i, { timeout: 1000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(run.locator('li[id^="action-run-"]').nth(1)).toContainText(/succeeded|thành công/i);
+      await setRetired(page, 'support', false);
+
+      // The end users' note is corrected by hand: both of its destinations are behind, and the
+      // page offers the correction beside each, as the form does.
+      await page.goto(releaseUrl);
+      await page.locator('xpath=//div[@id="note-end_user-en"]/preceding-sibling::input[1]').check();
+      await page.locator('#note-end_user-en').getByRole('link', { name: /^(correct this note|sửa note này)$/i }).click();
+      const markdown = page.locator('textarea[name="content"]');
+      await markdown.fill((await markdown.inputValue()).replace('restore a backup by its id', 'restore a backup by its <backup-id>'));
+      await page.locator('textarea[name="reason"]').fill('Name the placeholder <backup-id>.');
+      await page.getByRole('button', { name: /^(show the difference|xem khác biệt)$/i }).click();
+      await page.getByRole('button', { name: /^(save as revision 2|lưu thành bản sửa đổi 2)$/i }).click();
+      await expect(page).toHaveURL(releaseUrl);
+      await page.locator('xpath=//div[@id="note-end_user-en"]/preceding-sibling::input[1]').check();
+      const deliveries = page.locator('#note-end_user-en section[aria-labelledby^="deliveries-"]');
+      await expect(deliveries.getByRole('link', { name: /^(deliver the correction|gửi bản sửa)$/i })).toHaveCount(2);
+      await expectNoAccessibilityViolations(page, `where a corrected note went (${language})`);
+
+      // The form picks the changelog, offers Slack unpicked, and offers Teams a first delivery.
+      await deliveries.getByRole('link', { name: /^(deliver the correction|gửi bản sửa)$/i }).first().click();
+      const offer = page.locator('#correction-offer');
+      const items = offer.locator('input[name="ruleActionIds"]');
+      await expect(items).toHaveCount(3);
+      await expect(items.nth(0)).toBeChecked();
+      await expect(items.nth(1)).not.toBeChecked();
+      await expect(items.nth(2)).not.toBeChecked();
+      await expect(offer.locator('#correction-action-3'))
+        .toContainText(/first delivery of revision 1|lần gửi đầu tiên của bản sửa đổi 1/i);
+      await expectNoAccessibilityViolations(page, `a correction form with a first delivery (${language})`);
+      await items.nth(1).check();
+      await items.nth(2).check();
+      await offer.getByRole('button', { name: /^(deliver the correction|gửi bản sửa)$/i }).click();
+      await expect(page).toHaveURL(/\/automation$/);
+
+      // Two corrections and a first delivery, each saying which it is.
+      const correction = page.locator('tr[id^="run-"]', { hasText: ruleName })
+        .filter({ hasText: 'Name the placeholder <backup-id>.' });
+      await expect(async () => {
+        await page.goto('/automation');
+        await expect(correction.locator('li[id^="action-run-"]').nth(2)).toContainText(/succeeded|thành công/i, { timeout: 1000 });
+      }).toPass({ timeout: 30_000 });
+      for (const index of [0, 1]) {
+        await expect(correction.locator('li[id^="action-run-"]').nth(index)).toContainText(/succeeded|thành công/i);
+        await expect(correction.locator('li[id^="action-run-"]').nth(index))
+          .toContainText(/correction: revision 2, replaces revision 1|bản sửa: bản sửa đổi 2, thay cho bản sửa đổi 1/i);
+      }
+      await expect(correction.locator('li[id^="action-run-"]').nth(2))
+        .toContainText(/first delivery of revision 1|lần gửi đầu tiên của bản sửa đổi 1/i);
+      await expectNoAccessibilityViolations(page, `a correction run with a first delivery (${language})`);
+
+      // Nothing is behind any more.
+      await page.goto(releaseUrl);
+      await page.locator('xpath=//div[@id="note-end_user-en"]/preceding-sibling::input[1]').check();
+      await expect(deliveries.locator('.badge-warning')).toHaveCount(0);
+    });
+}
+
+/** Retires an audience, or brings it back, from its page. */
+async function setRetired(page, code, retired) {
+  await page.goto('/audiences');
+  await page.locator('#audience-list a', { hasText: code }).click();
+  if (retired) {
+    await page.locator('#retire-audience summary').click();
+    await page.getByRole('button', { name: /retire this audience|ngừng dùng audience này/i }).click();
+    await expect(page.locator('#audience-retired')).toBeVisible();
+  } else {
+    await page.getByRole('button', { name: /^(bring back|dùng lại)$/i }).click();
+    await expect(page.locator('#audience-restored')).toBeVisible();
+  }
 }
 
 /** A new Project with a GitHub source, and the credentials its webhook was given. */

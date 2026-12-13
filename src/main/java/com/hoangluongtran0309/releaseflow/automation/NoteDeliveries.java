@@ -41,6 +41,8 @@ public class NoteDeliveries {
         return deliveries.stream()
                 .map(delivery -> new Delivery(
                         runs.get(delivery.getRunId()).getRuleId(),
+                        delivery.getRuleActionId(),
+                        delivery.getActionType(),
                         delivery.getAudienceId(),
                         delivery.getLanguageSnapshot(),
                         delivery.getActionType().getLabelKey(),
@@ -54,12 +56,14 @@ public class NoteDeliveries {
     }
 
     /**
-     * One destination: the rule that delivered it, the kind of action as a bundle key, the
-     * rule's name as the run recorded it, the revision it carried, when, and the link it
-     * recorded if any.
+     * One destination: the rule and the rule action that delivered it, the kind of action and
+     * its bundle key, the rule's name as the run recorded it, the revision it carried, when, and
+     * the link it recorded if any.
      */
     public record Delivery(
             UUID ruleId,
+            UUID ruleActionId,
+            ActionType actionType,
             UUID audienceId,
             String language,
             String destinationKey,

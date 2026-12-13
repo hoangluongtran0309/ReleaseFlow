@@ -236,7 +236,8 @@ class AutomationWorker {
                                     .map(AutomationActionRun::getAudienceNameSnapshot)
                                     .orElse(action.getAudienceNameSnapshot()),
                             action.getNoteRevision(),
-                            run.getReason()
+                            run.getReason(),
+                            run.getCreatedAt()
                     );
             return new Claim(
                     action.getId(),
@@ -267,12 +268,13 @@ class AutomationWorker {
     private ActionResult execute(Claim claim) {
         Optional<ActionResult> result = noteDelivery.check(claim.organizationId(), claim.releaseId(),
                 new NoteDelivery.Target(claim.audienceId(), claim.language()), claim.noteContent() != null,
-                claim.triggerType());
+                claim.correction() != null);
         if (result.isPresent()) {
             return result.get();
         }
-        if (claim.triggerType() == TriggerType.CORRECTION
-                && (claim.actionType() != ActionType.PUBLIC_CHANGELOG || claim.correction() == null)) {
+        // A first delivery in a correction run is an ordinary delivery. A correction reaches only
+        // a destination that takes one; the others come in changes of their own (#88).
+        if (claim.correction() != null && !AutomationCorrectionService.CORRECTABLE.contains(claim.actionType())) {
             return ActionResult.failed(ActionResult.CORRECTION_NOT_SUPPORTED);
         }
         RuleActionExecutor executor = executors.get(claim.actionType());

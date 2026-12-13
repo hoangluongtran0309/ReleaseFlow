@@ -1,7 +1,7 @@
 # The browser suite's additions to docker-compose.demo.yml, and only the suite's: a stand-in
-# for Jira, GitHub, Linear, and DeepL, so a change can link an issue that is still open, a
-# Linear team can be connected, and notes are translated with a glossary, and the application
-# pointed at it. The three DeepL settings are written here, never read from .env or the shell,
+# for Jira, GitHub, Linear, DeepL, Slack, and Microsoft Teams, so a change can link an issue
+# that is still open, a Linear team can be connected, notes are translated with a glossary, and
+# a correction reaches a message destination, and the application pointed at it. The three DeepL settings are written here, never read from .env or the shell,
 # so a real DeepL key can never reach the suite's stack: the key is one DeepL never issued, and
 # the base URL is the stand-in's. Every AI provider stays unconfigured, as playwright.config.js
 # leaves it.
@@ -30,6 +30,9 @@ services:
       RELEASEFLOW_TRANSLATION_PROVIDER: deepl
       RELEASEFLOW_DEEPL_API_KEY: e2e-stand-in-key-not-issued-by-deepl
       RELEASEFLOW_DEEPL_BASE_URL: http://providers:8080/deepl
+      # The default hosts stay allowed, as everywhere else; the stand-in is added beside them.
+      RELEASEFLOW_SLACK_ALLOWED_HOSTS: hooks.slack.com,hooks.slack-gov.com,http://providers:8080
+      RELEASEFLOW_TEAMS_API_BASE_URL: http://providers:8080
     depends_on:
       providers:
         condition: service_healthy

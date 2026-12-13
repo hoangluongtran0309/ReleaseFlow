@@ -296,6 +296,9 @@ Một action của lần chạy bị bỏ qua có trạng thái `SKIPPED`, và `
 Details; xem [Lần chạy](automation.md#runs).
 Một action của lần chạy không kết nối được tới nơi nhận có trạng thái `FAILED` với
 `destination_unreachable`: chưa gửi gì, nên chạy lại nó không cần `confirmUnknown`.
+Một action của lần chạy sửa có `kind`: `CORRECTION` khi nó thay thế một lần gửi, được
+`correctsRevision` nêu tên, hoặc `FIRST_DELIVERY` khi nó gửi bản sửa đổi mới nhất tới một action
+chỉ từng bị bỏ qua; xem [Gửi một bản sửa](automation.md#delivering-a-correction).
 
 ### Webhook có chữ ký {#signed-webhooks}
 

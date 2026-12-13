@@ -38,4 +38,11 @@ class CorrectionLineTest {
         assertThat(CorrectionLine.of("en", Instant.parse("2026-11-15T10:00:00Z"), "<b>it's {0}</b> & more"))
                 .isEqualTo("Corrected on 15 November 2026: <b>it's {0}</b> & more");
     }
+
+    @Test
+    void namesACorrectedMessageInTheNotesLanguageWithTheVersionAsWritten() {
+        assertThat(CorrectionLine.subject("en", "1.4.0")).isEqualTo("Corrected: Release 1.4.0");
+        assertThat(CorrectionLine.subject("vi", "v1.2.0")).isEqualTo("Đã sửa: Bản phát hành v1.2.0");
+        assertThat(CorrectionLine.subject("de", "<2.0> '{0}'")).isEqualTo("Corrected: Release <2.0> '{0}'");
+    }
 }

@@ -286,6 +286,13 @@ changing behavior.
   retired audience's note is corrected by hand only, and a rendered revision is saved only
   with the hash of the preview a person read. A note whose latest revision a person wrote is
   delivered as written.
+- A correction run is started only by a person. Each of its action runs is a correction, naming
+  the delivery it replaces, or a first delivery, naming none, decided when the run is created
+  and never at run time. A first delivery goes only to an action whose runs for the release were
+  all skipped, is delivered as at publication, skips as any delivery does, and shows no reason;
+  a correction is never skipped for having nothing to say. A message destination's correction
+  is a new message and never repeats unless a person confirms the duplicate. The release page
+  offers a correction only where the correction form does, asking the same code.
 - Categories come from the Organization's catalog, and a change keeps a
   snapshot of its category. A category the AI proposes is never added to the
   catalog without an administrator's decision, and a change that takes it still

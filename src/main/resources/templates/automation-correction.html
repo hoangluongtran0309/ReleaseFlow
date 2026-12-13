@@ -57,8 +57,11 @@
                             <span>
                                 <span class="font-medium"
                                       th:text="#{ui.automation.correction.actionLine(${item.position() + 1}, #{${item.actionType().labelKey}}, ${item.audienceName()}, ${item.language()})}">1. Public changelog — End user, vi</span>
-                                <span class="block text-sm text-slate-600"
+                                <span class="block text-sm text-slate-600" th:if="${item.correction()}"
                                       th:text="#{ui.automation.correction.offered(${item.latestRevision()}, ${item.carriedRevision()})}">Delivers revision 3; it holds revision 1.</span>
+                                <!--/* Only skipped so far: the latest revision as a first delivery, never picked by default (#135). */-->
+                                <span class="block text-sm text-slate-600" th:unless="${item.correction()}"
+                                      th:text="#{ui.automation.correction.firstDelivery(${item.latestRevision()})}">First delivery of revision 3: it was only skipped until now. It shows no reason.</span>
                             </span>
                         </label>
                         <div th:unless="${item.offered()}">
@@ -70,9 +73,6 @@
                                 <a class="link" th:if="${item.unavailable().name() == 'LATER'}"
                                    href="https://github.com/hoangluongtran0309/ReleaseFlow/issues/88" rel="noreferrer noopener"
                                    th:text="#{ui.automation.correction.issueLink(88)}">#88</a>
-                                <a class="link" th:if="${item.unavailable().name() == 'ONLY_SKIPPED' or item.unavailable().name() == 'NEVER_DELIVERED'}"
-                                   href="https://github.com/hoangluongtran0309/ReleaseFlow/issues/135" rel="noreferrer noopener"
-                                   th:text="#{ui.automation.correction.issueLink(135)}">#135</a>
                             </p>
                         </div>
                     </li>
