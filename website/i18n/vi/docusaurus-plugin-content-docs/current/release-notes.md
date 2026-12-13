@@ -905,7 +905,7 @@ với bản trước, Markdown của nó, và một tệp tải về tên `<vers
 đánh dấu **Chưa cập nhật** khi note đã được sửa kể từ đó. Bên cạnh một nơi nhận mà biểu mẫu sửa
 của quy tắc sẽ đề xuất, nút **Gửi bản sửa** của quản trị viên mở biểu mẫu đó
 ([Gửi một bản sửa](automation.md#delivering-a-correction)); bên cạnh nơi khác, trang nêu lý do của
-biểu mẫu, và bên cạnh một bài viết Zendesk nó ghi **Sửa nó trong Zendesk**, liên kết tới bài viết,
+biểu mẫu, và bên cạnh một bài viết Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết tới bài viết,
 kèm tệp tải về của bản sửa đổi mới nhất để sửa theo.
 Một bản sửa đổi không bao giờ bị đổi hay
 xoá; chỉ một bản mới hơn thay thế nó. Mọi thành viên đều đọc được các bản sửa đổi; chỉ quản trị

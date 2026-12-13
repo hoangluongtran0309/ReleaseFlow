@@ -206,7 +206,7 @@ một lời gọi có chữ ký không bao giờ bắt đầu một bản sửa
 Quản trị viên mở **Gửi bản sửa** trên một quy tắc, hoặc **Gửi bản sửa** bên cạnh một nơi nhận mà
 trang release đánh dấu **Chưa cập nhật**, rồi chọn một release đã publish. Trang release chỉ hiện
 liên kết đó ở nơi mà biểu mẫu đề xuất; ở nơi khác nó nêu lý do của biểu mẫu, và bên cạnh một lần
-gửi tới Zendesk nó ghi **Sửa nó trong Zendesk**, liên kết tới bài viết, kèm tệp tải về của bản sửa
+gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết tới bài viết, kèm tệp tải về của bản sửa
 đổi mới nhất. Biểu mẫu liệt kê mọi action của quy tắc:
 
 - **Được đề xuất như một bản sửa:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản
