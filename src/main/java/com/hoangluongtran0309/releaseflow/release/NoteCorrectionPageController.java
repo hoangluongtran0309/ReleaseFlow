@@ -25,10 +25,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The page an administrator corrects a published note on, by hand (ADR-0046). It starts
- * from the note's latest revision; the person edits it, reads the difference, and saves it
- * with a reason. Saving is refused until the exact text saved is the text whose difference
- * was shown, so nobody saves a change they have not read.
+ * The page an administrator corrects a published note on (ADR-0046): by hand, rendered again,
+ * or translated again. It starts from the note's latest revision; the person edits it, or has
+ * it made again, reads the difference, and saves it with a reason. Saving is refused until the
+ * exact text saved is the text whose difference was shown, so nobody saves a change they have
+ * not read. Translating again sends DeepL only the texts with no answer, once the person has
+ * seen and confirmed the characters they cost.
  */
 @Controller
 class NoteCorrectionPageController {
@@ -75,6 +77,8 @@ class NoteCorrectionPageController {
             @RequestParam(required = false) String previewed,
             @RequestParam(required = false) String rendered,
             @RequestParam(required = false) String renderedForm,
+            @RequestParam(required = false) String renderedOrigin,
+            @RequestParam(required = false) Integer characters,
             Model model,
             HttpServletResponse response,
             RedirectAttributes redirect
@@ -84,17 +88,28 @@ class NoteCorrectionPageController {
         if ("render".equals(intent)) {
             return renderAgain(principal, projectId, releaseId, noteId, draft, request, model, response);
         }
+        if ("translate".equals(intent)) {
+            return translateAgain(principal, projectId, releaseId, noteId, draft, request, model, response);
+        }
+        if ("sendTranslation".equals(intent)) {
+            return sendTranslation(principal, projectId, releaseId, noteId, draft, request, characters, model,
+                    response);
+        }
         if (bindingResult.hasErrors()) {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             return render(projectId, releaseId, draft, null, model);
         }
-        // The text rendering gave, saved as it was shown, is a rendered revision; anything a
-        // person changed in it is theirs, written by hand.
+        // The text rendering or translating gave, saved as it was shown, is a rendered or
+        // translated revision; anything a person changed in it is theirs, written by hand.
         if (rendered != null && renderedForm != null && renderedForm.equals(hash(request.getContent()))) {
-            request.setOrigin(ReleaseNoteRevisionView.Origin.RENDERED);
+            ReleaseNoteRevisionView.Origin origin = ReleaseNoteRevisionView.Origin.TRANSLATED.name().equals(renderedOrigin)
+                    ? ReleaseNoteRevisionView.Origin.TRANSLATED
+                    : ReleaseNoteRevisionView.Origin.RENDERED;
+            request.setOrigin(origin);
             request.setPreviewHash(rendered);
             model.addAttribute("rendered", rendered);
             model.addAttribute("renderedForm", renderedForm);
+            model.addAttribute("renderedOrigin", origin.name());
         }
         if (!"save".equals(intent)) {
             return preview(projectId, releaseId, draft, request, model);
@@ -117,14 +132,18 @@ class NoteCorrectionPageController {
         } catch (ReleaseNoteCorrectionUnchangedException
                  | ReleaseNoteRenderIncompleteException
                  | ReleaseNoteManualException
-                 | NoteAudienceRetiredException exception) {
+                 | NoteAudienceRetiredException
+                 | ReleaseNoteLanguageNotWrittenException
+                 | ReleaseNoteTranslationUnavailableException exception) {
             response.setStatus(HttpStatus.CONFLICT.value());
             return refuse(projectId, releaseId, draft, request, exception, model);
         } catch (ReleaseNotePreviewChangedException exception) {
             // Rendering gives another text now: that one is shown, to be read before saving.
             response.setStatus(HttpStatus.CONFLICT.value());
             model.addAttribute(UiNotice.PAGE_ATTRIBUTE, UiNotice.error(exception));
-            return renderAgain(principal, projectId, releaseId, noteId, draft, request, model, response);
+            return request.getOrigin() == ReleaseNoteRevisionView.Origin.TRANSLATED
+                    ? translateAgain(principal, projectId, releaseId, noteId, draft, request, model, response)
+                    : renderAgain(principal, projectId, releaseId, noteId, draft, request, model, response);
         }
         UiNotice.flash(redirect, UiNotice.success("ui.noteCorrection.saved", saved.revision(),
                 draft.note().audienceName(), draft.note().language()));
@@ -150,13 +169,79 @@ class NoteCorrectionPageController {
             model.addAttribute(UiNotice.PAGE_ATTRIBUTE, UiNotice.error(exception));
             return render(projectId, releaseId, draft, null, model);
         }
-        request.setCorrects(rendered.corrects());
-        request.setContent(rendered.content());
+        return showMade(projectId, releaseId, draft, request, rendered, model);
+    }
+
+    // Fills the form with the text translating again gives now, and says what is missing.
+    private String translateAgain(
+            ReleaseFlowPrincipal principal,
+            UUID projectId,
+            UUID releaseId,
+            UUID noteId,
+            ReleaseNoteCorrectionService.Draft draft,
+            NoteCorrectionRequest request,
+            Model model,
+            HttpServletResponse response
+    ) {
+        ReleaseNoteCorrectionService.CorrectionPreview translated;
+        try {
+            translated = correctionService.previewTranslated(principal.organizationId(), projectId, releaseId, noteId);
+        } catch (ReleaseNoteManualException
+                 | NoteAudienceRetiredException
+                 | ReleaseNoteLanguageNotWrittenException
+                 | ReleaseNoteTranslationUnavailableException exception) {
+            response.setStatus(HttpStatus.CONFLICT.value());
+            model.addAttribute(UiNotice.PAGE_ATTRIBUTE, UiNotice.error(exception));
+            return render(projectId, releaseId, draft, null, model);
+        }
+        model.addAttribute("translation", translated.translation());
+        model.addAttribute("characters", translated.characters());
+        return showMade(projectId, releaseId, draft, request, translated, model);
+    }
+
+    // Sends the missing texts at the count the person was shown, then shows where they stand.
+    private String sendTranslation(
+            ReleaseFlowPrincipal principal,
+            UUID projectId,
+            UUID releaseId,
+            UUID noteId,
+            ReleaseNoteCorrectionService.Draft draft,
+            NoteCorrectionRequest request,
+            Integer characters,
+            Model model,
+            HttpServletResponse response
+    ) {
+        NoteTranslationRequest translation = new NoteTranslationRequest();
+        translation.setCharacters(characters == null ? 0 : characters);
+        try {
+            NoteTranslationView sent = correctionService.requestTranslation(principal, projectId, releaseId, noteId,
+                    translation);
+            model.addAttribute(UiNotice.PAGE_ATTRIBUTE, UiNotice.success("ui.noteCorrection.translationSent",
+                    sent.characters()));
+        } catch (ReleaseNoteTranslationGrownException exception) {
+            // The cost grew since it was shown: nothing was sent, and the new one is shown.
+            response.setStatus(HttpStatus.CONFLICT.value());
+            model.addAttribute(UiNotice.PAGE_ATTRIBUTE, UiNotice.error(exception));
+        }
+        return translateAgain(principal, projectId, releaseId, noteId, draft, request, model, response);
+    }
+
+    private String showMade(
+            UUID projectId,
+            UUID releaseId,
+            ReleaseNoteCorrectionService.Draft draft,
+            NoteCorrectionRequest request,
+            ReleaseNoteCorrectionService.CorrectionPreview made,
+            Model model
+    ) {
+        request.setCorrects(made.corrects());
+        request.setContent(made.content());
         // The preview's own hash is what saving sends back; the form's text is the same text
         // as the form holds it, so a person's edit can be told from it.
-        model.addAttribute("rendered", rendered.previewHash());
+        model.addAttribute("rendered", made.previewHash());
         model.addAttribute("renderedForm", hash(request.getContent()));
-        model.addAttribute("missingTexts", rendered.missingTexts());
+        model.addAttribute("renderedOrigin", made.origin().name());
+        model.addAttribute("missingTexts", made.missingTexts());
         return preview(projectId, releaseId, draft, request, model);
     }
 
@@ -197,6 +282,7 @@ class NoteCorrectionPageController {
         model.addAttribute("version", draft.version());
         model.addAttribute("note", draft.note());
         model.addAttribute("renderRefusal", draft.renderRefusal());
+        model.addAttribute("translateRefusal", draft.translateRefusal());
         model.addAttribute("difference", difference);
         model.addAttribute("changed", difference != null && LineDiff.changes(difference));
         return "note-correction";

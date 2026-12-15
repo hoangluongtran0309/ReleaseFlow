@@ -4,6 +4,7 @@ import com.hoangluongtran0309.releaseflow.account.OutputLanguageService;
 import com.hoangluongtran0309.releaseflow.change.AudienceNarrative;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.NeutralSummary;
+import com.hoangluongtran0309.releaseflow.translation.CurrentTranslation;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
 import com.hoangluongtran0309.releaseflow.translation.MissingTranslation;
 import com.hoangluongtran0309.releaseflow.translation.PublishedTranslation;
@@ -187,6 +188,95 @@ class ReleaseNoteWriter {
         return new Published(localized, summary, missingTexts, MissingTranslation.characters(missing), GlossaryUse.combine(glossary));
     }
 
+    /**
+     * A published release's changes and summary in one note's language as they translate today,
+     * for translating that note again (ADR-0046, amended 2026-12-13): each text the note uses
+     * under the Project's context and the pair's glossary version as they are now. Nothing is
+     * asked of a provider and no job is created; a text with no answer stays in its own language
+     * and is counted, and {@code characters} is what {@link #translateAgain} would send.
+     */
+    Current localizeCurrent(Release release, List<ChangeView> changes, String language, String audienceCode) {
+        List<ChangeView> localized = new ArrayList<>(changes.size());
+        List<GlossaryUse> glossary = new ArrayList<>();
+        List<CurrentTranslation> found = new ArrayList<>();
+        for (ChangeView change : changes) {
+            if (change.neutralSummary() == null || change.contentLanguage() == null) {
+                localized.add(change);
+                continue;
+            }
+            CurrentTranslation current = translationService.current(release.getOrganizationId(),
+                    release.getProjectId(), change.id(), change.contentLanguage(), language,
+                    textsFor(change, audienceCode));
+            found.add(current);
+            glossary.add(current.glossary());
+            localized.add(translated(change, current.texts(), language));
+        }
+        String summary = release.getSummary();
+        if (summary != null && !summary.isBlank()) {
+            CurrentTranslation current = translationService.currentForRelease(release.getOrganizationId(),
+                    release.getProjectId(), release.getId(), summaryLanguage(release), language,
+                    Map.of(RELEASE_SUMMARY, summary));
+            found.add(current);
+            glossary.add(current.glossary());
+            summary = current.texts().get(RELEASE_SUMMARY);
+        }
+        int missingTexts = 0;
+        Set<MissingTranslation> missing = new HashSet<>();
+        Set<MissingTranslation> toSend = new HashSet<>();
+        boolean pending = false;
+        boolean failed = false;
+        for (CurrentTranslation current : found) {
+            missingTexts += current.missing().size();
+            missing.addAll(current.missingTranslations());
+            toSend.addAll(current.toSend());
+            if (!current.complete()) {
+                pending |= current.job() == CurrentTranslation.Job.PENDING;
+                failed |= current.job() == CurrentTranslation.Job.FAILED;
+            }
+        }
+        // A failure needs a person, so it outranks a translation still on its way.
+        NoteTranslation translation = missingTexts == 0 ? NoteTranslation.READY
+                : failed ? NoteTranslation.FAILED : pending ? NoteTranslation.PENDING : NoteTranslation.NONE;
+        return new Current(localized, summary, missingTexts, MissingTranslation.characters(missing),
+                MissingTranslation.characters(toSend), translation, GlossaryUse.combine(glossary));
+    }
+
+    /**
+     * Sends DeepL, through the queue, the texts of one note that {@link #localizeCurrent} found
+     * no answer for: one job per change, or the release for its summary, with only that
+     * subject's texts for this note. A failed job is retried; nothing else is touched.
+     */
+    void translateAgain(Release release, List<ChangeView> changes, String language, String audienceCode) {
+        for (ChangeView change : changes) {
+            if (change.neutralSummary() == null || change.contentLanguage() == null) {
+                continue;
+            }
+            Map<String, String> texts = textsFor(change, audienceCode);
+            if (!translationService.current(release.getOrganizationId(), release.getProjectId(), change.id(),
+                    change.contentLanguage(), language, texts).complete()) {
+                translationService.translateAgain(release.getOrganizationId(), release.getProjectId(), change.id(),
+                        change.contentLanguage(), language, texts);
+            }
+        }
+        String summary = release.getSummary();
+        if (summary != null && !summary.isBlank()) {
+            Map<String, String> texts = Map.of(RELEASE_SUMMARY, summary);
+            if (!translationService.currentForRelease(release.getOrganizationId(), release.getProjectId(),
+                    release.getId(), summaryLanguage(release), language, texts).complete()) {
+                translationService.translateAgainForRelease(release.getOrganizationId(), release.getProjectId(),
+                        release.getId(), summaryLanguage(release), language, texts);
+            }
+        }
+    }
+
+    boolean translates() {
+        return translationService.isEnabled();
+    }
+
+    private String summaryLanguage(Release release) {
+        return outputLanguageService.outputLanguage(release.getOrganizationId()).tag();
+    }
+
     // The texts one audience's note uses: the summary fields, and that audience's own headline
     // and narrative. Another audience's are not this note's, so none of them is looked for.
     private static Map<String, String> textsFor(ChangeView change, String audienceCode) {
@@ -269,5 +359,14 @@ class ReleaseNoteWriter {
      */
     record Published(List<ChangeView> changes, String summary, int missingTexts, int missingCharacters,
                      GlossaryUse glossary) {
+    }
+
+    /**
+     * A published release's changes and summary in one note's language as they translate today:
+     * how many of the note's texts have no answer and how long they are, the characters translating
+     * again would send now, where its jobs stand, and what the answers did with the glossary.
+     */
+    record Current(List<ChangeView> changes, String summary, int missingTexts, int missingCharacters, int characters,
+                   NoteTranslation translation, GlossaryUse glossary) {
     }
 }

@@ -878,13 +878,34 @@ where it first appears; ADRs are linked from the slice they record.
   - the browser suite's stand-in answers Slack and Microsoft Teams, so a correction and a first
     delivery reach them on the suite's stack.
 
+### Correcting a published note, Slice B: translating again
+
+- The second part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  part 3, with no migration:
+  - `GET …/correction-preview?origin=TRANSLATED` renders a published note with each text it uses
+    under today's Project context and glossary, and adds `characters` and `translation` (`NONE`,
+    `PENDING`, `FAILED`, or `READY`); with nothing changed since publication it costs nothing and
+    creates no job;
+  - `POST …/notes/{noteId}/translations` with `{"characters": n}` sends only the missing texts
+    through the queue, one job per subject with only this note's texts, retrying a failed one,
+    and answers `202`; a count that has grown is `409 release_note_translation_grown`;
+  - a finished translation writes nothing to the note; saving the preview records a `TRANSLATED`
+    revision, which claims the glossary only as its answers used it and counts its texts, and a
+    preview with a missing text is `409 release_note_render_incomplete`;
+  - translating again is refused for a note a person wrote, a retired audience, a language the
+    Organization no longer writes (`409 release_note_language_not_written`), and without a
+    translation provider (`409 release_note_translation_unavailable`); no AI request is made;
+  - the correction page offers **Translate again**, says how many texts are missing or waiting,
+    and offers **Send to DeepL** or **Retry the translation** with the characters it costs.
+
 ## In progress
 
 - ADR-0046's Slice B for 1.5.0, as
   [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
-  decides it. Messages and first deliveries are in place (above); translating a published note
-  again, and corrections to GitHub Releases, Confluence, and Notion, each after the dbvault
-  workspace confirms its calls, remain (#88). Zendesk stays out.
+  decides it. Messages, first deliveries, and translating a published note again are in place
+  (above); corrections to GitHub Releases, Confluence, and Notion remain (#88). Zendesk stays
+  out.
 
 ## Planned
 

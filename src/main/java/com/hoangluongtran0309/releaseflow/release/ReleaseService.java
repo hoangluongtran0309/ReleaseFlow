@@ -1166,7 +1166,95 @@ public class ReleaseService {
                 note.getAudienceName(), statuses(release));
         AudienceNoteView latest = noteRevisions.latest(organizationId, note);
         return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
-                localized.missingCharacters(), localized.glossary());
+                localized.missingCharacters(), null, null, localized.glossary());
+    }
+
+    /**
+     * Translates a published note again, as a preview (ADR-0046, amended 2026-12-13): rendered as
+     * {@link #renderAgain} renders it, with each text the note uses read under today's Project
+     * context and the pair's current glossary version. Nothing is stored and no provider is
+     * called; a text with no answer is counted, with what sending it would cost.
+     */
+    @Transactional(readOnly = true)
+    RenderedNote translateAgain(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
+        Release release = find(organizationId, projectId, releaseId);
+        AudienceReleaseNote note = translatableNote(release, noteId);
+        ReleaseNoteWriter.Current localized = noteWriter.localizeCurrent(release, includedChanges(release),
+                note.getLanguage(), note.getAudienceCode());
+        String content = render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
+                note.getFooterTemplateSnapshot(), links(release), note.getAudienceCode(), note.getLanguage(),
+                note.getAudienceName(), statuses(release));
+        AudienceNoteView latest = noteRevisions.latest(organizationId, note);
+        return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
+                localized.missingCharacters(), localized.characters(), localized.translation(), localized.glossary());
+    }
+
+    /**
+     * Sends DeepL, through the queue, the texts of a published note that have no answer under
+     * today's key (ADR-0046, amended 2026-12-13), once the person has seen what that costs: a
+     * count that has grown since is refused with the current one. A finished job writes nothing
+     * to the note; the person translates it again and saves the revision.
+     */
+    @Transactional
+    NoteTranslationView requestTranslation(ReleaseFlowPrincipal person, UUID projectId, UUID releaseId, UUID noteId,
+                                           int characters) {
+        person.requireAdministrator();
+        Release release = lock(person.organizationId(), projectId, releaseId);
+        AudienceReleaseNote note = translatableNote(release, noteId);
+        List<ChangeView> changes = includedChanges(release);
+        ReleaseNoteWriter.Current before = noteWriter.localizeCurrent(release, changes, note.getLanguage(),
+                note.getAudienceCode());
+        if (before.characters() > characters) {
+            throw new ReleaseNoteTranslationGrownException(before.characters());
+        }
+        noteWriter.translateAgain(release, changes, note.getLanguage(), note.getAudienceCode());
+        ReleaseNoteWriter.Current after = noteWriter.localizeCurrent(release, changes, note.getLanguage(),
+                note.getAudienceCode());
+        return new NoteTranslationView(before.characters(), after.missingTexts(), after.translation());
+    }
+
+    // A note that can be translated again: published, its audience active, written by its
+    // template, in a language the Organization still writes, with a provider to translate it.
+    private AudienceReleaseNote translatableNote(Release release, UUID noteId) {
+        UUID organizationId = release.getOrganizationId();
+        AudienceReleaseNote note = noteRepository.findByIdAndReleaseIdAndOrganizationId(noteId, release.getId(),
+                        organizationId)
+                .orElseThrow(ReleaseNoteNotFoundException::new);
+        if (!release.isPublished()) {
+            throw new ReleaseStatusException("error.release_status_conflict.revisionsAfterPublication");
+        }
+        String refusal = translateRefusal(organizationId, note);
+        if (refusal != null) {
+            throw switch (refusal) {
+                case TRANSLATE_RETIRED -> new NoteAudienceRetiredException();
+                case TRANSLATE_MANUAL -> new ReleaseNoteManualException();
+                case TRANSLATE_NOT_WRITTEN -> new ReleaseNoteLanguageNotWrittenException(note.getLanguage());
+                default -> new ReleaseNoteTranslationUnavailableException();
+            };
+        }
+        return note;
+    }
+
+    static final String TRANSLATE_RETIRED = "ui.noteCorrection.renderRetired";
+    static final String TRANSLATE_MANUAL = "ui.noteCorrection.renderManual";
+    static final String TRANSLATE_NOT_WRITTEN = "ui.noteCorrection.translateNotWritten";
+    static final String TRANSLATE_UNAVAILABLE = "ui.noteCorrection.translateUnavailable";
+
+    /**
+     * Why a published note cannot be translated again, as a bundle key, in the order the API
+     * refuses it, or null when it can.
+     */
+    String translateRefusal(UUID organizationId, AudienceReleaseNote note) {
+        if (audienceService.retiredCodes(organizationId).contains(note.getAudienceCode())) {
+            return TRANSLATE_RETIRED;
+        }
+        if (noteRevisions.writtenByPerson(organizationId, note)) {
+            return TRANSLATE_MANUAL;
+        }
+        if (!releaseLanguageService.targetLanguages(organizationId).contains(note.getLanguage())) {
+            return TRANSLATE_NOT_WRITTEN;
+        }
+        return noteWriter.translates() ? null : TRANSLATE_UNAVAILABLE;
     }
 
     /** One revision of a published note, by its number. */

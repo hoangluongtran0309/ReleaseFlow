@@ -1611,6 +1611,29 @@ the hash of the preview a person read, rendered again inside the release's lock.
 `ReleaseAccess.hasNothingFor` treats a note whose latest revision is `MANUAL` as a person's,
 so it is delivered as written.
 
+Translating again (`ReleaseService.translateAgain`, ADR-0046 amended 2026-12-13) renders the
+same way, after refusing, in order, a retired audience, a note a person wrote, a language the
+Organization no longer writes (`409 release_note_language_not_written`), and a deployment
+without a translation provider (`409 release_note_translation_unavailable`).
+`ReleaseNoteWriter.localizeCurrent` asks `TranslationService.current` for each subject's texts
+that the note uses, under today's Project context and the pair's current glossary version: the
+job for exactly those texts when it succeeded, otherwise the cache, read under none as well only
+while the pair's sync of that version failed or is unsupported, each answer repaired with
+`SourceForms`. Each subject reports where its job stands and what translating again would send:
+`textsToSend` when it has no job, `textsToRetry` when its job failed, nothing while one waits.
+Their union, in code points, is the preview's `characters`. `requestTranslation` locks the
+release, refuses a count that has grown (`409 release_note_translation_grown`), and has
+`TranslationService.translateAgain` retry a failed job or ensure one for each subject with a
+missing text, carrying only this note's texts; the worker sends them after commit and caches the
+answers raw under today's key. `onTranslationFinished` ignores a published release, so nothing
+writes the note; a `TRANSLATED` revision is saved only with the preview's hash, translated again
+inside the release's lock with no text missing, and claims the glossary as its answers used it.
+Its locks come in one order: the release row, then the job rows it inserts or restarts (an insert
+takes a key share of its change or release row, below the release as ADR-0048 orders them), then
+the pair's `glossary_syncs` row. It never locks the Organization row, a rule, or `app_users`; a
+worker's claim skips locked rows rather than wait, and `onTranslationFinished` takes no lock for a
+published release, so no cycle forms with the member paths or ADR-0048's order.
+
 ## Security changes and release-wide note structure
 
 ADR-0037 adds a security flag beside breaking and a footer per audience; see

@@ -96,6 +96,9 @@ import com.hoangluongtran0309.releaseflow.release.ReleaseNoteManualException;
 import com.hoangluongtran0309.releaseflow.release.NoteAudienceRetiredException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNotePreviewChangedException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNoteRenderIncompleteException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteLanguageNotWrittenException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteTranslationGrownException;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteTranslationUnavailableException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNoteRenderException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseNotesMissingException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseEditTranslationException;
@@ -459,6 +462,24 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ReleaseNoteRenderIncompleteException.class)
     ResponseEntity<ProblemDetail> releaseNoteRenderIncomplete(ReleaseNoteRenderIncompleteException exception) {
         return localized(HttpStatus.CONFLICT, "release_note_render_incomplete", exception);
+    }
+
+    @ExceptionHandler(ReleaseNoteTranslationGrownException.class)
+    ResponseEntity<ProblemDetail> releaseNoteTranslationGrown(ReleaseNoteTranslationGrownException exception) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, "release_note_translation_grown", messages.of(exception));
+        problem.setProperty("characters", exception.characters());
+        return response(problem);
+    }
+
+    @ExceptionHandler(ReleaseNoteLanguageNotWrittenException.class)
+    ResponseEntity<ProblemDetail> releaseNoteLanguageNotWritten(ReleaseNoteLanguageNotWrittenException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_language_not_written", exception);
+    }
+
+    @ExceptionHandler(ReleaseNoteTranslationUnavailableException.class)
+    ResponseEntity<ProblemDetail> releaseNoteTranslationUnavailable(
+            ReleaseNoteTranslationUnavailableException exception) {
+        return localized(HttpStatus.CONFLICT, "release_note_translation_unavailable", exception);
     }
 
     @ExceptionHandler(ReleaseNoteCorrectionUnchangedException.class)

@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.release;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,11 +13,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /**
- * Corrects a published note by hand (ADR-0046). A correction is a new revision of one
- * audience and language note, with a reason and the person's name as it is now; the note as
- * published stays revision 1, and nothing is delivered until a person asks. Only
- * administrators correct, since a correction changes what people read with no review before
- * it. A retired audience's note is corrected this way too.
+ * Corrects a published note (ADR-0046): by hand, rendered again, or translated again. A
+ * correction is a new revision of one audience and language note, with a reason and the
+ * person's name as it is now; the note as published stays revision 1, and nothing is delivered
+ * until a person asks. Only administrators correct, since a correction changes what people read
+ * with no review before it. A retired audience's note is corrected by hand only.
  */
 @Service
 public class ReleaseNoteCorrectionService {
@@ -60,7 +61,8 @@ public class ReleaseNoteCorrectionService {
         String refusal = audienceService.retiredCodes(organizationId).contains(note.getAudienceCode())
                 ? "ui.noteCorrection.renderRetired"
                 : noteRevisions.writtenByPerson(organizationId, note) ? "ui.noteCorrection.renderManual" : null;
-        return new Draft(release.getVersion(), noteRevisions.latest(organizationId, note), refusal);
+        return new Draft(release.getVersion(), noteRevisions.latest(organizationId, note), refusal,
+                releaseService.translateRefusal(organizationId, note));
     }
 
     /**
@@ -70,14 +72,42 @@ public class ReleaseNoteCorrectionService {
     @Transactional(readOnly = true)
     public CorrectionPreview previewRendered(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
         RenderedNote rendered = releaseService.renderAgain(organizationId, projectId, releaseId, noteId);
-        return new CorrectionPreview(ReleaseNoteRevisionView.Origin.RENDERED, rendered.corrects(), rendered.content(),
-                rendered.previewHash(), rendered.changed(), rendered.missingTexts(), rendered.missingCharacters());
+        return preview(ReleaseNoteRevisionView.Origin.RENDERED, rendered);
     }
 
     /**
-     * Saves a correction as the note's next revision, by hand or rendered again. It must name
-     * the revision that is the latest, and change its text; one rendered again must also be
-     * the text of the preview the person read, with every text the note uses found.
+     * What translating the note again gives now, under today's Project context and glossary
+     * (ADR-0046, amended 2026-12-13), with what sending its missing texts would cost and where
+     * their jobs stand. Every member may read it; nothing is stored and no provider is called.
+     */
+    @Transactional(readOnly = true)
+    public CorrectionPreview previewTranslated(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
+        return preview(ReleaseNoteRevisionView.Origin.TRANSLATED,
+                releaseService.translateAgain(organizationId, projectId, releaseId, noteId));
+    }
+
+    /**
+     * Sends the note's missing texts to DeepL through the queue, at no more than the count the
+     * person was shown. Only an administrator asks, since it spends the Organization's characters.
+     */
+    @Transactional
+    public NoteTranslationView requestTranslation(ReleaseFlowPrincipal person, UUID projectId, UUID releaseId,
+                                                  UUID noteId, NoteTranslationRequest request) {
+        person.requireAdministrator();
+        return releaseService.requestTranslation(person, projectId, releaseId, noteId, request.getCharacters());
+    }
+
+    private static CorrectionPreview preview(ReleaseNoteRevisionView.Origin origin, RenderedNote rendered) {
+        return new CorrectionPreview(origin, rendered.corrects(), rendered.content(), rendered.previewHash(),
+                rendered.changed(), rendered.missingTexts(), rendered.missingCharacters(), rendered.characters(),
+                rendered.translation());
+    }
+
+    /**
+     * Saves a correction as the note's next revision, by hand, rendered again, or translated
+     * again. It must name the revision that is the latest, and change its text; one rendered or
+     * translated again must also be the text of the preview the person read, with every text the
+     * note uses found.
      */
     @Transactional
     public ReleaseNoteRevisionView correct(
@@ -99,9 +129,10 @@ public class ReleaseNoteCorrectionService {
         if (request.getCorrects() != latest.revision()) {
             throw new ReleaseNoteRevisionStaleException(latest.revision());
         }
-        ReleaseNoteRevision revision = request.getOrigin() == ReleaseNoteRevisionView.Origin.RENDERED
-                ? rendered(person, projectId, release, note, latest, request)
-                : manual(person, release, note, latest, request);
+        ReleaseNoteRevision revision = switch (request.getOrigin()) {
+            case RENDERED, TRANSLATED -> rendered(person, projectId, release, note, latest, request);
+            case MANUAL, PUBLISHED -> manual(person, release, note, latest, request);
+        };
         try {
             revisionRepository.saveAndFlush(revision);
         } catch (DataIntegrityViolationException exception) {
@@ -125,7 +156,7 @@ public class ReleaseNoteCorrectionService {
                 request.getReason(), person.userId(), person.displayName(), now());
     }
 
-    // Rendered again inside the lock, so what is saved is what the preview showed, or refused.
+    // Rendered or translated again inside the lock, so what is saved is what the preview showed, or refused.
     private ReleaseNoteRevision rendered(
             ReleaseFlowPrincipal person,
             UUID projectId,
@@ -134,8 +165,10 @@ public class ReleaseNoteCorrectionService {
             AudienceNoteView latest,
             NoteCorrectionRequest request
     ) {
-        RenderedNote rendered = releaseService.renderAgain(person.organizationId(), projectId, release.getId(),
-                note.getId());
+        boolean translated = request.getOrigin() == ReleaseNoteRevisionView.Origin.TRANSLATED;
+        RenderedNote rendered = translated
+                ? releaseService.translateAgain(person.organizationId(), projectId, release.getId(), note.getId())
+                : releaseService.renderAgain(person.organizationId(), projectId, release.getId(), note.getId());
         if (!rendered.previewHash().equals(request.getPreviewHash())) {
             throw new ReleaseNotePreviewChangedException();
         }
@@ -145,7 +178,10 @@ public class ReleaseNoteCorrectionService {
         if (rendered.missingTexts() > 0) {
             throw new ReleaseNoteRenderIncompleteException(rendered.missingTexts());
         }
-        return ReleaseNoteRevision.rendered(note.getId(), release, latest.revision() + 1, rendered.content(),
+        return translated
+                ? ReleaseNoteRevision.translated(note.getId(), release, latest.revision() + 1, rendered.content(),
+                request.getReason(), rendered.glossary(), person.userId(), person.displayName(), now())
+                : ReleaseNoteRevision.rendered(note.getId(), release, latest.revision() + 1, rendered.content(),
                 request.getReason(), rendered.glossary(), person.userId(), person.displayName(), now());
     }
 
@@ -169,7 +205,9 @@ public class ReleaseNoteCorrectionService {
     /**
      * What a correction would save: how its text was made, the revision it corrects, the text,
      * the hash saving sends back, whether it differs from that revision, and how many of the
-     * note's texts had no answer and how long they are, which is what DeepL would be sent.
+     * note's texts had no answer and how long they are. Translated again, it also gives the
+     * characters asking for the translation would send DeepL now, which the request carries, and
+     * where its jobs stand; rendered again, neither appears.
      */
     public record CorrectionPreview(
             ReleaseNoteRevisionView.Origin origin,
@@ -178,15 +216,17 @@ public class ReleaseNoteCorrectionService {
             String previewHash,
             boolean changed,
             int missingTexts,
-            int missingCharacters
+            int missingCharacters,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer characters,
+            @JsonInclude(JsonInclude.Include.NON_NULL) NoteTranslation translation
     ) {
     }
 
     /**
      * A correction's starting point: the release's version, the note as it reads now, and why
-     * it cannot be rendered again, as a bundle key, or null when it can.
+     * it cannot be rendered again, or translated again, each as a bundle key, or null when it can.
      */
-    public record Draft(String version, AudienceNoteView note, String renderRefusal) {
+    public record Draft(String version, AudienceNoteView note, String renderRefusal, String translateRefusal) {
 
         public boolean renderable() {
             return renderRefusal == null;

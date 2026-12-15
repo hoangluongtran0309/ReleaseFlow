@@ -286,6 +286,12 @@ changing behavior.
   retired audience's note is corrected by hand only, and a rendered revision is saved only
   with the hash of the preview a person read. A note whose latest revision a person wrote is
   delivered as written.
+- Translating a published note again reads each text the note uses under today's Project
+  context and glossary, and sends DeepL only the texts with no answer there, through the queue,
+  after an administrator confirmed the characters they cost; a count that grew is refused. It
+  never writes a note, a language the note lacks, or a revision on its own: a finished
+  translation changes nothing until a person saves the preview, and a preview with a missing
+  text is never saved as translated. It makes no AI request.
 - A correction run is started only by a person. Each of its action runs is a correction, naming
   the delivery it replaces, or a first delivery, naming none, decided when the run is created
   and never at run time. A first delivery goes only to an action whose runs for the release were

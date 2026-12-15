@@ -890,11 +890,25 @@ dung được ghi là dựng lại và chỉ nhận đã dùng bảng thuật ng
 chỉnh sửa sẽ biến nó thành một lần sửa tay. Một đoạn văn mà release không được publish cùng bản dịch
 của nó, chẳng hạn một tóm tắt được viết lại sau đó, vẫn chưa được dịch. Bản xem trước đánh dấu từng
 trường thiếu bản dịch và chỉ tính số ký tự của đoạn văn trùng nhau một lần cho mỗi bản dịch.
-Khi còn thiếu bản dịch, bạn có thể sửa note bằng tay. Note do một người viết, trước khi
-publish hay ở một lần
-sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa bằng tay. Một bản dịch cần một câu
-trả lời mới, chẳng hạn một thuật ngữ mà DeepL dịch sai, cũng cần sửa tay: dịch lại một note không nằm
-trong bản phát hành này.
+Khi còn thiếu bản dịch, bạn có thể sửa note bằng tay, hoặc dịch lại nó. Note do một người viết,
+trước khi publish hay ở một lần sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa
+bằng tay.
+
+**Dịch lại** cũng dựng note như vậy, nhưng mỗi đoạn văn note dùng (các trường tóm tắt của thay đổi,
+tóm tắt release, và headline cùng narrative của audience này) được tra theo ngữ cảnh Project và
+bảng thuật ngữ của cặp ngôn ngữ như hiện nay, thay vì như lúc release được publish. Đó là cách một
+thay đổi bảng thuật ngữ hay một ngữ cảnh Project mới tới được một note đã publish. Nếu cả hai không
+đổi từ khi publish, mọi đoạn văn được trả lời từ bộ nhớ đệm: note trở lại đúng như hiện có, và không
+có gì được gửi đi. Nếu có, trang đếm các đoạn văn chưa có câu trả lời và số ký tự gửi chúng sẽ tốn,
+và **Gửi tới DeepL** chỉ gửi những đoạn đó, qua hàng đợi dịch, như các job dịch thông thường: đồng bộ
+bảng thuật ngữ, số lần thử lại có giới hạn, và việc dừng khi gặp `456` đều như lúc duyệt. Trang cho
+biết bao nhiêu đoạn văn đang chờ; hãy bấm **Dịch lại** khi chúng xong. Một lần dịch thất bại đề xuất
+**Thử dịch lại** với số ký tự của riêng nó. Một lần dịch xong không ghi gì vào note: lưu nguyên bản
+xem trước sẽ ghi một bản sửa đổi được dịch lại, chỉ nhận đã dùng bảng thuật ngữ khi mọi bản dịch đứng
+sau nó đã dùng đúng phiên bản nó yêu cầu, và một bản xem trước còn thiếu đoạn văn không thể lưu như
+một lần dịch lại. Một note không bao giờ được dịch sang một ngôn ngữ nó chưa có. Dịch lại bị từ chối
+với note do một người viết, một audience đã ngừng dùng, một ngôn ngữ Organization không còn viết, và
+khi chưa cấu hình nhà cung cấp dịch. Không có yêu cầu AI nào.
 
 Sau khi lưu, bản sửa đổi mới nhất chính là note ở mọi nơi note được đọc mà không nêu số: tab của
 nó, **Sao chép**, **Tải về**, và nội dung một lần chạy automation mới gửi đi. Lưu không gửi gì đi,
@@ -920,7 +934,18 @@ và nhận `201` cùng bản sửa đổi mới. Để dựng lại, client đ�
 người viết bằng `409 release_note_manual` và với một audience đã ngừng dùng bằng
 `409 audience_retired`; lưu một bản xem trước mà việc dựng lại không còn cho ra bị từ chối bằng
 `409 release_note_preview_changed`, và một bản có đoạn văn chưa dịch bằng
-`409 release_note_render_incomplete`. Mọi `origin` khác `RENDERED` ở bản xem trước là
+`409 release_note_render_incomplete`. Để dịch lại, client đọc
+`GET …/correction-preview?origin=TRANSLATED`, lời gọi thêm `characters`, số ký tự gửi các đoạn văn
+còn thiếu sẽ tốn lúc này, và `translation`: `NONE` khi chưa có gì được gửi cho chúng, `PENDING` khi
+một bản dịch đang chờ, `FAILED` khi một bản dịch thất bại, và `READY` khi mọi đoạn văn đã có câu trả
+lời. Client gửi các đoạn văn còn thiếu bằng `POST …/notes/{noteId}/translations` với
+`{"characters": n}`, đúng con số đã thấy, và nhận `202` cùng `characters`, `missingTexts` và
+`translation`; một con số đã tăng kể từ đó bị từ chối bằng `409 release_note_translation_grown` cùng
+`characters` hiện tại, còn một con số nhỏ hơn thì vẫn tiếp tục. Client lưu bản xem trước với
+`{"origin": "TRANSLATED", "corrects", "previewHash", "reason"}`. Dịch lại bị từ chối như dựng lại,
+và còn bị từ chối với một ngôn ngữ Organization không còn viết bằng
+`409 release_note_language_not_written` và khi không có nhà cung cấp dịch bằng
+`409 release_note_translation_unavailable`. Mọi `origin` khác ở bản xem trước là
 `400 release_note_correction_origin_invalid`. Một bản sửa đổi không còn là mới nhất bị từ chối với
 `409 release_note_revision_stale`, nội dung giống hệt bản mới nhất với
 `409 release_note_correction_unchanged`, note của một release chưa publish với

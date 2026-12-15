@@ -273,7 +273,7 @@ public class ReleaseApiController {
         return releaseService.noteRevision(principal.organizationId(), projectId, releaseId, noteId, revision);
     }
 
-    // ADR-0046: what rendering the note again gives now. Translating again is #88's.
+    // ADR-0046: what rendering, or translating, the note again gives now.
     @GetMapping("/releases/{releaseId}/notes/{noteId}/correction-preview")
     ReleaseNoteCorrectionService.CorrectionPreview correctionPreview(
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,
@@ -282,13 +282,29 @@ public class ReleaseApiController {
             @PathVariable UUID noteId,
             @RequestParam String origin
     ) {
-        if (!ReleaseNoteRevisionView.Origin.RENDERED.name().equals(origin)) {
-            throw new InvalidCorrectionOriginException();
+        if (ReleaseNoteRevisionView.Origin.RENDERED.name().equals(origin)) {
+            return correctionService.previewRendered(principal.organizationId(), projectId, releaseId, noteId);
         }
-        return correctionService.previewRendered(principal.organizationId(), projectId, releaseId, noteId);
+        if (ReleaseNoteRevisionView.Origin.TRANSLATED.name().equals(origin)) {
+            return correctionService.previewTranslated(principal.organizationId(), projectId, releaseId, noteId);
+        }
+        throw new InvalidCorrectionOriginException();
     }
 
-    // ADR-0046: an administrator corrects a published note, by hand or rendered again.
+    // ADR-0046, amended 2026-12-13: an administrator sends a published note's missing texts to DeepL.
+    @PostMapping("/releases/{releaseId}/notes/{noteId}/translations")
+    ResponseEntity<NoteTranslationView> translateNote(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId,
+            @PathVariable UUID noteId,
+            @Valid @RequestBody NoteTranslationRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(correctionService.requestTranslation(principal, projectId, releaseId, noteId, request));
+    }
+
+    // ADR-0046: an administrator corrects a published note, by hand, rendered again, or translated again.
     @PostMapping("/releases/{releaseId}/notes/{noteId}/revisions")
     ResponseEntity<ReleaseNoteRevisionView> correctNote(
             @AuthenticationPrincipal ReleaseFlowPrincipal principal,

@@ -253,6 +253,150 @@ public class TranslationService {
                 texts);
     }
 
+    /**
+     * A change's texts as they translate today, for translating a published note again
+     * (ADR-0046, amended 2026-12-13): under the Project's context and the pair's glossary
+     * version as they are now. Nothing is written and no provider is called.
+     */
+    @Transactional(readOnly = true)
+    public CurrentTranslation current(
+            UUID organizationId,
+            UUID projectId,
+            UUID changeId,
+            String sourceLanguage,
+            String targetLanguage,
+            Map<String, String> texts
+    ) {
+        return current(new Subject(organizationId, projectId, changeId, null), sourceLanguage, targetLanguage, texts);
+    }
+
+    /** {@link #current} for a release's own texts, its summary. */
+    @Transactional(readOnly = true)
+    public CurrentTranslation currentForRelease(
+            UUID organizationId,
+            UUID projectId,
+            UUID releaseId,
+            String sourceLanguage,
+            String targetLanguage,
+            Map<String, String> texts
+    ) {
+        return current(new Subject(organizationId, projectId, null, releaseId), sourceLanguage, targetLanguage, texts);
+    }
+
+    /**
+     * Translates these texts again as {@link #current} found them: a failed job is retried, as a
+     * person's retry is, and otherwise the job for them is ensured. Only the database is touched;
+     * the worker sends the texts after commit.
+     */
+    @Transactional
+    public TranslationState translateAgain(
+            UUID organizationId,
+            UUID projectId,
+            UUID changeId,
+            String sourceLanguage,
+            String targetLanguage,
+            Map<String, String> texts
+    ) {
+        return translateAgain(new Subject(organizationId, projectId, changeId, null), sourceLanguage, targetLanguage,
+                texts);
+    }
+
+    /** {@link #translateAgain} for a release's own texts, its summary. */
+    @Transactional
+    public TranslationState translateAgainForRelease(
+            UUID organizationId,
+            UUID projectId,
+            UUID releaseId,
+            String sourceLanguage,
+            String targetLanguage,
+            Map<String, String> texts
+    ) {
+        return translateAgain(new Subject(organizationId, projectId, null, releaseId), sourceLanguage, targetLanguage,
+                texts);
+    }
+
+    private CurrentTranslation current(Subject subject, String sourceLanguage, String targetLanguage,
+                                       Map<String, String> texts) {
+        Map<String, String> input = TranslationTexts.nonBlank(texts);
+        if (input.isEmpty() || TranslationTexts.sameLanguage(sourceLanguage, targetLanguage)) {
+            return new CurrentTranslation(texts, Set.of(), Set.of(), Set.of(), CurrentTranslation.Job.NONE,
+                    GlossaryUse.NONE);
+        }
+        String context = projectService.context(subject.organizationId(), subject.projectId());
+        String version = glossaryVersion(subject.organizationId(), sourceLanguage, targetLanguage);
+        Optional<TranslationJob> job = find(subject, targetLanguage,
+                TranslationTexts.inputHash(sourceLanguage, input, context, version));
+        if (job.isPresent() && job.get().getStatus() == TranslationJob.Status.SUCCEEDED) {
+            // The job made for exactly these texts says what it did with the glossary.
+            Map<String, String> merged = new LinkedHashMap<>(texts);
+            Map<String, String> output = job.get().state().texts();
+            input.forEach((key, source) ->
+                    merged.put(key, SourceForms.restore(source, output.getOrDefault(key, source))));
+            return new CurrentTranslation(merged, Set.of(), Set.of(), Set.of(), CurrentTranslation.Job.SUCCEEDED,
+                    job.get().glossaryUse());
+        }
+        Optional<GlossarySync> stopped = stoppedSync(subject.organizationId(), sourceLanguage, targetLanguage, version);
+        var answers = cacheRepository.answers(subject.organizationId(), sourceLanguage, targetLanguage, input.values(),
+                context, version, stopped.isPresent());
+        Map<String, String> merged = new LinkedHashMap<>(texts);
+        Set<String> missing = new LinkedHashSet<>();
+        int without = 0;
+        for (Map.Entry<String, String> text : input.entrySet()) {
+            String answer = answers.texts().get(text.getValue());
+            if (answer == null) {
+                missing.add(text.getKey());
+                continue;
+            }
+            merged.put(text.getKey(), SourceForms.restore(text.getValue(), answer));
+            if (answers.withoutGlossary().contains(text.getValue())) {
+                without++;
+            }
+        }
+        CurrentTranslation.Job state = job.map(found -> found.getStatus() == TranslationJob.Status.FAILED
+                ? CurrentTranslation.Job.FAILED : CurrentTranslation.Job.PENDING).orElse(CurrentTranslation.Job.NONE);
+        Set<MissingTranslation> toSend = missing.isEmpty() ? Set.of() : switch (state) {
+            case NONE -> textsToSend(subject, sourceLanguage, targetLanguage, texts);
+            case FAILED -> textsToRetry(subject, sourceLanguage, targetLanguage, texts);
+            case PENDING, SUCCEEDED -> Set.of();
+        };
+        return new CurrentTranslation(merged, missing, MissingTranslation.find(input, answers.texts(), sourceLanguage,
+                targetLanguage, context, version), toSend, state,
+                cachedGlossary(version, stopped, input.size(), without));
+    }
+
+    // Answers cached under the version used it; those found under none only where the sync stopped.
+    private static GlossaryUse cachedGlossary(String version, Optional<GlossarySync> stopped, int texts, int without) {
+        if (version.isEmpty()) {
+            return GlossaryUse.NONE;
+        }
+        if (without == 0) {
+            return new GlossaryUse(GlossaryUse.Status.APPLIED, null, texts, 0);
+        }
+        String reason = stopped.map(GlossarySync::getStatus).filter(GlossarySync.Status.UNSUPPORTED::equals).isPresent()
+                ? GlossaryUse.UNSUPPORTED : GlossaryUse.SYNC_FAILED;
+        return new GlossaryUse(GlossaryUse.Status.NOT_APPLIED, reason, texts, without);
+    }
+
+    private TranslationState translateAgain(Subject subject, String sourceLanguage, String targetLanguage,
+                                            Map<String, String> texts) {
+        return current(subject, sourceLanguage, targetLanguage, texts).job() == CurrentTranslation.Job.FAILED
+                ? retry(subject, sourceLanguage, targetLanguage, texts)
+                : ensure(subject, sourceLanguage, targetLanguage, texts);
+    }
+
+    // A failed or unsupported sync of this version stays so until a person retries.
+    private Optional<GlossarySync> stoppedSync(UUID organizationId, String sourceLanguage, String targetLanguage,
+                                               String version) {
+        if (version.isEmpty()) {
+            return Optional.empty();
+        }
+        return syncRepository.findById(new GlossarySync.Key(organizationId, TranslationTexts.primary(sourceLanguage),
+                        TranslationTexts.primary(targetLanguage)))
+                .filter(sync -> sync.getWantedVersion().equals(version))
+                .filter(sync -> sync.getStatus() == GlossarySync.Status.FAILED
+                        || sync.getStatus() == GlossarySync.Status.UNSUPPORTED);
+    }
+
     private Set<MissingTranslation> textsToRetry(Subject subject, String sourceLanguage, String targetLanguage,
                                                  Map<String, String> texts) {
         Map<String, String> input = TranslationTexts.nonBlank(texts);
@@ -286,11 +430,7 @@ public class TranslationService {
         if (find(subject, targetLanguage, TranslationTexts.inputHash(sourceLanguage, input, context, version)).isPresent()) {
             return Set.of();
         }
-        // A failed or unsupported sync of this version stays so until a person retries.
-        boolean withoutGlossary = !version.isEmpty() && syncRepository.findById(new GlossarySync.Key(
-                        subject.organizationId(), TranslationTexts.primary(sourceLanguage), TranslationTexts.primary(targetLanguage)))
-                .filter(sync -> sync.getWantedVersion().equals(version))
-                .filter(sync -> sync.getStatus() == GlossarySync.Status.FAILED || sync.getStatus() == GlossarySync.Status.UNSUPPORTED)
+        boolean withoutGlossary = stoppedSync(subject.organizationId(), sourceLanguage, targetLanguage, version)
                 .isPresent();
         var answers = cacheRepository.answers(subject.organizationId(), sourceLanguage, targetLanguage, input.values(),
                 context, version, withoutGlossary);
