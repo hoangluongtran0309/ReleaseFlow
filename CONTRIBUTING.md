@@ -335,11 +335,15 @@ them weekly).
   command only, so the log shows the download and why it failed. CI's browser suite
   and the Container job build the image with Docker Buildx and GitHub's layer cache
   (scope `releaseflow-image`, shared by both), so the build stage reaches Maven Central
-  only when the POM or the wrapper changes or the cache is evicted; the suite then
-  starts the stack with `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright
-  run Compose with `--no-build`. A release builds its image without that cache, with
-  the retry. CI's Maven verification keeps its local repository under a key of its own
-  (`maven-verify-`), starts a changed POM from the latest one, and saves it only when
+  only when the POM or the wrapper changes or the cache is evicted. That layer is filled by
+  the build's own `package` lifecycle on the POM alone, never by `dependency:go-offline`,
+  which sometimes stores a different version than the build uses (#188), and it installs
+  Node too; the package step then runs `--offline`, so an artifact the layer lacks fails
+  the build instead of reaching Maven Central. The suite then starts the stack with
+  `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright run Compose with
+  `--no-build`. A release builds its image without that cache, with the retry. CI's Maven
+  verification keeps its local repository under a key of its own (`maven-verify-`),
+  starts a changed POM from the latest one, and saves it only when
   the job succeeds, so it asks Maven Central only for what changed. `.mvn/maven.config`
   makes every Maven run (CI, the image's build stage, a release, and a local build) retry
   a `429`, `502`, `503`, or `504` up to six times, waiting the server's `Retry-After` or
