@@ -206,6 +206,9 @@ public class SecurityConfiguration {
                         // and approval before it (ADR-0046).
                         .requestMatchers(HttpMethod.POST, "/api/projects/*/releases/*/notes/*/revisions")
                         .hasRole("ADMIN")
+                        // Translating a note again spends the Organization's DeepL characters.
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/releases/*/notes/*/translations")
+                        .hasRole("ADMIN")
                         .requestMatchers("/projects/*/releases/*/notes/*/correct")
                         .hasRole("ADMIN")
                         // An automation rule delivers release notes outside ReleaseFlow and holds

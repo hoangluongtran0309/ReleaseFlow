@@ -204,6 +204,7 @@ phản hồi khác trả về một thay đổi thì không có `reviews`.
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | quản trị viên |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | thành viên |
+| `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations` | quản trị viên |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | thành viên |
 | `GET /api/projects/{projectId}/release-assignments` | thành viên |
 | `GET /api/audiences`, `POST /api/audiences` | quản trị viên |
@@ -274,7 +275,11 @@ một release chưa publish không có bản sửa đổi (`409 release_status_c
 note không có là `404 release_note_not_found`. Quản trị viên sửa một note bằng `POST …/revisions`
 với `{"corrects", "content", "reason"}`, hoặc dựng lại nó từ
 `GET …/correction-preview?origin=RENDERED` rồi lưu `{"origin": "RENDERED", "corrects",
-"previewHash", "reason"}`, và bản tải về nhận `?revision={n}`; xem
+"previewHash", "reason"}`, và bản tải về nhận `?revision={n}`. Để dịch lại note theo ngữ cảnh
+Project và bảng thuật ngữ hiện nay, quản trị viên đọc `?origin=TRANSLATED`, lời gọi thêm `characters`
+và `translation` (`NONE`, `PENDING`, `FAILED` hoặc `READY`), gửi các đoạn văn còn thiếu bằng
+`POST …/notes/{noteId}/translations` với `{"characters": n}` (`202`), rồi lưu
+`{"origin": "TRANSLATED", …}`; xem
 [Sửa một release note đã publish](release-notes.md#correcting-a-published-note).
 
 ### Automation — [Automation](automation.md) {#automation--automation}
@@ -354,5 +359,5 @@ trước là `public, max-age=86400, immutable` với `X-Robots-Tag: noindex`. X
 | Bảng thuật ngữ | `409` | `glossary_term_taken`, `glossary_limit` |
 | Release | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
 | Release | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete` |
+| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable` |
 | Automation | `400`, `404`, `409` | Xem [Automation](automation.md#rest) |

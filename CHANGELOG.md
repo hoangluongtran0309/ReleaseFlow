@@ -31,6 +31,14 @@ section into the version's entry, and the GitHub release is written from it.
   as at publication with no reason shown. The run history says "First delivery of revision 3"
   or "Correction: revision 3, replaces revision 1"
   ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135)).
+- A published note can be translated again, so a glossary change or a new Project context
+  reaches it. **Translate again** on the correction page reads each text the note uses under
+  today's context and glossary: with neither changed it costs nothing; otherwise the page counts
+  the missing texts and their characters, and **Send to DeepL** sends only those through the
+  translation queue, at the count shown. Once they are done, the preview is saved as a revision
+  translated again. The API adds `?origin=TRANSLATED` to the correction preview, with
+  `characters` and `translation`, and `POST …/notes/{noteId}/translations`
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
 
 ### Changed
 

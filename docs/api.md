@@ -206,6 +206,7 @@ apply to a review's origin are `null`. Other responses that return a change leav
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | admin |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | member |
+| `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations` | admin |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | member |
 | `GET /api/projects/{projectId}/release-assignments` | member |
 | `GET /api/audiences`, `POST /api/audiences` | admin |
@@ -272,7 +273,11 @@ a release that is not published yet has no revisions (`409 release_status_confli
 number the note does not have is `404 release_note_not_found`. An administrator corrects a
 note with `POST …/revisions` and `{"corrects", "content", "reason"}`, or renders it again from
 `GET …/correction-preview?origin=RENDERED` and saves `{"origin": "RENDERED", "corrects",
-"previewHash", "reason"}`, and the download takes `?revision={n}`; see [Correcting a published note](release-notes.md#correcting-a-published-note).
+"previewHash", "reason"}`, and the download takes `?revision={n}`. To translate it again under
+today's Project context and glossary, it reads `?origin=TRANSLATED`, which adds `characters` and
+`translation` (`NONE`, `PENDING`, `FAILED`, or `READY`), sends the missing texts with
+`POST …/notes/{noteId}/translations` and `{"characters": n}` (`202`), and saves
+`{"origin": "TRANSLATED", …}`; see [Correcting a published note](release-notes.md#correcting-a-published-note).
 
 ### Automation — [Automation](automation.md)
 
@@ -351,5 +356,5 @@ an earlier revision is `public, max-age=86400, immutable` with `X-Robots-Tag: no
 | Glossary | `409` | `glossary_term_taken`, `glossary_limit` |
 | Releases | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
 | Releases | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete` |
+| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable` |
 | Automation | `400`, `404`, `409` | See [Automation](automation.md#rest) |

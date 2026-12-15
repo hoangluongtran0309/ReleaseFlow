@@ -932,10 +932,26 @@ recorded as rendered again and claims the glossary only as those translations us
 edit makes it a correction by hand. A text whose translation the release was not published
 with, such as a summary rewritten since, stays untranslated. The preview marks each missing
 field and counts the characters of each distinct missing text once per translation. A note
-with missing translations can be corrected by hand. A note a person wrote, before publication or
-in a later correction, and a retired audience's note, are corrected by hand only. A
-translation that needs a new answer, such as a glossary term DeepL got wrong, needs a hand
-too: translating a note again is not part of this release.
+with missing translations can be corrected by hand, or translated again. A note a person
+wrote, before publication or in a later correction, and a retired audience's note, are
+corrected by hand only.
+
+**Translate again** is the same rendering, with each text the note uses (the changes' summary
+fields, the release summary, and this audience's headlines and narratives) looked up under the
+Project context and the language pair's glossary as they are today, instead of as the release
+was published with them. It is how a glossary change or a new Project context reaches a
+published note. With neither changed since publication, every text is answered from the cache:
+the note comes back as it is, and nothing is sent. Otherwise the page counts the texts with no
+answer and the characters sending them costs, and **Send to DeepL** sends only those, through
+the translation queue, as ordinary translation jobs: the glossary sync, bounded retries, and a
+`456` stop are as at approval. The page says how many texts are waiting; choose **Translate
+again** once they are done. A failed translation offers **Retry the translation** with its own
+count. A finished translation writes nothing to the note: saving the preview unchanged records
+a revision translated again, which claims the glossary only when every translation behind it
+used the version it asked for, and a preview with a missing text cannot be saved as translated
+again. A note is never translated into a language it does not already have. Translating again
+is refused for a note a person wrote, a retired audience, a language the Organization no longer
+writes, and when no translation provider is configured. No AI request is made.
 
 Once saved, the latest revision is the note wherever a note is read without a number: its
 tab, **Copy**, **Download**, and what a new automation run delivers. Saving delivers
@@ -961,7 +977,18 @@ corrected, and get `201` with the new revision. To render again, they read
 a note a person wrote with `409 release_note_manual` and for a retired audience with
 `409 audience_retired`; saving a preview that rendering no longer gives with
 `409 release_note_preview_changed`, and one with untranslated texts with
-`409 release_note_render_incomplete`. Any `origin` but `RENDERED` in the preview is
+`409 release_note_render_incomplete`. To translate again, they read
+`GET …/correction-preview?origin=TRANSLATED`, which adds `characters`, what sending the missing
+texts costs now, and `translation`: `NONE` when nothing has been sent for them, `PENDING` while
+a translation waits, `FAILED` when one failed, and `READY` when every text has an answer. They
+send the missing texts with `POST …/notes/{noteId}/translations` and `{"characters": n}`, the
+count they were shown, and get `202` with `characters`, `missingTexts`, and `translation`; a
+count that has grown since is refused with `409 release_note_translation_grown` and the current
+`characters`, and a smaller one goes ahead. They save the preview with
+`{"origin": "TRANSLATED", "corrects", "previewHash", "reason"}`. Translating again is refused
+like rendering again, and also for a language the Organization no longer writes with
+`409 release_note_language_not_written` and without a translation provider with
+`409 release_note_translation_unavailable`. Any other `origin` in the preview is
 `400 release_note_correction_origin_invalid`. A revision that is no longer the latest is
 refused with `409 release_note_revision_stale`, text identical to the latest with
 `409 release_note_correction_unchanged`, a note of a release that is not published with

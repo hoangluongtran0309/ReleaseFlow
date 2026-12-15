@@ -8,9 +8,9 @@ import jakarta.validation.constraints.Size;
 
 /**
  * A correction of a published note (ADR-0046): the revision it corrects, how its text was
- * made, and why. A correction by hand sends its Markdown; one rendered again sends the hash
- * of the preview a person read instead, and the text is rendered again when it is saved.
- * The reason is published wherever the correction is.
+ * made, and why. A correction by hand sends its Markdown; one rendered or translated again
+ * sends the hash of the preview a person read instead, and the text is made again when it is
+ * saved. The reason is published wherever the correction is.
  */
 public class NoteCorrectionRequest {
 
@@ -55,10 +55,11 @@ public class NoteCorrectionRequest {
         this.previewHash = previewHash;
     }
 
-    /** A correction is written by hand or rendered again; translating again is not offered here. */
+
+    /** A correction is written by hand, rendered again, or translated again; revision 1 alone is published. */
     @AssertTrue(message = "{validation.noteCorrection.originUnsupported}")
     public boolean isOriginOffered() {
-        return origin == ReleaseNoteRevisionView.Origin.MANUAL || origin == ReleaseNoteRevisionView.Origin.RENDERED;
+        return origin != ReleaseNoteRevisionView.Origin.PUBLISHED;
     }
 
     /** A correction by hand has its text. */
@@ -67,10 +68,10 @@ public class NoteCorrectionRequest {
         return origin != ReleaseNoteRevisionView.Origin.MANUAL || (content != null && !content.isBlank());
     }
 
-    /** A correction rendered again names the preview a person read. */
+    /** A correction rendered or translated again names the preview a person read. */
     @AssertTrue(message = "{validation.noteCorrection.previewRequired}")
     public boolean isPreviewNamed() {
-        return origin != ReleaseNoteRevisionView.Origin.RENDERED || (previewHash != null && !previewHash.isBlank());
+        return origin == ReleaseNoteRevisionView.Origin.MANUAL || (previewHash != null && !previewHash.isBlank());
     }
 
     public String getContent() {

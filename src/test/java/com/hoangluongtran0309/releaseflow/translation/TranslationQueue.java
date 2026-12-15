@@ -24,6 +24,17 @@ public final class TranslationQueue {
         } while (worker.processOne());
     }
 
+    /**
+     * Offers the translation worker one due job and nothing else, so a test can show what it
+     * does while a glossary sync has not run yet.
+     *
+     * @return whether a job was claimed
+     */
+    public static boolean translateOne(ApplicationContext context, JdbcTemplate jdbcTemplate) {
+        makeDue(jdbcTemplate);
+        return context.getBean(TranslationWorker.class).processOne();
+    }
+
     private static void makeDue(JdbcTemplate jdbcTemplate) {
         jdbcTemplate.update("UPDATE glossary_syncs SET next_attempt_at = now() - interval '1 second' WHERE status = 'PENDING'");
         jdbcTemplate.update("UPDATE translation_jobs SET next_attempt_at = now() - interval '1 second' WHERE status = 'PENDING'");

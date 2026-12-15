@@ -103,6 +103,27 @@ class ReleaseNoteRevision {
         return written;
     }
 
+    /**
+     * A correction translated again: the text today's writer gives from the answers under today's
+     * Project context and glossary version, claiming the glossary only as those answers used it.
+     */
+    static ReleaseNoteRevision translated(
+            UUID noteId,
+            Release release,
+            int revision,
+            String content,
+            String reason,
+            GlossaryUse glossary,
+            UUID authorId,
+            String authorName,
+            Instant createdAt
+    ) {
+        ReleaseNoteRevision written = rendered(noteId, release, revision, content, reason, glossary, authorId,
+                authorName, createdAt);
+        written.origin = ReleaseNoteRevisionView.Origin.TRANSLATED;
+        return written;
+    }
+
     /** A correction a person wrote by hand: it claims no glossary, as an edit does not. */
     static ReleaseNoteRevision manual(
             UUID noteId,

@@ -129,7 +129,7 @@ class NoteRenderAgainIntegrationTest extends AutomationIntegrationTestBase {
     }
 
     @Test
-    void offersRenderingAgainOnlyForAPublishedNoteAndRefusesAnyOtherOrigin() throws Exception {
+    void offersRenderingAgainOnlyForAPublishedNoteAndTranslatingAgainOnlyWithAProvider() throws Exception {
         Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
         UUID projectId = createProject(owner);
         UUID releaseId = publishedRelease(owner, projectId, "1.4.0");
@@ -137,13 +137,27 @@ class NoteRenderAgainIntegrationTest extends AutomationIntegrationTestBase {
         UUID noteId = noteId(owner.session(), projectId, releaseId, "operator");
 
         mockMvc.perform(get("/api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview",
-                        projectId, releaseId, noteId).session(owner.session()).param("origin", "TRANSLATED"))
+                        projectId, releaseId, noteId).session(owner.session()).param("origin", "PUBLISHED"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("release_note_correction_origin_invalid"));
         correctWith(owner.session(), projectId, releaseId, noteId,
-                "{\"origin\":\"TRANSLATED\",\"corrects\":1,\"previewHash\":\"x\",\"reason\":\"Glossary.\"}")
+                "{\"origin\":\"PUBLISHED\",\"corrects\":1,\"content\":\"# 1.4.0\\n\",\"reason\":\"Again.\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("validation_failed"));
+        // Without a translation provider a note is never translated again (ADR-0046, amended 2026-12-13).
+        mockMvc.perform(get("/api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview",
+                        projectId, releaseId, noteId).session(owner.session()).param("origin", "TRANSLATED"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("release_note_translation_unavailable"));
+        correctWith(owner.session(), projectId, releaseId, noteId,
+                "{\"origin\":\"TRANSLATED\",\"corrects\":1,\"previewHash\":\"x\",\"reason\":\"Glossary.\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("release_note_translation_unavailable"));
+        mockMvc.perform(post("/api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations",
+                        projectId, releaseId, noteId).session(owner.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"characters\":0}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("release_note_translation_unavailable"));
         correctWith(owner.session(), projectId, releaseId, noteId,
                 "{\"origin\":\"RENDERED\",\"corrects\":1,\"reason\":\"No preview.\"}")
                 .andExpect(status().isBadRequest())
