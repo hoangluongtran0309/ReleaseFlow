@@ -9,8 +9,7 @@
 FROM eclipse-temurin:21-jdk@sha256:928e6025be4491872ec701d072bf7a0699a91555b7a346b02b54f3729d832bea AS build
 WORKDIR /app
 
-# Resolve Maven dependencies before copying sources so source-only changes
-# reuse this layer.
+# Fill the local repository before copying sources so source-only changes reuse this layer.
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 # mvnw downloads maven-wrapper.jar, then Maven, from Maven Central and tries each once, so
@@ -30,16 +29,29 @@ RUN chmod +x mvnw \
       sleep "$pause"; \
       attempt=$((attempt + 1)); \
     done \
- && ./mvnw -B --no-transfer-progress dependency:go-offline
+ && ./mvnw -B --no-transfer-progress -Prelease -DskipTests \
+      -Dskip.npm -Dspring-boot.repackage.skip=true \
+      clean package \
+ && rm -rf target
+# The repository is filled by the build's own lifecycle, on the POM alone, never by
+# dependency:go-offline: that resolves versions its own way and sometimes keeps a jar the
+# build does not use in place of one it does (annotations 17.0.0 for 13.0, #188). Maven loads
+# every plugin the build runs, skipped or not, so nothing the package step needs is missing.
+# Node is installed here too, into node/, which .dockerignore keeps out of the context; npm
+# needs package.json, so npm ci and the Tailwind build wait for the sources. Nothing compiles
+# and nothing is repackaged, and target/ goes, so this layer holds only the repository and Node.
 
 # frontend-maven-plugin runs the Tailwind build during `package`. The licence and
 # notice are copied into the JAR's META-INF, so the build needs them here too.
 COPY package.json package-lock.json postcss.config.cjs LICENSE NOTICE ./
 COPY src/ src/
 # The Release workflow passes the version from its tag; any other build keeps the POM's
-# default. The JAR records it in its manifest.
+# default. The JAR records it in its manifest. --offline: everything Maven needs is in the layer
+# above, and an artifact it lacks fails the build here rather than reaching Maven Central.
+# frontend-maven-plugin does not read Maven's offline flag: it finds Node installed above, and
+# npm ci fetches from the npm registry.
 ARG RELEASEFLOW_VERSION=0.0.0-SNAPSHOT
-RUN ./mvnw -B --no-transfer-progress clean package -DskipTests -Prelease \
+RUN ./mvnw -B --no-transfer-progress --offline clean package -DskipTests -Prelease \
     -Drevision="${RELEASEFLOW_VERSION}"
 
 # ---- Runtime stage ----------------------------------------------------------
