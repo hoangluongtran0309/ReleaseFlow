@@ -291,8 +291,11 @@ Merges into `main` represent a reviewed release decision.
 | `Release` | a `v<version>` tag | See [Releasing](#releasing) |
 
 Dependabot proposes weekly updates to `develop`, except a new major version of the Java
-runtime image or of PostgreSQL, which is a decision of its own. The pinned tools in `scripts/ci/`
-verify their checksums, so the scans can be reproduced locally, for example:
+runtime image or of PostgreSQL, which is a decision of its own, and the Maven wrapper's Maven
+and the wrapper itself, which are changed by hand as below: updating them, Dependabot commits
+`maven-wrapper.jar` and rewrites `mvnw.cmd`. CI's Maven verification fails on a committed
+`maven-wrapper.jar`. The pinned tools in `scripts/ci/` verify their checksums, so the scans can
+be reproduced locally, for example:
 
 ```bash
 ./scripts/ci/install-gitleaks.sh "$HOME/.local/bin"
