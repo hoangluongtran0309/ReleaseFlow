@@ -164,6 +164,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # mvnw downloads maven-wrapper.jar and checks it against wrapperSha256Sum; a committed
+      # jar is a binary nobody reviews, and the wrapper plugin commits one when it updates.
+      - name: Refuse a committed Maven wrapper jar
+        run: |
+          if git ls-files --error-unmatch .mvn/wrapper/maven-wrapper.jar >/dev/null 2>&1; then
+            echo "::error file=.mvn/wrapper/maven-wrapper.jar::maven-wrapper.jar is committed; remove it with git rm --cached. mvnw downloads it and checks wrapperSha256Sum."
+            exit 1
+          fi
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
