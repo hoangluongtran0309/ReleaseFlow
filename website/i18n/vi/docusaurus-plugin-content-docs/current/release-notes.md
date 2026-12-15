@@ -898,15 +898,18 @@ bằng tay.
 tóm tắt release, và headline cùng narrative của audience này) được tra theo ngữ cảnh Project và
 bảng thuật ngữ của cặp ngôn ngữ như hiện nay, thay vì như lúc release được publish. Đó là cách một
 thay đổi bảng thuật ngữ hay một ngữ cảnh Project mới tới được một note đã publish. Nếu cả hai không
-đổi từ khi publish, mọi đoạn văn được trả lời từ bộ nhớ đệm: note trở lại đúng như hiện có, và không
-có gì được gửi đi. Nếu có, trang đếm các đoạn văn chưa có câu trả lời và số ký tự gửi chúng sẽ tốn,
+đổi từ khi publish, mọi đoạn văn được trả lời từ bộ nhớ đệm và không có gì được gửi đi, nhưng note
+trở lại như **Dựng lại** cho ra, không phải như lúc được lưu: các sửa chữa của ADR-0040 vẫn được áp
+dụng, nên nội dung có thể khác bản đã publish, chẳng hạn ở chữ hoa chữ thường của một định danh. Nếu
+có, trang đếm các đoạn văn chưa có câu trả lời và số ký tự gửi chúng sẽ tốn,
 và **Gửi tới DeepL** chỉ gửi những đoạn đó, qua hàng đợi dịch, như các job dịch thông thường: đồng bộ
 bảng thuật ngữ, số lần thử lại có giới hạn, và việc dừng khi gặp `456` đều như lúc duyệt. Trang cho
 biết bao nhiêu đoạn văn đang chờ; hãy bấm **Dịch lại** khi chúng xong. Một lần dịch thất bại đề xuất
 **Thử dịch lại** với số ký tự của riêng nó. Một lần dịch xong không ghi gì vào note: lưu nguyên bản
 xem trước sẽ ghi một bản sửa đổi được dịch lại, chỉ nhận đã dùng bảng thuật ngữ khi mọi bản dịch đứng
 sau nó đã dùng đúng phiên bản nó yêu cầu, và một bản xem trước còn thiếu đoạn văn không thể lưu như
-một lần dịch lại. Một note không bao giờ được dịch sang một ngôn ngữ nó chưa có. Dịch lại bị từ chối
+một lần dịch lại: trang không đề xuất lưu nó, dù dựng lại hay dịch lại, cho tới khi nó được sửa bằng
+tay. Một note không bao giờ được dịch sang một ngôn ngữ nó chưa có. Dịch lại bị từ chối
 với note do một người viết, một audience đã ngừng dùng, một ngôn ngữ Organization không còn viết, và
 khi chưa cấu hình nhà cung cấp dịch. Không có yêu cầu AI nào.
 

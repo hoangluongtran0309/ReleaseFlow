@@ -34,6 +34,8 @@
                 <input type="hidden" name="rendered" th:value="${rendered}">
                 <input type="hidden" name="renderedForm" th:value="${renderedForm}">
                 <input type="hidden" name="renderedOrigin" th:value="${renderedOrigin}">
+                <input type="hidden" name="missingTexts" th:if="${missingTexts != null}" th:value="${missingTexts}">
+                <input type="hidden" name="translation" th:if="${translation != null}" th:value="${translation.name()}">
             </th:block>
             <!--/* ADR-0046: rendering again uses today's writer and the answers the note was
                    published with, and calls no provider. A person's edit of it is theirs. */-->
@@ -98,7 +100,8 @@
                 <button type="submit" name="intent" value="preview" class="btn"
                         th:classappend="${difference == null or !changed} ? 'btn-primary'"
                         th:text="#{ui.noteCorrection.preview}">Show the difference</button>
-                <button type="submit" name="intent" value="save" class="btn btn-primary" th:if="${difference != null and changed}"
+                <button type="submit" name="intent" value="save" class="btn btn-primary"
+                        th:if="${difference != null and changed and (missingTexts == null or missingTexts == 0)}"
                         th:text="#{ui.noteCorrection.save(${note.revision + 1})}">Save as revision 3</button>
                 <a class="btn btn-ghost" th:href="@{${releasePath}}" th:text="#{ui.common.cancel}">Cancel</a>
             </div>

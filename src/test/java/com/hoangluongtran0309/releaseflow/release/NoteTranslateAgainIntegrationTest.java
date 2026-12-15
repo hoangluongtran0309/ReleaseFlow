@@ -29,10 +29,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -357,6 +360,51 @@ class NoteTranslateAgainIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void offersTheSaveOnlyWhenThePreviewHasNoMissingText() throws Exception {
+        Owner owner = registerWithLanguages("owner@example.com", "en", "vi");
+        UUID projectId = createProject(owner);
+        UUID releaseId = publishedRelease(owner, projectId);
+        UUID noteId = noteId(releaseId, "operator", "vi");
+        projectContext(owner, projectId, "Exports are for operators.");
+        // Reviewed again after publication, so the note rendered now differs from the one published.
+        reviewAs(owner, projectId, releaseId, "fix");
+        int characters = JsonPath.read(preview(owner.session(), projectId, releaseId, noteId)
+                .andReturn().getResponse().getContentAsString(), "$.characters");
+        DEEPL.fail("/v2/translate", 456, 10);
+        translate(owner.session(), projectId, releaseId, noteId, characters).andExpect(status().isAccepted());
+        drain();
+
+        // Failed: the preview still differs from the note, but saving it would be refused.
+        String page = mockMvc.perform(post(correctPage(projectId, releaseId, noteId)).session(owner.session()).with(csrf())
+                        .param("corrects", "1").param("content", "x").param("intent", "translate"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("cannot be saved as translated again")))
+                .andExpect(content().string(not(containsString("Save as revision 2"))))
+                .andReturn().getResponse().getContentAsString();
+        String made = JsonPath.read(preview(owner.session(), projectId, releaseId, noteId)
+                .andReturn().getResponse().getContentAsString(), "$.content");
+
+        // Shown again unchanged, as Show the difference sends it: still nothing to save.
+        madeAgain(owner, projectId, releaseId, noteId, page, made)
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Retry the translation (" + characters + " characters)")))
+                .andExpect(content().string(not(containsString("Save as revision 2"))));
+        // Edited, it is the person's own text, which can be saved.
+        madeAgain(owner, projectId, releaseId, noteId, page, made + "\nChecked by hand.")
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Save as revision 2")));
+
+        // Once every text is translated, the translated text is offered for saving.
+        DEEPL.reset();
+        translate(owner.session(), projectId, releaseId, noteId, characters).andExpect(status().isAccepted());
+        drain();
+        mockMvc.perform(post(correctPage(projectId, releaseId, noteId)).session(owner.session()).with(csrf())
+                        .param("corrects", "1").param("content", "x").param("intent", "translate"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Save as revision 2")));
+    }
+
+    @Test
     void refusesARetiredAudienceAHandWrittenNoteAndALanguageNoLongerWritten() throws Exception {
         Owner owner = registerWithLanguages("owner@example.com", "en", "vi");
         UUID projectId = createProject(owner);
@@ -531,6 +579,26 @@ class NoteTranslateAgainIntegrationTest extends PostgreSqlIntegrationTest {
 
     private static String releaseApi(UUID projectId, UUID releaseId) {
         return "/api/projects/" + projectId + "/releases/" + releaseId;
+    }
+
+    // Posts the page's form again with its hidden fields, as the browser sends it.
+    private ResultActions madeAgain(Owner owner, UUID projectId, UUID releaseId, UUID noteId, String page, String content)
+            throws Exception {
+        return mockMvc.perform(post(correctPage(projectId, releaseId, noteId)).session(owner.session()).with(csrf())
+                .param("corrects", "1").param("content", content).param("reason", "The glossary changed.")
+                .param("intent", "preview")
+                .param("rendered", hidden(page, "rendered"))
+                .param("renderedForm", hidden(page, "renderedForm"))
+                .param("renderedOrigin", hidden(page, "renderedOrigin"))
+                .param("missingTexts", hidden(page, "missingTexts"))
+                .param("translation", hidden(page, "translation"))
+                .param("characters", hidden(page, "characters")));
+    }
+
+    private static String hidden(String page, String name) {
+        Matcher field = Pattern.compile("name=\"" + name + "\" value=\"([^\"]*)\"").matcher(page);
+        assertThat(field.find()).as("the page carries %s", name).isTrue();
+        return field.group(1);
     }
 
     private static String correctPage(UUID projectId, UUID releaseId, UUID noteId) {
