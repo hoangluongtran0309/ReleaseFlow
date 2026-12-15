@@ -43,6 +43,10 @@ class SignatureFailureRecorder {
     // One entry per source being refused, never per request, so it is as large as the
     // sources under attack at most.
     private final Map<UUID, Slot> slots = new ConcurrentHashMap<>();
+    // One drain at a time, held until its writes are done, so a drain that returns has written
+    // every failure counted before it began, including those another drain had taken and was
+    // still writing. A refused delivery never takes it.
+    private final Object draining = new Object();
 
     SignatureFailureRecorder(
             IntegrationSourceRepository sourceRepository,
@@ -90,22 +94,24 @@ class SignatureFailureRecorder {
     /** Writes every pending count, one {@code UPDATE} per source. */
     @Scheduled(fixedDelayString = "PT1S")
     void drain() {
-        Instant now = clock.instant();
-        List<Pending> writes = new ArrayList<>();
-        slots.forEach((sourceId, slot) -> {
-            synchronized (slot) {
-                if (slot.pending > 0) {
-                    writes.add(new Pending(sourceId, slot.secretUpdatedAt, slot.pending, slot.lastFailureAt));
-                    slot.pending = 0;
-                    slot.lastFailureAt = null;
-                    slot.lastWriteAt = now;
-                } else if (slot.lastWriteAt == null || !now.isBefore(slot.lastWriteAt.plus(WRITE_INTERVAL))) {
-                    // Nothing left to write and nothing written lately: forget the source.
-                    slots.remove(sourceId, slot);
+        synchronized (draining) {
+            Instant now = clock.instant();
+            List<Pending> writes = new ArrayList<>();
+            slots.forEach((sourceId, slot) -> {
+                synchronized (slot) {
+                    if (slot.pending > 0) {
+                        writes.add(new Pending(sourceId, slot.secretUpdatedAt, slot.pending, slot.lastFailureAt));
+                        slot.pending = 0;
+                        slot.lastFailureAt = null;
+                        slot.lastWriteAt = now;
+                    } else if (slot.lastWriteAt == null || !now.isBefore(slot.lastWriteAt.plus(WRITE_INTERVAL))) {
+                        // Nothing left to write and nothing written lately: forget the source.
+                        slots.remove(sourceId, slot);
+                    }
                 }
-            }
-        });
-        writes.forEach(this::write);
+            });
+            writes.forEach(this::write);
+        }
     }
 
     @PreDestroy
