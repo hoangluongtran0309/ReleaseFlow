@@ -940,8 +940,10 @@ corrected by hand only.
 fields, the release summary, and this audience's headlines and narratives) looked up under the
 Project context and the language pair's glossary as they are today, instead of as the release
 was published with them. It is how a glossary change or a new Project context reaches a
-published note. With neither changed since publication, every text is answered from the cache:
-the note comes back as it is, and nothing is sent. Otherwise the page counts the texts with no
+published note. With neither changed since publication, every text is answered from the cache
+and nothing is sent, but the note comes back as **Render again** gives it, not as it was saved:
+ADR-0040's repairs apply, so the text can differ from the published one, for example in an
+identifier's letter case. Otherwise the page counts the texts with no
 answer and the characters sending them costs, and **Send to DeepL** sends only those, through
 the translation queue, as ordinary translation jobs: the glossary sync, bounded retries, and a
 `456` stop are as at approval. The page says how many texts are waiting; choose **Translate
@@ -949,9 +951,10 @@ again** once they are done. A failed translation offers **Retry the translation*
 count. A finished translation writes nothing to the note: saving the preview unchanged records
 a revision translated again, which claims the glossary only when every translation behind it
 used the version it asked for, and a preview with a missing text cannot be saved as translated
-again. A note is never translated into a language it does not already have. Translating again
-is refused for a note a person wrote, a retired audience, a language the Organization no longer
-writes, and when no translation provider is configured. No AI request is made.
+again: the page offers no save for it, rendered or translated, until it is edited by hand. A
+note is never translated into a language it does not already have. Translating again is refused
+for a note a person wrote, a retired audience, a language the Organization no longer writes, and
+when no translation provider is configured. No AI request is made.
 
 Once saved, the latest revision is the note wherever a note is read without a number: its
 tab, **Copy**, **Download**, and what a new automation run delivers. Saving delivers

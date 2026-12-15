@@ -79,6 +79,8 @@ class NoteCorrectionPageController {
             @RequestParam(required = false) String renderedForm,
             @RequestParam(required = false) String renderedOrigin,
             @RequestParam(required = false) Integer characters,
+            @RequestParam(required = false) Integer missingTexts,
+            @RequestParam(required = false) NoteTranslation translation,
             Model model,
             HttpServletResponse response,
             RedirectAttributes redirect
@@ -110,6 +112,10 @@ class NoteCorrectionPageController {
             model.addAttribute("rendered", rendered);
             model.addAttribute("renderedForm", renderedForm);
             model.addAttribute("renderedOrigin", origin.name());
+            // What the made text lacks comes with it, so the page offers no save it would refuse.
+            model.addAttribute("missingTexts", missingTexts);
+            model.addAttribute("translation", translation);
+            model.addAttribute("characters", characters);
         }
         if (!"save".equals(intent)) {
             return preview(projectId, releaseId, draft, request, model);

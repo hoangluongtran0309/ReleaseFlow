@@ -63,6 +63,10 @@ section into the version's entry, and the GitHub release is written from it.
   then wait for the release, while the person held the release and waited for the sync; Postgres
   aborted one side, and an aborted worker sent the translation to DeepL again later. The worker
   now takes the release first, as every person's path does.
+- The note correction page no longer offers **Save as revision** for a note rendered or translated
+  again while some of its texts are still missing, for example after a failed translation. The
+  save was refused (`release_note_render_incomplete`); the page now says why instead, and offers
+  the save once every text is there or the text is edited by hand.
 - "Where it went" on a published note offers **Deliver the correction** only beside a
   destination the correction form offers. Beside a Zendesk article it offered a form that then
   refused it; it now says **Correct it in Zendesk**, links the article, and offers the latest
