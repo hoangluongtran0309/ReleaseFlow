@@ -1103,7 +1103,10 @@ public class ReleaseService {
     /**
      * A translation finished or failed for good: the notes of the approved release that
      * holds the change, or whose summary it was, in that language, show where it stands.
-     * Runs inside the transaction that recorded the result.
+     * Runs inside the transaction that recorded the result. The release row is locked before
+     * anything else, as every person's path on the release locks it, so rendering the notes
+     * (which may record jobs and want the pair's glossary sync) never holds the sync row
+     * while it waits for the release; its status is read from the locked row.
      */
     @EventListener
     void onTranslationFinished(TranslationFinished event) {
@@ -1111,8 +1114,7 @@ public class ReleaseService {
                 ? Optional.of(event.releaseId())
                 : releaseChangeRepository.findByChangeIdAndOrganizationId(event.changeId(), event.organizationId())
                 .map(ReleaseChange::getReleaseId);
-        releaseId.flatMap(releaseRepository::findById)
-                .filter(release -> release.getOrganizationId().equals(event.organizationId()))
+        releaseId.flatMap(id -> releaseRepository.lockByIdAndOrganizationId(id, event.organizationId()))
                 .filter(release -> release.getStatus() == ReleaseStatus.APPROVED)
                 .ifPresent(release -> rerenderNotes(release, includedChanges(release), event.targetLanguage(), false,
                         clock.instant()));

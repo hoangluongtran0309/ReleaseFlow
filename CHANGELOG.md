@@ -58,6 +58,11 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- A translation that finishes while a person works on the same approved release no longer
+  deadlocks with them. Rendering the notes again could want the language pair's glossary sync and
+  then wait for the release, while the person held the release and waited for the sync; Postgres
+  aborted one side, and an aborted worker sent the translation to DeepL again later. The worker
+  now takes the release first, as every person's path does.
 - "Where it went" on a published note offers **Deliver the correction** only beside a
   destination the correction form offers. Beside a Zendesk article it offered a form that then
   refused it; it now says **Correct it in Zendesk**, links the article, and offers the latest

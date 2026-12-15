@@ -25,11 +25,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -73,6 +80,9 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private DataSource dataSource;
 
     @DynamicPropertySource
     static void deepLProperties(DynamicPropertyRegistry registry) {
@@ -344,6 +354,58 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.notes[?(@.language == 'vi')].content").value(everyItem(containsString("lưu trữ"))));
         assertThat(jdbcTemplate.queryForObject("SELECT count(DISTINCT glossary_version) FROM translation_jobs", Long.class))
                 .isEqualTo(2);
+    }
+
+    /**
+     * A finished translation rewrites an approved release's notes in the transaction that records
+     * it, and may record jobs and want the pair's glossary sync as it does. It takes the release
+     * row first, as every person's path on the release does before the sync row, so the two never
+     * wait on each other.
+     */
+    @Test
+    void aFinishedTranslationTakesTheReleaseBeforeTheGlossarySync() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        keep(owner, "console").andExpect(status().isCreated());
+        UUID projectId = createProject(owner);
+        summarizedChange(owner, projectId, 1, "The console now shows storage use.");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", "Console and storage.");
+        approve(owner, projectId, releaseId);
+        makeSyncDue();
+        assertThat(syncWorker.processOne()).isTrue();
+        // Edited after approval, so the notes rendered when a translation finishes find no job
+        // under today's context: that rendering records new ones, the release's summary among them.
+        mockMvc.perform(put("/api/projects/{projectId}/context", projectId)
+                        .session(owner.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"context\":\"dbvault backs up PostgreSQL databases.\"}"))
+                .andExpect(status().isOk());
+        makeTranslationsDue();
+
+        ExecutorService threads = Executors.newSingleThreadExecutor();
+        try (Connection person = dataSource.getConnection()) {
+            person.setAutoCommit(false);
+            // A person's path on the release: the release row first, then the pair's sync row.
+            try (PreparedStatement release = person.prepareStatement("SELECT id FROM releases WHERE id = ? FOR UPDATE")) {
+                release.setObject(1, releaseId);
+                release.executeQuery().close();
+            }
+            Future<Boolean> finishing = threads.submit(worker::processOne);
+            awaitOneWaitingForALock();
+            // The worker waits for the release without holding the sync row, so the person gets it.
+            try (PreparedStatement sync = person.prepareStatement(
+                    "SELECT 1 FROM glossary_syncs WHERE organization_id = ? FOR UPDATE NOWAIT")) {
+                sync.setObject(1, owner.organizationId());
+                sync.executeQuery().close();
+            }
+            person.rollback();
+
+            assertThat(finishing.get(15, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            threads.shutdownNow();
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM translation_jobs WHERE status = 'SUCCEEDED'",
+                Long.class)).as("the translation it finished is recorded").isEqualTo(1);
     }
 
     @Test
@@ -816,6 +878,19 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
         while (worker.processOne()) {
             makeTranslationsDue();
         }
+    }
+
+    private void awaitOneWaitingForALock() throws InterruptedException {
+        for (int attempt = 0; attempt < 300; attempt++) {
+            Integer waiting = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """, Integer.class);
+            if (waiting != null && waiting == 1) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("the finished translation never waited for the release");
     }
 
     private void makeSyncDue() {

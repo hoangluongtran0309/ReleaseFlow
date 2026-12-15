@@ -1631,8 +1631,9 @@ inside the release's lock with no text missing, and claims the glossary as its a
 Its locks come in one order: the release row, then the job rows it inserts or restarts (an insert
 takes a key share of its change or release row, below the release as ADR-0048 orders them), then
 the pair's `glossary_syncs` row. It never locks the Organization row, a rule, or `app_users`; a
-worker's claim skips locked rows rather than wait, and `onTranslationFinished` takes no lock for a
-published release, so no cycle forms with the member paths or ADR-0048's order.
+worker's claim skips locked rows rather than wait, and `onTranslationFinished` locks the release
+row before anything else and does nothing more for a published release, so no cycle forms with the
+member paths or ADR-0048's order.
 
 ## Security changes and release-wide note structure
 
@@ -1737,7 +1738,11 @@ ADR-0015 writes a note per audience and **release note language**; see
   target language and audience from `templateFor`; `ReleaseService` listens to
   `TranslationFinished` in the worker's transaction and renders the automatic
   notes of the approved release that holds the change, or whose summary it was, in
-  that language again. Editing a
+  that language again. It locks the release row first and reads its status there, as
+  every person's path on the release does, because rendering may record jobs (a key
+  share of the release or change row) and want the pair's `glossary_syncs` row: taken
+  the other way round, a person holding the release and waiting for the sync row and a
+  worker holding the sync row and waiting for the release deadlock. Editing a
   summary renders every automatic note again, which queues the new text.
   `retryTranslations` restarts the failed jobs of an approved release's current
   texts. Editing a note by hand makes it `READY`.
