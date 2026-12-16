@@ -49,10 +49,13 @@ COPY src/ src/
 # default. The JAR records it in its manifest. --offline: everything Maven needs is in the layer
 # above, and an artifact it lacks fails the build here rather than reaching Maven Central.
 # frontend-maven-plugin does not read Maven's offline flag: it finds Node installed above, and
-# npm ci fetches from the npm registry.
+# npm ci fetches from the npm registry. The commit is recorded with the version as the
+# build's identity, a hash of which the public changelog's ETags carry; a build given
+# none says unknown.
 ARG RELEASEFLOW_VERSION=0.0.0-SNAPSHOT
+ARG RELEASEFLOW_REVISION=unknown
 RUN ./mvnw -B --no-transfer-progress --offline clean package -DskipTests -Prelease \
-    -Drevision="${RELEASEFLOW_VERSION}"
+    -Drevision="${RELEASEFLOW_VERSION}" -Dreleaseflow.commit="${RELEASEFLOW_REVISION}"
 
 # ---- Runtime stage ----------------------------------------------------------
 FROM eclipse-temurin:21-jre-ubi10-minimal@sha256:3c0fe8f1dc2dc9b396b1c32bad0a4c34b3f28058d94c1e602922c45297875898 AS runtime

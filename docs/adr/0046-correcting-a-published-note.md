@@ -23,7 +23,9 @@
   2026-12-01, for Slice B moving to 1.5.0; see
   [that amendment](#amendment-2026-12-01-slice-b-moves-to-150); and 2026-12-13, for Slice B and
   a first delivery from the correction form; see
-  [that amendment](#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
+  [that amendment](#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form);
+  and 2026-12-16, for the build in a public page's ETag; see
+  [that amendment](#amendment-2026-12-16-the-build-in-a-public-pages-etag)
 
 This record decides issue #22 and writes no code. Nothing it describes exists yet.
 
@@ -904,3 +906,29 @@ against the preview on a copy of the lab first and against DeepL's usage after.
 Six pull requests: this amendment; the offer and run, the first delivery, and Slack, Teams, and
 email, with "Where it went" and the correction form; translating again; GitHub; Confluence;
 Notion. Translating again comes before the three edited destinations, which wait for part 7.
+
+## Amendment, 2026-12-16: the build in a public page's ETag
+
+[The 2026-11-21 amendment](#amendment-2026-11-21-the-language-in-a-public-pages-etag) gives every
+public page the ETag `"{entryId}-{revision}-{language}"`: the note and the reader's language, not
+the page around the note. A deployment that changes that page (a template, a message, the
+stylesheet link #120 hashed) keeps every tag, so a reader who revalidates is answered `304` and
+keeps the old page, and one strong tag names two different bodies (#204). An earlier revision,
+cached for a day, can keep its old page for a day after every revalidation.
+
+- **Every public page's ETag also names the build that rendered it**, as
+  `"{entryId}-{revision}-{language}-{build}"`, and stays strong: a deployment changes every tag
+  once, and a tag never names two different bodies, whatever in the page around the note changed.
+  A weak validator is not enough: it would still answer `304` with the old page.
+- **`{build}` is the first 12 hexadecimal digits of the SHA-256 of the build's version and
+  commit**, a line feed between them, as `META-INF/build-info.properties` records them. The tag
+  does not spell out the version or the commit. The hash is unsalted over public values, though,
+  so like the content-hashed asset URLs (#120) it can be matched against published releases;
+  hiding which release a deployment runs is not a goal. The image's build stage and the Release
+  workflow's `verify` record the commit
+  they build; a build given none, such as a local one, the demo stack's, or CI's image, records
+  `unknown`, never a time, so builds stay reproducible and a file-identical comparison of two
+  builds still holds. Release images always carry the commit.
+- Nothing else changes: the caching of an entry and of an earlier revision, `Vary`, and `304`
+  only to the tag of the page's own revision and language, now of this build. A copy cached
+  under a tag without a build, or another build's, is sent again in full once.

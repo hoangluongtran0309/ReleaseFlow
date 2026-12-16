@@ -3,6 +3,9 @@ package com.hoangluongtran0309.releaseflow.changelog;
 import com.hoangluongtran0309.releaseflow.automation.AutomationIntegrationTestBase;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -30,6 +33,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The one place a release note goes that ReleaseFlow serves itself. */
 class PublicChangelogIntegrationTest extends AutomationIntegrationTestBase {
+
+    @Autowired
+    private ObjectProvider<BuildProperties> buildProperties;
 
     @Test
     void publishesAReleaseNoteForAnybodyToRead() throws Exception {
@@ -64,12 +70,12 @@ class PublicChangelogIntegrationTest extends AutomationIntegrationTestBase {
         mockMvc.perform(get("/changelog/{slug}/releases/{entryId}", slug, entryId))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "max-age=300, public"))
-                .andExpect(header().string("ETag", "\"" + entryId + "-1-en\""))
+                .andExpect(header().string("ETag", tag(entryId, 1, "en")))
                 .andExpect(content().string(containsString("add the inbox")));
 
         // A reader who already has the entry is told nothing changed.
         mockMvc.perform(get("/changelog/{slug}/releases/{entryId}", slug, entryId)
-                        .header("If-None-Match", "\"" + entryId + "-1-en\""))
+                        .header("If-None-Match", tag(entryId, 1, "en")))
                 .andExpect(status().isNotModified());
 
         mockMvc.perform(get("/changelog/{slug}/rss.xml", slug))
@@ -84,6 +90,43 @@ class PublicChangelogIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.items[0].status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.items[0].actions[0].externalReference")
                         .value(containsString("/changelog/" + slug + "/releases/" + entryId)));
+    }
+
+    @Test
+    void aTagFromAnotherBuildGetsTheWholePage() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID endUser = audienceId(owner, "end_user");
+        UUID ruleId = createdRuleId(createRule(owner, changelogRule("Publish", projectId, endUser))
+                .andExpect(status().isCreated()));
+        enable(owner, ruleId).andExpect(status().isOk());
+        publishedRelease(owner, projectId, "1.4.0");
+        deliverEverything();
+        String slug = slug(owner);
+        UUID entryId = onlyEntryId();
+
+        // The build records its version and commit (a build given no commit records
+        // "unknown"), and the tag names a hash of both, never either itself.
+        BuildProperties build = buildProperties.getObject();
+        assertThat(build.get("commit")).isNotBlank();
+        String current = tag(entryId, 1, "en");
+        assertThat(current).matches("\"" + entryId + "-1-en-[0-9a-f]{12}\"")
+                .doesNotContain(build.getVersion());
+
+        // A copy cached by another deployment, or before tags named a build, is sent again
+        // in full under this build's tag: its page may differ though its note does not.
+        for (String earlier : List.of(
+                "\"" + entryId + "-1-en-0123456789ab\"",
+                "\"" + entryId + "-1-en\"")) {
+            mockMvc.perform(get("/changelog/{slug}/releases/{entryId}", slug, entryId)
+                            .header("If-None-Match", earlier))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("ETag", current))
+                    .andExpect(content().string(containsString("add the inbox")));
+        }
+        mockMvc.perform(get("/changelog/{slug}/releases/{entryId}", slug, entryId)
+                        .header("If-None-Match", current))
+                .andExpect(status().isNotModified());
     }
 
     @Test
@@ -359,5 +402,10 @@ class PublicChangelogIntegrationTest extends AutomationIntegrationTestBase {
                         .session(owner.session())
                         .with(csrf()))
                 .andExpect(status().isOk());
+    }
+
+    private String tag(UUID entryId, int revision, String language) {
+        return "\"" + entryId + "-" + revision + "-" + language + "-"
+                + PublicChangelogController.build(buildProperties.getIfAvailable()) + "\"";
     }
 }

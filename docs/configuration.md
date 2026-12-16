@@ -192,5 +192,5 @@ Prometheus can scrape the application, and publishes nothing on that port.
 
 | Variable | Used by | What it does |
 | --- | --- | --- |
-| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | `Dockerfile` build arguments | The version and commit stamped into the image by the `Release` workflow |
+| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | `Dockerfile` build arguments | The version and commit stamped into the image by the `Release` workflow; both are also recorded in the JAR's build information, a hash of which the public changelog's ETags carry, and the commit is `unknown` when none is passed |
 | `RELEASEFLOW_E2E_BASE_URL` | Playwright | Points the browser suite at an application that is already running |

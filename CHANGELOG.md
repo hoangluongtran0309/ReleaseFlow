@@ -58,6 +58,15 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- A public changelog page's `ETag` now also names the build that serves it, as
+  `"{entryId}-{revision}-{language}-{build}"`, where `{build}` is a short hash of ReleaseFlow's
+  version and commit. The tag does not spell out either, but like the hashed asset URLs it can be
+  matched against published releases. It named only the note and the reader's
+  language, so after a deployment that changed the page around a note (a template, or the
+  stylesheet link), a browser or cache that revalidated was told `304` and kept the old page, and
+  one strong tag named two different bodies. Each deployment now changes every tag once. The commit
+  is recorded in the JAR's build information by the image build and the `Release` workflow, and is
+  `unknown` for a build given none.
 - A translation that finishes while a person works on the same approved release no longer
   deadlocks with them. Rendering the notes again could want the language pair's glossary sync and
   then wait for the release, while the person held the release and waited for the sync; Postgres
