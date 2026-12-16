@@ -2076,8 +2076,9 @@ who have no account. See [ADR-0022](adr/0022-public-changelog.md).
   page around the note follows it (`Vary: Accept-Language, Cookie`), and the build, because a
   deployment can change that page too; the tag stays strong only if it never names two bodies
   (#204). The build is 12 hexadecimal digits of the SHA-256 of the version and commit
-  `BuildProperties` reads once at startup, never the version itself, so no public response says
-  which ReleaseFlow a deployment runs. Caching headers are
+  `BuildProperties` reads once at startup. The tag does not spell out either, but like the hashed
+  asset URLs it can be matched against published releases; hiding that is not a goal. Caching
+  headers are
   set only once a page is found, so a `404` is never cached publicly. `/changelog/**` has its
   own security chain: GET only, no request cache, and no session, so looking never earns a
   cookie. Nothing there is excused from CSRF, and nothing needs to be: the chain denies

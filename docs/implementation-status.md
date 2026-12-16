@@ -906,9 +906,10 @@ where it first appears; ADRs are linked from the slice they record.
   never names two different bodies, under
   [ADR-0046's 2026-12-16 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-16-the-build-in-a-public-pages-etag);
   - `{build}` is 12 hexadecimal digits of the SHA-256 of the version and commit in the JAR's
-    `META-INF/build-info.properties`, which has no time, so the tag never shows the version;
-    the image's build stage and the Release workflow record the commit, and any other build
-    records `unknown`;
+    `META-INF/build-info.properties`, which has no time; the tag does not spell out the version
+    or the commit, though like the hashed asset URLs it can be matched against published
+    releases; the image's build stage and the Release workflow record the commit, and any other
+    build records `unknown`;
   - the Release workflow checks that the JAR's build information names the tag's version and
     commit.
 

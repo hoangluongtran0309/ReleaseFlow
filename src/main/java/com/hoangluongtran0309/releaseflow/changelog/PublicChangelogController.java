@@ -65,7 +65,7 @@ class PublicChangelogController {
     // The note is the same for everybody; the chrome around it follows the reader, so a
     // shared cache must keep one reader's language out of another's response.
     private static final String CHROME_VARIES_BY = "Accept-Language, Cookie";
-    // Hex digits of the build's hash a tag carries: enough to tell builds apart, nothing to read.
+    // Hex digits of the build's hash a tag carries: enough to tell two builds apart.
     private static final int BUILD_HASH_LENGTH = 12;
 
     private final PublicChangelogService changelog;
@@ -164,8 +164,8 @@ class PublicChangelogController {
      * follows the reader, so a reader who switches language must not be told that the other
      * language's page is still current; and it follows the build, whose templates and
      * stylesheet link can change with any deployment, so a tag stays strong only if it never
-     * names two different bodies (#204). The build is a hash, never the version itself, so a
-     * public page does not tell anybody which ReleaseFlow it runs.
+     * names two different bodies (#204). The build is a hash: the tag does not spell out the
+     * version or the commit, though like a hashed asset URL it can be matched to a release.
      */
     private String etag(UUID entryId, int revision, Locale locale) {
         return "\"" + entryId + "-" + revision + "-" + locale.toLanguageTag() + "-" + build + "\"";

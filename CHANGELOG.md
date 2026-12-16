@@ -60,7 +60,8 @@ section into the version's entry, and the GitHub release is written from it.
 
 - A public changelog page's `ETag` now also names the build that serves it, as
   `"{entryId}-{revision}-{language}-{build}"`, where `{build}` is a short hash of ReleaseFlow's
-  version and commit, so the tag never shows the version. It named only the note and the reader's
+  version and commit. The tag does not spell out either, but like the hashed asset URLs it can be
+  matched against published releases. It named only the note and the reader's
   language, so after a deployment that changed the page around a note (a template, or the
   stylesheet link), a browser or cache that revalidated was told `304` and kept the old page, and
   one strong tag named two different bodies. Each deployment now changes every tag once. The commit

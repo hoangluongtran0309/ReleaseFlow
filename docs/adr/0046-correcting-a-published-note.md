@@ -921,10 +921,11 @@ cached for a day, can keep its old page for a day after every revalidation.
   once, and a tag never names two different bodies, whatever in the page around the note changed.
   A weak validator is not enough: it would still answer `304` with the old page.
 - **`{build}` is the first 12 hexadecimal digits of the SHA-256 of the build's version and
-  commit**, a line feed between them, as `META-INF/build-info.properties` records them. It is a
-  hash, never the version itself: no public response says which ReleaseFlow a deployment runs, and
-  a tag must not start to, since that would let anyone match a deployment against known
-  vulnerabilities. The image's build stage and the Release workflow's `verify` record the commit
+  commit**, a line feed between them, as `META-INF/build-info.properties` records them. The tag
+  does not spell out the version or the commit. The hash is unsalted over public values, though,
+  so like the content-hashed asset URLs (#120) it can be matched against published releases;
+  hiding which release a deployment runs is not a goal. The image's build stage and the Release
+  workflow's `verify` record the commit
   they build; a build given none, such as a local one, the demo stack's, or CI's image, records
   `unknown`, never a time, so builds stay reproducible and a file-identical comparison of two
   builds still holds. Release images always carry the commit.

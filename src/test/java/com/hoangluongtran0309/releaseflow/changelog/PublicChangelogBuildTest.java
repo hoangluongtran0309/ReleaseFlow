@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The build a public page's ETag names: one per deployment, the same on every request, and a
- * hash nobody can read the version back from.
+ * hash that does not spell out the version or the commit.
  */
 class PublicChangelogBuildTest {
 
