@@ -399,8 +399,11 @@ with `hreflang` and `lang`, and marked **Corrected** when that entry has a corre
 entry's own page names its language and does not list the other languages. The page
 around a note follows the reader's interface language, so `<html lang>` is that language
 and the note itself carries the entry's. An entry's `ETag` names its entry, its revision,
-and that interface language, such as `"{entry}-1-en"`: a reader who switches language gets
-the page in the new one rather than `304` for the old.
+that interface language, and the build that serves it, such as `"{entry}-1-en-9ce1462536ce"`:
+a reader who switches language gets the page in the new one rather than `304` for the old, and
+after a deployment every reader gets the page again once, since its template or stylesheet may
+have changed. The build is a short hash of ReleaseFlow's version and commit, so the tag does not
+say which version a deployment runs.
 
 ![A public changelog read signed out: one card per release, with a link for each language](assets/automation/a-9-public-changelog.webp)
 
@@ -435,7 +438,7 @@ was published. See [Delivering a correction](#delivering-a-correction).
   tháng 11 năm 2026: {reason}*, dated in UTC as the published date is. Below the note,
   **Earlier revisions** links to each one it replaced. It is cached as `public,
   max-age=300`, so a correction reaches a reader within five minutes, with an `ETag` of
-  `"{entry}-{revision}-{language}"`.
+  `"{entry}-{revision}-{language}-{build}"`.
 - **An earlier revision** answers at `…/releases/{entry}/revisions/{n}` for every `n` below
   the latest. It says which revision replaced it and when, never which is the latest now,
   so it never changes: `public, max-age=86400, immutable`. It asks search engines not to

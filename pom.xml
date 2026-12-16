@@ -53,6 +53,10 @@
              carries it: the Release workflow refuses a tag without a CHANGELOG entry
              and builds that tag with -Drevision set. -->
         <revision>0.0.0-SNAPSHOT</revision>
+        <!-- The commit a build comes from, recorded with the version in
+             META-INF/build-info.properties. The Dockerfile and the Release workflow pass it;
+             any other build is "unknown", never a time, so a build stays reproducible. -->
+        <releaseflow.commit>unknown</releaseflow.commit>
         <java.version>21</java.version>
         <!-- An override of a version the Spring Boot parent manages goes here, with a
              comment naming the CVE it pulls a fix in for, and is listed in
@@ -266,6 +270,24 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- The build's identity, its version and commit, for the public
+                         changelog's ETags. No time: the file depends on nothing else. -->
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                        <configuration>
+                            <excludeInfoProperties>
+                                <excludeInfoProperty>time</excludeInfoProperty>
+                            </excludeInfoProperties>
+                            <additionalProperties>
+                                <commit>${releaseflow.commit}</commit>
+                            </additionalProperties>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>com.github.eirslett</groupId>

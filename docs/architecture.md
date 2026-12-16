@@ -2069,11 +2069,15 @@ who have no account. See [ADR-0022](adr/0022-public-changelog.md).
 - **Reading is anonymous and cached.** `PublicChangelogController` serves
   `GET /changelog/{slug}` (`public, max-age=300`),
   `GET /changelog/{slug}/releases/{entryId}` (`public, max-age=300`, with
-  `"{entryId}-{revision}-{language}"` as its ETag and `304` for a reader who has it),
+  `"{entryId}-{revision}-{language}-{build}"` as its ETag and `304` for a reader who has it),
   `GET /changelog/{slug}/releases/{entryId}/revisions/{n}` (`public, max-age=86400,
   immutable`, `X-Robots-Tag: noindex`), and `GET /changelog/{slug}/rss.xml` (RSS 2.0, at
   most 50 items). The ETag carries the reader's resolved interface language because the
-  page around the note follows it (`Vary: Accept-Language, Cookie`). Caching headers are
+  page around the note follows it (`Vary: Accept-Language, Cookie`), and the build, because a
+  deployment can change that page too; the tag stays strong only if it never names two bodies
+  (#204). The build is 12 hexadecimal digits of the SHA-256 of the version and commit
+  `BuildProperties` reads once at startup, never the version itself, so no public response says
+  which ReleaseFlow a deployment runs. Caching headers are
   set only once a page is found, so a `404` is never cached publicly. `/changelog/**` has its
   own security chain: GET only, no request cache, and no session, so looking never earns a
   cookie. Nothing there is excused from CSRF, and nothing needs to be: the chain denies
@@ -2333,7 +2337,10 @@ and packages `target/releaseflow.jar`. The POM's version is `${revision}`, which
 is `0.0.0-SNAPSHOT` unless a build passes `-Drevision`; only the `Release`
 workflow does, with the version of the tag it publishes, and the Dockerfile takes
 it as the `RELEASEFLOW_VERSION` build argument. The JAR's manifest and the image's
-`org.opencontainers.image.version` label carry it. The `Dockerfile` runs that build with the
+`org.opencontainers.image.version` label carry it. The JAR's `META-INF/build-info.properties`
+records the version with the commit, `releaseflow.commit`, which the Dockerfile's build stage
+takes from `RELEASEFLOW_REVISION` and the `Release` workflow's `verify` from the tag's commit,
+and is `unknown` otherwise; the time is left out, so builds stay reproducible. The `Dockerfile` runs that build with the
 `release` profile in a JDK stage and copies the JAR into a Temurin 21 JRE UBI
 minimal image that runs as UID/GID `65534`. The image health check calls the
 management port, which reports the database too. `docker-compose.demo.yml` adds

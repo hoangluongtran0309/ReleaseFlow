@@ -141,10 +141,13 @@ jobs:
       # The tests ran on the pull request that merged this commit. They run again here
       # because a release is the one build nobody gets to redo.
       - name: Verify
-        run: ./mvnw -B --no-transfer-progress clean verify -Prelease -Drevision="${RELEASE_VERSION}"
+        run: |
+          ./mvnw -B --no-transfer-progress clean verify -Prelease -Drevision="${RELEASE_VERSION}" \
+            -Dreleaseflow.commit="$(git rev-parse HEAD)"
 
-      # The JAR names its own version in its manifest; check it says the tag's.
-      - name: Check the JAR carries the version
+      # The JAR names its own version in its manifest, and its version and commit in its build
+      # information, which the public changelog's ETags carry; check they are the tag's.
+      - name: Check the JAR carries the version and commit
         shell: bash
         run: |
           set -euo pipefail
@@ -152,6 +155,13 @@ jobs:
               | tr -d '\r' | sed -n 's/^Implementation-Version: //p')"
           if [ "${manifest_version}" != "${RELEASE_VERSION}" ]; then
             echo "::error::the JAR says '${manifest_version}', not ${RELEASE_VERSION}."
+            exit 1
+          fi
+          build_info="$(unzip -p target/releaseflow.jar META-INF/build-info.properties | tr -d '\r')"
+          build_version="$(sed -n 's/^build\.version=//p' <<<"${build_info}")"
+          build_commit="$(sed -n 's/^build\.commit=//p' <<<"${build_info}")"
+          if [ "${build_version}" != "${RELEASE_VERSION}" ] || [ "${build_commit}" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::the JAR's build information says '${build_version}' at '${build_commit}', not ${RELEASE_VERSION} at $(git rev-parse HEAD)."
             exit 1
           fi
 

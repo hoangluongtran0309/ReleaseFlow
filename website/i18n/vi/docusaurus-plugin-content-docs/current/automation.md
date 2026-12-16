@@ -390,9 +390,12 @@ ngôn ngữ dưới dạng liên kết gọi bằng chính ngôn ngữ đó, nh�
 `hreflang` và `lang`, và được đánh dấu **Đã sửa** khi mục đó có một lần sửa. Trang riêng của một
 mục ghi rõ ngôn ngữ của nó và không liệt kê các ngôn ngữ khác. Phần khung quanh một release note
 theo ngôn ngữ giao diện của người đọc, nên `<html lang>` là ngôn ngữ đó, còn bản thân release note
-mang ngôn ngữ của mục. `ETag` của một mục ghi mục đó, bản sửa đổi của nó, và ngôn ngữ giao diện
-đó, như `"{entry}-1-en"`: người đọc đổi ngôn ngữ sẽ nhận trang bằng ngôn ngữ mới, chứ không phải
-`304` cho ngôn ngữ cũ.
+mang ngôn ngữ của mục. `ETag` của một mục ghi mục đó, bản sửa đổi của nó, ngôn ngữ giao diện đó,
+và bản build phục vụ nó, như `"{entry}-1-en-9ce1462536ce"`: người đọc đổi ngôn ngữ sẽ nhận trang
+bằng ngôn ngữ mới, chứ không phải `304` cho ngôn ngữ cũ, và sau mỗi lần triển khai mọi người đọc
+nhận lại trang một lần, vì template hay stylesheet của nó có thể đã đổi. Bản build là một mã băm
+ngắn của phiên bản và commit của ReleaseFlow, nên tag không cho biết một bản triển khai chạy phiên
+bản nào.
 
 ![Changelog công khai bằng tiếng Việt, mới nhất trước: mỗi release một thẻ với liên kết English và Tiếng Việt](assets/automation/a-9-public-changelog.webp)
 
@@ -426,7 +429,8 @@ bản sửa đổi 1 là mục đúng như lúc được publish. Xem [Gửi m�
   như *Đã sửa vào ngày 15 tháng 11 năm 2026: {lý do}* hoặc *Corrected on 15 November 2026:
   {reason}*, ghi ngày theo UTC như ngày publish. Bên dưới release note, **Các bản sửa đổi trước**
   liên kết tới từng bản mà nó đã thay thế. Trang được cache dạng `public, max-age=300`, nên một
-  lần sửa đến với người đọc trong vòng năm phút, kèm `ETag` là `"{entry}-{revision}-{language}"`.
+  lần sửa đến với người đọc trong vòng năm phút, kèm `ETag` là
+  `"{entry}-{revision}-{language}-{build}"`.
 - **Một bản sửa đổi trước** trả lời tại `…/releases/{entry}/revisions/{n}` với mọi `n` nhỏ hơn bản
   mới nhất. Nó cho biết bản sửa đổi nào đã thay thế nó và vào lúc nào, không bao giờ cho biết bản
   nào là mới nhất lúc này, nên nó không bao giờ thay đổi: `public, max-age=86400, immutable`. Nó

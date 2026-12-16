@@ -194,5 +194,5 @@ nó để Prometheus thu thập được số liệu từ ứng dụng, và khô
 
 | Biến | Dùng bởi | Tác dụng |
 | --- | --- | --- |
-| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | Build argument của `Dockerfile` | Phiên bản và commit được workflow `Release` ghi vào image |
+| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | Build argument của `Dockerfile` | Phiên bản và commit được workflow `Release` ghi vào image; cả hai cũng được ghi vào thông tin build của JAR, mà ETag của changelog công khai mang một mã băm của nó, và commit là `unknown` khi không được truyền |
 | `RELEASEFLOW_E2E_BASE_URL` | Playwright | Trỏ bộ test trình duyệt tới một ứng dụng đang chạy sẵn |

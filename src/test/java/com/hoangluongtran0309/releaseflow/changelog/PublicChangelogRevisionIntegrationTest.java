@@ -2,6 +2,9 @@ package com.hoangluongtran0309.releaseflow.changelog;
 
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -46,6 +49,9 @@ class PublicChangelogRevisionIntegrationTest extends PublicChangelogTestBase {
     private static final String CORRECTOR = "Linh Pham";
     private static final String CORRECTOR_EMAIL = "linh.pham@example.com";
 
+    @Autowired
+    private ObjectProvider<BuildProperties> buildProperties;
+
     @Test
     void showsTheLatestRevisionUnderItsCorrectionLineInTheEntrysLanguage() throws Exception {
         Fixture fixture = fixture();
@@ -54,7 +60,7 @@ class PublicChangelogRevisionIntegrationTest extends PublicChangelogTestBase {
 
         MockHttpServletResponse english = page(entry(fixture, fixture.vietnamese()));
         assertThat(english.getHeader("Cache-Control")).isEqualTo("max-age=300, public");
-        assertThat(english.getHeader("ETag")).isEqualTo("\"" + fixture.vietnamese() + "-2-en\"");
+        assertThat(english.getHeader("ETag")).isEqualTo(tag(fixture.vietnamese(), 2, "en"));
         assertThat(english.getHeader("Vary")).isEqualTo("Accept-Language, Cookie");
         assertThat(english.getHeader("X-Robots-Tag")).isNull();
         String body = english.getContentAsString(StandardCharsets.UTF_8);
@@ -76,8 +82,8 @@ class PublicChangelogRevisionIntegrationTest extends PublicChangelogTestBase {
     void validatesEachPageByItsRevisionAndItsReadersLanguage() throws Exception {
         Fixture fixture = fixture();
         UUID entryId = fixture.vietnamese();
-        String english = "\"" + entryId + "-1-en\"";
-        String vietnamese = "\"" + entryId + "-1-vi\"";
+        String english = tag(entryId, 1, "en");
+        String vietnamese = tag(entryId, 1, "vi");
 
         // An entry nobody corrected: the same note, two pages, two validators.
         assertThat(page(entry(fixture, entryId)).getHeader("ETag")).isEqualTo(english);
@@ -99,8 +105,8 @@ class PublicChangelogRevisionIntegrationTest extends PublicChangelogTestBase {
         // A correction makes every copy cached before it stale.
         correct(entryId, REVISION_2, "Sửa chữ.", SECOND, 2, fixture.corrector(), CORRECTOR);
         assertThat(statusOf(entry(fixture, entryId).header("If-None-Match", english))).isEqualTo(200);
-        assertThat(page(entry(fixture, entryId)).getHeader("ETag")).isEqualTo("\"" + entryId + "-2-en\"");
-        assertThat(statusOf(entry(fixture, entryId).header("If-None-Match", "\"" + entryId + "-2-en\""))).isEqualTo(304);
+        assertThat(page(entry(fixture, entryId)).getHeader("ETag")).isEqualTo(tag(entryId, 2, "en"));
+        assertThat(statusOf(entry(fixture, entryId).header("If-None-Match", tag(entryId, 2, "en")))).isEqualTo(304);
 
         // An earlier revision is validated the same way.
         MockHttpServletResponse revision = page(revision(fixture, entryId, "1").header("Accept-Language", "vi"));
@@ -360,5 +366,10 @@ class PublicChangelogRevisionIntegrationTest extends PublicChangelogTestBase {
 
     private static String text(Element item, String name) {
         return item.getElementsByTagName(name).item(0).getTextContent();
+    }
+
+    private String tag(UUID entryId, int revision, String language) {
+        return "\"" + entryId + "-" + revision + "-" + language + "-"
+                + PublicChangelogController.build(buildProperties.getIfAvailable()) + "\"";
     }
 }
