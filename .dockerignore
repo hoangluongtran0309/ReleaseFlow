@@ -13,6 +13,7 @@ node_modules/
 docs/
 website/
 scripts/
+!scripts/install-maven.sh
 observability/
 quickstart/
 *.md

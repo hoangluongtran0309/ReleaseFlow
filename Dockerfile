@@ -12,23 +12,13 @@ WORKDIR /app
 # Fill the local repository before copying sources so source-only changes reuse this layer.
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-# mvnw downloads maven-wrapper.jar, then Maven, from Maven Central and tries each once, so
-# its first start is retried, five times with longer pauses, as
-# scripts/ci/maven-wrapper-ready.sh does (#128). The jar never comes from the build context
-# (.dockerignore), so whatever a failed attempt left is a bad download and goes. A retry runs
-# with MVNW_VERBOSE for that command alone and keeps its output, so the log says why the
-# download failed; it is never an ENV, and nothing here sets wrapper credentials to print.
-RUN chmod +x mvnw \
- && attempt=1 \
- && for pause in 10 20 40 60 ""; do \
-      if [ "$attempt" = 1 ]; then ./mvnw -B --no-transfer-progress --version >/dev/null && break; \
-      else MVNW_VERBOSE=true ./mvnw -B --no-transfer-progress --version && break; fi; \
-      rm -f .mvn/wrapper/maven-wrapper.jar; \
-      [ -n "$pause" ] || exit 1; \
-      echo "The Maven wrapper did not start (attempt $attempt of 5); trying again in $pause s." >&2; \
-      sleep "$pause"; \
-      attempt=$((attempt + 1)); \
-    done \
+COPY scripts/install-maven.sh scripts/
+# mvnw would download Maven itself, once, and without unzip, which this image lacks, it takes
+# the .tar.gz, which distributionSha256Sum (the .zip's) does not match. install-maven.sh fetches
+# the .zip with retries that wait out a 429, checks it, and installs it where mvnw looks, so
+# mvnw only runs it (#188).
+RUN chmod +x mvnw scripts/install-maven.sh \
+ && scripts/install-maven.sh \
  && ./mvnw -B --no-transfer-progress -Prelease -DskipTests \
       -Dskip.npm -Dspring-boot.repackage.skip=true \
       clean package \

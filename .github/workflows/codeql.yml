@@ -44,23 +44,12 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      # mvnw tries the jar's download once and fails on any error; a cached jar is still
-      # checked against wrapperSha256Sum before it runs. A run that cannot read the cache
-      # (a tag, a first push to main, an evicted entry) downloads it, so the wrapper's first
-      # start is retried (#128).
-      - name: Read the Maven wrapper checksum
+      # mvnw downloads Maven once and fails on any error, a 429 included. A run whose cache
+      # holds no Maven (a first push to main, an evicted entry) gets it from this script
+      # instead, which waits out a 429 and installs it where mvnw looks (#128, #188).
+      - name: Install the wrapper's Maven, retrying its download
         if: matrix.language == 'java-kotlin'
-        id: maven-wrapper
-        run: echo "sha256=$(sed -n 's/^wrapperSha256Sum=//p' .mvn/wrapper/maven-wrapper.properties)" >> "$GITHUB_OUTPUT"
-      - name: Cache the Maven wrapper jar
-        if: matrix.language == 'java-kotlin'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .mvn/wrapper/maven-wrapper.jar
-          key: maven-wrapper-jar-${{ steps.maven-wrapper.outputs.sha256 }}
-      - name: Start the Maven wrapper, retrying its download
-        if: matrix.language == 'java-kotlin'
-        run: ./scripts/ci/maven-wrapper-ready.sh
+        run: ./scripts/install-maven.sh
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:

@@ -27,8 +27,9 @@ updates:
         update-types: [minor, patch]
     ignore:
       # Updating the wrapper's Maven or the wrapper itself, Dependabot runs the wrapper plugin,
-      # which commits maven-wrapper.jar and rewrites mvnw.cmd. Both are changed by hand, with
-      # the checksum checked against the one Maven Central publishes (CONTRIBUTING.md).
+      # which can write the bin type with its maven-wrapper.jar and rewrites mvnw.cmd. Both are
+      # changed by hand, the wrapper kept script-only and the checksum checked against the one
+      # Maven Central publishes (CONTRIBUTING.md).
       - dependency-name: org.apache.maven:apache-maven
       - dependency-name: org.apache.maven.wrapper:maven-wrapper
     labels: [dependencies, java]

@@ -293,10 +293,11 @@ Merges into `main` represent a reviewed release decision.
 
 Dependabot proposes weekly updates to `develop`, except a new major version of the Java
 runtime image or of PostgreSQL, which is a decision of its own, and the Maven wrapper's Maven
-and the wrapper itself, which are changed by hand as below: updating them, Dependabot commits
-`maven-wrapper.jar` and rewrites `mvnw.cmd`. CI's Maven verification fails on a committed
-`maven-wrapper.jar`. The pinned tools in `scripts/ci/` verify their checksums, so the scans can
-be reproduced locally, for example:
+and the wrapper itself, which are changed by hand as below: updating them, Dependabot runs the
+wrapper plugin, which can write the `bin` type with its `maven-wrapper.jar` and rewrites
+`mvnw.cmd`. CI's Maven verification fails on a committed `maven-wrapper.jar` or a wrapper that
+is not the script-only type. The pinned tools in `scripts/ci/` verify their checksums, so the
+scans can be reproduced locally, for example:
 
 ```bash
 ./scripts/ci/install-gitleaks.sh "$HOME/.local/bin"
@@ -322,21 +323,24 @@ them weekly).
   with a comment naming the CVE, and add the property to
   `scripts/ci/check-version-overrides.sh`, which fails CI once the parent catches
   up so the override is removed.
-- The Maven wrapper is the `bin` type: `mvnw` downloads `maven-wrapper.jar`
-  (never committed) and checks it against `wrapperSha256Sum`, and the jar
-  downloads Maven and checks it against `distributionSha256Sum`. Changing either
-  version in `.mvn/wrapper/maven-wrapper.properties` means changing its checksum
-  to the SHA-256 of the new file, checked against the checksum Maven Central
-  publishes beside it. (The script-only wrapper cannot do this: without `unzip`,
-  as in the Docker build, it switches to the `.tar.gz`, which no single checksum
-  matches.) `mvnw` tries the jar's download once, so the workflows that run it keep
-  the jar in an Actions cache keyed on `wrapperSha256Sum`; a restored jar is still
-  checked before it runs. A run that cannot read that cache downloads the jar, so
-  `scripts/ci/maven-wrapper-ready.sh` starts the wrapper up to five times before the
-  first Maven step, pausing 10, 20, 40, and 60 s between attempts so a short Maven
-  Central outage is outlasted, and the Dockerfile's build stage does the same before
-  resolving dependencies (#128). Each retry runs with `MVNW_VERBOSE=true`, for that
-  command only, so the log shows the download and why it failed. CI's browser suite
+- The Maven wrapper is the script-only type
+  ([ADR-0007](docs/adr/0007-ci-and-container-supply-chain.md#amendment-2026-12-19-the-script-only-wrapper)):
+  there is no `maven-wrapper.jar`, and `mvnw` downloads the Maven distribution itself
+  and checks it against `distributionSha256Sum`, as `mvnw.cmd` does on Windows. Changing
+  Maven's version means changing `distributionUrl` and `distributionSha256Sum` in
+  `.mvn/wrapper/maven-wrapper.properties` together, the checksum checked against the one
+  Maven Central publishes beside the `.zip`. Changing the wrapper's own version means
+  regenerating `mvnw` and `mvnw.cmd` with
+  `./mvnw wrapper:wrapper -Dtype=only-script -Dmaven=<the same Maven version>` and keeping
+  the properties as they were. `mvnw` needs `unzip`: without it, it fetches the `.tar.gz`,
+  which `distributionSha256Sum` does not match, and refuses it with "your Maven
+  distribution might be compromised", though nothing was tampered with. Install `unzip`,
+  or run `./scripts/install-maven.sh` once: it fetches the `.zip`, checks it, and installs
+  it where `mvnw` looks, and `mvnw` then only runs it. `mvnw` tries its download once, so
+  CI, CodeQL, the release, and the Dockerfile's build stage run `scripts/install-maven.sh`
+  before Maven: its curl retries a `429` or a `5xx`, waits Maven Central's `Retry-After`
+  when it sends one and otherwise doubles its pause from 1 s, and starts no retry after
+  15 minutes (#128, #188). CI's browser suite
   and the Container job build the image with Docker Buildx and GitHub's layer cache
   (scope `releaseflow-image`, shared by both), so the build stage reaches Maven Central
   only when the POM or the wrapper changes or the cache is evicted. That layer is filled by
@@ -352,12 +356,11 @@ them weekly).
   makes every Maven run (CI, the image's build stage, a release, and a local build) retry
   a `429`, `502`, `503`, or `504` up to six times, waiting the server's `Retry-After` or
   else 10 s more each time: up to 210 s for one file before the build fails.
-- "Failed to validate Maven wrapper SHA-256, your Maven wrapper might be compromised"
-  after a fresh checkout almost always means the download failed: `mvnw` deletes a
-  failed download and then checks a file that is no longer there. Run `./mvnw --version`
-  again. If `.mvn/wrapper/maven-wrapper.jar` exists and `sha256sum` of it still differs
-  from `wrapperSha256Sum`, that is a real mismatch: delete the jar and compare a fresh
-  download with the checksum Maven Central publishes before trusting either.
+- "Failed to validate Maven distribution SHA-256, your Maven distribution might be
+  compromised" almost always means `unzip` is missing, as above. Run
+  `./scripts/install-maven.sh`: it checks the `.zip` itself and says plainly when the file
+  does not match. If it does, compare a fresh download with the checksum Maven Central
+  publishes before trusting either.
 
 `maven-enforcer-plugin` runs these rules at the start of every build, so
 `./mvnw verify` reports a violation before anything compiles.
