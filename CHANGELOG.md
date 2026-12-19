@@ -26,6 +26,13 @@ section into the version's entry, and the GitHub release is written from it.
   that starts "Corrected: Release 1.4.0" and "Corrected on {day}: {reason}", in the note's
   language, then the note; the form offers them without picking them, since each is another
   message ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- A correction can be delivered to a GitHub Release, which is edited in place and picked by
+  default: its body becomes "Corrected on {day}: {reason}", the note, and the marker of the
+  delivery that created the release, and its tag, name, and assets stay. It writes only over the
+  body ReleaseFlow delivered: a release a person edited on GitHub fails as
+  `github_release_edited`, and one that is gone or a draft as `github_release_missing`, with
+  nothing written. ReleaseFlow now records the SHA-256 of every body a GitHub Release action
+  sends ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
 - An action that was only ever skipped for a release, such as one whose audience was retired
   then, is offered in the correction form as a first delivery of the latest revision, delivered
   as at publication with no reason shown. The run history says "First delivery of revision 3"

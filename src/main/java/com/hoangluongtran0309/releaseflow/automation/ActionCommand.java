@@ -49,9 +49,23 @@ record ActionCommand(
      * it replaces and the audience's name as that delivery gave it, the revision of the note
      * it carries, the reason its run gives, and when its run was created, the day its
      * correction line names (amended 2026-12-13, part 1). A first delivery has none.
+     *
+     * <p>A destination edited in place also needs what is there now (amended 2026-12-13,
+     * parts 1 and 2): the first delivery of the chain the corrected delivery ends, whose marker
+     * the destination keeps; the note the corrected delivery carried and the SHA-256 of the
+     * body it sent, null when it recorded none (V46); and the SHA-256 of what this action run
+     * itself sent on an earlier attempt, null when it sent nothing yet.
      */
     record Correction(UUID correctsActionRunId, String deliveredAudienceName, int noteRevision, String reason,
-                      Instant correctedAt) {
+                      Instant correctedAt, UUID firstDeliveryActionRunId, String correctedNoteContent,
+                      String correctedSentBodySha256, String sentBodySha256) {
+
+        /** A correction of a destination that is not edited in place. */
+        Correction(UUID correctsActionRunId, String deliveredAudienceName, int noteRevision, String reason,
+                   Instant correctedAt) {
+            this(correctsActionRunId, deliveredAudienceName, noteRevision, reason, correctedAt, null, null, null,
+                    null);
+        }
     }
 
     @Override

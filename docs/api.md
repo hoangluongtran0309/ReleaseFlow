@@ -298,6 +298,9 @@ A run's action that was skipped is `SKIPPED`, and its `errorCode` says why:
 Details; see [Runs](automation.md#runs).
 A run's action whose destination could not be reached is `FAILED` with
 `destination_unreachable`: nothing was sent, so its retry needs no `confirmUnknown`.
+A GitHub Release correction writes nothing, and fails, when the tag has no release or it is a
+draft (`github_release_missing`), or when its body is not what the corrected delivery sent
+(`github_release_edited`); see [Correcting a GitHub Release](automation.md#correcting-a-github-release).
 An action of a correction run has `kind`: `CORRECTION` when it replaces a delivery, which
 `correctsRevision` names, or `FIRST_DELIVERY` when it delivers the latest revision to an action
 that was only skipped; see [Delivering a correction](automation.md#delivering-a-correction).

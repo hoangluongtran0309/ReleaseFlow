@@ -216,8 +216,9 @@ with the download of the latest revision. The form lists every action of the rul
 
 - **Offered as a correction:** it delivered this release, and the note has a later revision
   than that delivery carried. The line says which revision it delivers and which the destination
-  holds. Public changelog actions are picked; Slack, Microsoft Teams, and email actions are
-  offered but not picked, since each correction there is one more message.
+  holds. Public changelog and GitHub Release actions are picked, since a correction replaces the
+  text people read there; Slack, Microsoft Teams, and email actions are offered but not picked,
+  since each correction there is one more message.
 - **Offered as a first delivery:** every run of it for this release was skipped, so it never
   received the note
   ([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)).
@@ -227,8 +228,8 @@ with the download of the latest revision. The form lists every action of the rul
   Zendesk keeps the article it published, so correct it there by hand; nobody knows whether its
   last delivery arrived, so settle that run first; a delivery of it has not finished; it was only
   skipped and nothing in the release concerns its audience, so it would be skipped again; it
-  never delivered the release; it already holds the latest revision; or it is a GitHub Release,
-  Confluence, or Notion destination, whose correction comes in a change of its own
+  never delivered the release; it already holds the latest revision; or it is a Confluence or
+  Notion destination, whose correction comes in a change of its own
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). An action that never ran
   for the release, such as one added to the rule afterwards, is delivered through a rule run by
   hand that holds it. One whose run failed can be run again, which delivers the revision that run
@@ -249,6 +250,7 @@ What each destination receives:
 | Destination | A correction |
 | --- | --- |
 | Public changelog | A revision appended to the entry; see [A corrected entry](#a-corrected-entry). |
+| GitHub Release | The release of the version's tag, edited in place: its body becomes the line "Corrected on 13 December 2026: {reason}", the note, and the marker of the delivery that created the release, so every later correction finds the same release. Its tag, name, and assets stay. |
 | Slack, Microsoft Teams, email | One new message: "Corrected: Release 1.4.0", the line "Corrected on 13 December 2026: {reason}", then the note. The subject and the line are in the note's language, and the day is the one the run was created, in UTC. A message cannot be edited or taken back, so the earlier one stays. |
 
 The run is a **Correction** in the run history, with its reason and who asked for it, and each
@@ -259,6 +261,33 @@ when a person confirms, and an action whose audience was retired meanwhile is sk
 `audience_retired`. A correction is never skipped with `nothing_for_audience`: it replaces what
 a destination already holds, and skipping it would leave text the note no longer says. A first
 delivery is, as any delivery is.
+
+### Correcting a GitHub Release
+
+A GitHub Release correction reads the release of the version's tag first, and writes only over
+the body the corrected delivery sent
+([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+ReleaseFlow records the SHA-256 of every body a GitHub Release action sends, so it knows that
+body again; GitHub keeps a body byte for byte, and only its line endings are read as `\n`. Nothing
+is written, and the action fails, when:
+
+- the tag has no release, or the release became a draft: `github_release_missing`;
+- the body lacks the marker of the delivery that created the release, so it is somebody else's:
+  `github_release_conflict`;
+- the body is not what the corrected delivery sent, because a person edited it on GitHub:
+  `github_release_edited`. Correct that release on GitHub by hand; ReleaseFlow never writes over
+  a person's edit;
+- reading the release failed: `github_unavailable`, or `github_rejected` when GitHub refused the
+  token; or GitHub refused the edit itself (`github_rejected`; a `404` is
+  `github_release_missing`).
+
+A failed correction can be run again, which starts from the read. An edit whose outcome nobody
+heard, a `5xx` or a connection lost after it was sent, is unknown, as any delivery is; running it
+again with the duplicate confirmed reads the release first, and a body it already sent means the
+edit landed, so it succeeds without editing twice. Editing a release takes the same token
+permission as creating one, so a token that publishes releases also corrects them. A delivery
+from before ReleaseFlow recorded these hashes was the release's first, and its body is rebuilt
+from the note it carried and its marker.
 
 ## REST
 

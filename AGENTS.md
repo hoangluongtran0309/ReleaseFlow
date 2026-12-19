@@ -16,7 +16,7 @@ deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
 health, member management, audience retirement, and review history slices: one Spring Boot
-application, PostgreSQL/Flyway V1-V45,
+application, PostgreSQL/Flyway V1-V46,
 administrator
 registration, member
 invitations with administrator and member roles, session
