@@ -116,7 +116,23 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+      # A tag can restore only its own caches and main's. Its own hold a re-run's start: the
+      # complete repository an earlier attempt resolved, or the partial one a failed resolution
+      # left. main's come from CI's Maven verification on the release merge, the same POM's
+      # first. Never setup-java's key, which CodeQL shares and saves without the test providers.
+      # A release that finds nothing resolves everything from Maven Central (#188).
+      - name: Restore the local Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-release-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-release-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-
+            maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+            maven-verify-${{ runner.os }}-
       # mvnw downloads Maven once and fails on any error, a 429 included. A run whose cache
       # holds no Maven (a tag, a first push to main, an evicted entry) gets it from this script
       # instead, which waits out a 429 and installs it where mvnw looks (#128, #188).
@@ -129,12 +145,39 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
+      # As CI's Maven verification does: every plugin and dependency verify uses, then saved at
+      # once under the tag's exact key, so a re-run of this tag starts complete.
+      - name: Resolve the build's plugins and dependencies
+        id: resolve
+        run: ./mvnw -B --no-transfer-progress clean verify -Prelease -Dtest=PublicChangelogBuildTest
+      - name: Save the complete local Maven repository
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-release-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+
       # The tests ran on the pull request that merged this commit. They run again here
       # because a release is the one build nobody gets to redo.
       - name: Verify
         run: |
           ./mvnw -B --no-transfer-progress clean verify -Prelease -Drevision="${RELEASE_VERSION}" \
             -Dreleaseflow.commit="$(git rev-parse HEAD)"
+      # A failed resolution keeps what it fetched for a re-run of this tag, without the records
+      # of its failed downloads, which would stop Maven from trying them again.
+      - name: Forget the downloads that failed
+        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
+        run: find ~/.m2/repository \( -name '*.lastUpdated' -o -name resolver-status.properties \) -delete
+      - name: Save the partial local Maven repository
+        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-release-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The JAR names its own version in its manifest, and its version and commit in its build
       # information, which the public changelog's ETags carry; check they are the tag's.
@@ -156,12 +199,15 @@ jobs:
             exit 1
           fi
 
+      # The image's build stage starts from the local repository verify just used, so a release
+      # fetches it from Maven Central once, not twice. It never reaches the runtime image.
       - name: Build the image
         shell: bash
         run: |
           set -euo pipefail
           docker build --build-arg "RELEASEFLOW_VERSION=${RELEASE_VERSION}" \
             --build-arg "RELEASEFLOW_REVISION=$(git rev-parse HEAD)" \
+            --build-context "maven-seed=${HOME}/.m2/repository" \
             --tag "releaseflow:${RELEASE_VERSION}" .
 
       - name: Install Trivy with checksum verification

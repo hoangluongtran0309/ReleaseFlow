@@ -5,6 +5,12 @@
 # responsibilities. The health check asks the management port, which reports the
 # database too; that port is private and must never be published.
 
+# ---- Maven seed -------------------------------------------------------------
+# The Release workflow passes the local repository its verify filled as this stage
+# (--build-context maven-seed=...), so the build stage starts from it instead of fetching it
+# from Maven Central a second time (#188). Any other build gets this empty one.
+FROM scratch AS maven-seed
+
 # ---- Build stage ------------------------------------------------------------
 FROM eclipse-temurin:21-jdk@sha256:928e6025be4491872ec701d072bf7a0699a91555b7a346b02b54f3729d832bea AS build
 WORKDIR /app
@@ -17,7 +23,10 @@ COPY scripts/install-maven.sh scripts/
 # the .tar.gz, which distributionSha256Sum (the .zip's) does not match. install-maven.sh fetches
 # the .zip with retries that wait out a 429, checks it, and installs it where mvnw looks, so
 # mvnw only runs it (#188).
-RUN chmod +x mvnw scripts/install-maven.sh \
+RUN --mount=type=bind,from=maven-seed,target=/tmp/maven-seed \
+    mkdir -p /root/.m2/repository \
+ && cp -a /tmp/maven-seed/. /root/.m2/repository/ \
+ && chmod +x mvnw scripts/install-maven.sh \
  && scripts/install-maven.sh \
  && ./mvnw -B --no-transfer-progress -Prelease -DskipTests \
       -Dskip.npm -Dspring-boot.repackage.skip=true \

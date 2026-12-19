@@ -349,13 +349,22 @@ them weekly).
   Node too; the package step then runs `--offline`, so an artifact the layer lacks fails
   the build instead of reaching Maven Central. The suite then starts the stack with
   `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright run Compose with
-  `--no-build`. A release builds its image without that cache, with the retry. CI's Maven
-  verification keeps its local repository under a key of its own (`maven-verify-`),
-  starts a changed POM from the latest one, and saves it only when
-  the job succeeds, so it asks Maven Central only for what changed. `.mvn/maven.config`
-  makes every Maven run (CI, the image's build stage, a release, and a local build) retry
-  a `429`, `502`, `503`, or `504` up to six times, waiting the server's `Retry-After` or
-  else 10 s more each time: up to 210 s for one file before the build fails.
+  `--no-build`. A release builds its image without that cache, but passes the local
+  repository its own verify filled as the build stage's `maven-seed` context, so it fetches
+  the repository from Maven Central once, not twice. CI's Maven verification keeps its local
+  repository under keys of its own. It first runs the whole lifecycle with one plain JUnit
+  test, `PublicChangelogBuildTest`, which resolves every plugin and dependency `verify` uses,
+  surefire's JUnit provider included (selecting no test resolves no provider), and saves that
+  complete repository at once under `maven-verify-`, so a test that fails later still leaves
+  it to the next run. A resolution that fails saves what it fetched under
+  `maven-verify-partial-`, without the `.lastUpdated` records of its failed downloads, which
+  would stop Maven from trying them again; a re-run of the same POM starts from it, and a
+  changed POM from the newest complete repository. The release does the same under
+  `maven-release-`, and also starts from `main`'s `maven-verify-` entries, never from
+  setup-java's key, which CodeQL shares and saves without the test providers.
+  `.mvn/maven.config` makes every Maven run (CI, the image's build stage, a release, and a
+  local build) retry a `429`, `502`, `503`, or `504` up to six times, waiting the server's
+  `Retry-After` or else 10 s more each time: up to 210 s for one file before the build fails.
 - "Failed to validate Maven distribution SHA-256, your Maven distribution might be
   compromised" almost always means `unzip` is missing, as above. Run
   `./scripts/install-maven.sh`: it checks the `.zip` itself and says plainly when the file

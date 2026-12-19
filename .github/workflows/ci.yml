@@ -182,30 +182,63 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-      # The local repository under a key of this job's own: CodeQL, which never runs the
-      # tests, cannot save a repository without the test providers under it. The restore key
-      # starts a changed POM from the last full repository, so only what changed comes from
-      # Maven Central. The cache is saved only when the job succeeds, so a refused run leaves
-      # the key to the next one rather than a partial repository.
-      - name: Cache the local Maven repository
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The local repository under keys of this job's own: CodeQL, which never runs the tests,
+      # cannot save a repository without the test providers under it. The exact key only ever
+      # holds a complete repository; one a failed resolution left is saved under its own prefix,
+      # which no exact lookup meets. A re-run of this POM starts from its newest partial
+      # repository, and a changed POM from the newest complete one, so only what is missing
+      # comes from Maven Central (#188).
+      - name: Restore the local Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper/dists
           key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: |
+            maven-verify-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-
             maven-verify-${{ runner.os }}-
       # mvnw downloads Maven once and fails on any error, a 429 included. A run whose cache
       # holds no Maven (a tag, a first push to main, an evicted entry) gets it from this script
       # instead, which waits out a 429 and installs it where mvnw looks (#128, #188).
       - name: Install the wrapper's Maven, retrying its download
         run: ./scripts/install-maven.sh
+      # Every plugin and dependency verify uses, before any test that needs Docker: the whole
+      # lifecycle with one plain JUnit test, because surefire resolves its JUnit provider only
+      # when it runs a test. A repository filled by this step alone lets verify pass --offline.
+      - name: Resolve the build's plugins and dependencies
+        id: resolve
+        run: ./mvnw -B --no-transfer-progress clean verify -Dtest=PublicChangelogBuildTest
+      # Saved now, so a test that fails later still leaves the next run a complete repository.
+      - name: Save the complete local Maven repository
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
       - name: Verify with PostgreSQL Testcontainers
         run: ./mvnw -B --no-transfer-progress clean verify
       # After verify, so the parent's BOM is already in the local repository.
       - name: Refuse a version override the Spring Boot parent has caught up with
         run: ./scripts/ci/check-version-overrides.sh
+      # Maven records a failed download in a .lastUpdated file and does not try it again until
+      # the update interval passes, so a partial repository restored with those files would fail
+      # at once on what it lacks. They go before it is saved; resolver-status.properties keeps
+      # the same record for metadata.
+      - name: Forget the downloads that failed
+        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
+        run: find ~/.m2/repository \( -name '*.lastUpdated' -o -name resolver-status.properties \) -delete
+      - name: Save the partial local Maven repository
+        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
