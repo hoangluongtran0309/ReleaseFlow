@@ -422,6 +422,13 @@
                                 <span class="text-xs text-slate-600"
                                       th:if="${action.status.name() == 'FAILED' && action.errorCode == 'destination_unreachable'}"
                                       th:text="#{ui.automation.failedUnreachable}">Its destination could not be reached, so nothing was sent.</span>
+                                <!--/* A correction that found nothing to edit, or a release a person changed (ADR-0046, amended 2026-12-13). */-->
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'github_release_missing'}"
+                                      th:text="#{ui.automation.failedGitHubReleaseMissing}">The version's tag has no published GitHub Release, so nothing was changed.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'github_release_edited'}"
+                                      th:text="#{ui.automation.failedGitHubReleaseEdited}">Somebody edited the GitHub Release after ReleaseFlow wrote it, so nothing was changed.</span>
                                 <a class="link" th:if="${action.externalReference != null}" th:href="${action.externalReference}"
                                    rel="noreferrer noopener" target="_blank" th:text="#{ui.automation.open}">Open</a>
                             </li>

@@ -301,6 +301,9 @@ Một action của lần chạy bị bỏ qua có trạng thái `SKIPPED`, và `
 Details; xem [Lần chạy](automation.md#runs).
 Một action của lần chạy không kết nối được tới nơi nhận có trạng thái `FAILED` với
 `destination_unreachable`: chưa gửi gì, nên chạy lại nó không cần `confirmUnknown`.
+Một bản sửa GitHub Release không ghi gì, và thất bại, khi tag không có release hoặc release là bản
+nháp (`github_release_missing`), hoặc khi nội dung của nó không phải thứ lần gửi được sửa đã gửi
+(`github_release_edited`); xem [Sửa một GitHub Release](automation.md#correcting-a-github-release).
 Một action của lần chạy sửa có `kind`: `CORRECTION` khi nó thay thế một lần gửi, được
 `correctsRevision` nêu tên, hoặc `FIRST_DELIVERY` khi nó gửi bản sửa đổi mới nhất tới một action
 chỉ từng bị bỏ qua; xem [Gửi một bản sửa](automation.md#delivering-a-correction).

@@ -26,17 +26,17 @@ import java.util.stream.Collectors;
  * publication, a schedule, a reminder, and a signed call never do, and saving a revision
  * delivers nothing.
  *
- * <p>The public changelog, Slack, Microsoft Teams, and email take a correction, and an action
- * that was only ever skipped takes a first delivery of the latest revision (ADR-0046, amended
- * 2026-12-13). Every other action of the rule is named in the offer with the reason it is not
+ * <p>The public changelog, a GitHub Release, Slack, Microsoft Teams, and email take a
+ * correction, and an action that was only ever skipped takes a first delivery of the latest
+ * revision (ADR-0046, amended 2026-12-13). Every other action of the rule is named in the offer with the reason it is not
  * offered, so the person sees what still holds the old text.
  */
 @Service
 public class AutomationCorrectionService {
 
     /** The destinations a correction reaches; the others wait for their own changes (#88). */
-    static final Set<ActionType> CORRECTABLE = EnumSet.of(
-            ActionType.PUBLIC_CHANGELOG, ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
+    static final Set<ActionType> CORRECTABLE = EnumSet.of(ActionType.PUBLIC_CHANGELOG, ActionType.GITHUB_RELEASE,
+            ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
 
     // Picked by default, since a correction there replaces a text people read; a message is
     // another message, so a person picks it.

@@ -92,7 +92,7 @@ public record CorrectionOffer(
         NEVER_DELIVERED,
         /** The note has no revision later than the one it last delivered. */
         NOTHING_NEWER,
-        /** A GitHub Release, Confluence, or Notion correction, each of which comes in a change of its own (#88). */
+        /** A Confluence or Notion correction, each of which comes in a change of its own (#88). */
         LATER;
 
         /** What an API caller matches on. */

@@ -429,6 +429,7 @@ automation_action_runs (V22)
   corrects_action_run_id (V41; the delivery a correction replaces, same Organization, never itself)
   status (as runs, plus SKIPPED since V39), external_reference
   error_code (exactly when FAILED, UNKNOWN, or SKIPPED)
+  sent_body_sha256 (V46; lowercase hex SHA-256 of the body a GITHUB_RELEASE action run last sent, only for that type)
   attempts, claimed_at, started_at, completed_at
 
 automation_publish_jobs (V22, the publication outbox)
@@ -1901,6 +1902,22 @@ creation time) to the executor; a first delivery goes as any delivery. The publi
 appends a revision; Slack, Microsoft Teams, and email send one new message that starts with
 `changelog.CorrectionLine`'s subject and line, in the note's language; any other destination
 fails a correction as `correction_not_supported`, which the offer gives as `LATER`.
+
+A GitHub Release correction is edited in place (ADR-0046, amended 2026-12-13, parts 1 and 2).
+The worker adds to the `Correction`, from the rows it claimed under, the first delivery of the
+chain the corrected delivery ends (following `corrects_action_run_id` until it is null), the note
+and `sent_body_sha256` of the corrected delivery, and the action run's own `sent_body_sha256`
+from an earlier attempt. `GitHubReleaseActionExecutor` reads `GET …/releases/tags/{tag}`, now
+with the release's `id` and `draft`, and decides in order: no release or a draft is
+`github_release_missing`; the body this action run sent means its write landed (`SUCCEEDED`, no
+call); a body without the first delivery's marker is `github_release_conflict`; a body whose
+SHA-256, with `\r\n` read as `\n`, is not the corrected delivery's is `github_release_edited`. A
+delivery that recorded no hash was a first delivery from before V46, and its body is rebuilt as
+its note, a blank line, and its marker. Only then does it send `PATCH …/releases/{id}` with the
+body alone: the escaped correction line, the note, and the first delivery's marker. Every write a
+GitHub Release action run makes, a first delivery's create included, returns the SHA-256 of what
+it sent in `ActionResult.sentBodySha256`, and `finish` records it with the outcome, unless the
+write provably never left; a retry never clears it.
 `standings` answers the release page's "Where it went" from the same offer, keyed by rule action,
 so the page offers a correction only where the form does.
 

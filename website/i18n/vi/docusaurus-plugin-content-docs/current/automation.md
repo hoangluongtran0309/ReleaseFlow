@@ -211,8 +211,9 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
 
 - **Được đề xuất như một bản sửa:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản
   mà lần gửi đó mang theo. Dòng của nó cho biết bản sửa đổi nào sẽ được gửi và nơi nhận đang giữ
-  bản nào. Các action changelog công khai được chọn sẵn; các action Slack, Microsoft Teams và
-  email được đề xuất nhưng không chọn sẵn, vì mỗi bản sửa ở đó là thêm một tin nhắn.
+  bản nào. Các action changelog công khai và GitHub Release được chọn sẵn, vì ở đó bản sửa thay
+  thế nội dung mọi người đọc; các action Slack, Microsoft Teams và email được đề xuất nhưng không
+  chọn sẵn, vì mỗi bản sửa ở đó là thêm một tin nhắn.
 - **Được đề xuất như lần gửi đầu tiên:** mọi lần chạy của nó cho release này đều bị bỏ qua, nên nó
   chưa từng nhận note
   ([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)).
@@ -222,8 +223,8 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
   dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; không ai biết lần gửi gần nhất của
   nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó chỉ từng bị
   bỏ qua và không có gì trong release liên quan tới audience của nó, nên nó sẽ lại bị bỏ qua; nó
-  chưa từng gửi release này; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận GitHub
-  Release, Confluence hay Notion, mà việc sửa sẽ có trong một thay đổi riêng
+  chưa từng gửi release này; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận Confluence
+  hay Notion, mà việc sửa sẽ có trong một thay đổi riêng
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). Một action chưa từng chạy
   cho release này, chẳng hạn một action được thêm vào quy tắc về sau, được gửi qua một quy tắc
   chạy bằng tay có action đó. Action có lần chạy thất bại có thể được chạy lại, việc này gửi bản
@@ -244,6 +245,7 @@ Mỗi nơi nhận nhận được gì:
 | Nơi nhận | Một bản sửa |
 | --- | --- |
 | Changelog công khai | Một bản sửa đổi được thêm vào mục; xem [Một mục đã sửa](#a-corrected-entry). |
+| GitHub Release | Release của tag phiên bản, được sửa tại chỗ: phần nội dung của nó trở thành dòng "Corrected on 13 December 2026: {lý do}", note, và dấu đánh dấu của lần gửi đã tạo release, để mọi bản sửa sau tìm đúng release đó. Tag, tên và tệp đính kèm của nó giữ nguyên. |
 | Slack, Microsoft Teams, email | Một tin nhắn mới: "Corrected: Release 1.4.0", dòng "Corrected on 13 December 2026: {lý do}", rồi tới note. Tiêu đề và dòng đó theo ngôn ngữ của note (tiếng Việt: "Đã sửa: Bản phát hành 1.4.0" và "Đã sửa vào ngày 13 tháng 12 năm 2026: {lý do}"), và ngày là ngày lần chạy được tạo, theo UTC. Tin nhắn không sửa hay thu hồi được, nên tin trước vẫn còn. |
 
 Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action ghi
@@ -254,6 +256,32 @@ người xác nhận, và action có audience đã ngừng dùng trong lúc đó
 Một bản sửa không bao giờ bị bỏ qua với `nothing_for_audience`: nó thay thế thứ mà nơi nhận đang
 giữ, và bỏ qua nó sẽ để lại một nội dung mà note không còn nói. Lần gửi đầu tiên thì có thể bị bỏ
 qua, như mọi lần gửi.
+
+### Sửa một GitHub Release {#correcting-a-github-release}
+
+Một bản sửa GitHub Release đọc release của tag phiên bản trước, và chỉ ghi đè lên phần nội dung mà
+lần gửi được sửa đã gửi
+([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+ReleaseFlow ghi lại SHA-256 của mọi phần nội dung mà một action GitHub Release gửi, để nhận ra nội
+dung đó về sau; GitHub giữ nguyên nội dung từng byte, và chỉ ký tự xuống dòng được đọc như `\n`.
+Không gì được ghi, và action thất bại, khi:
+
+- tag không có release, hoặc release đã thành bản nháp: `github_release_missing`;
+- nội dung thiếu dấu đánh dấu của lần gửi đã tạo release, nên nó là của người khác:
+  `github_release_conflict`;
+- nội dung không phải thứ lần gửi được sửa đã gửi, vì một người đã sửa nó trên GitHub:
+  `github_release_edited`. Hãy sửa release đó bằng tay trên GitHub; ReleaseFlow không bao giờ ghi
+  đè lên chỗ một người đã sửa;
+- đọc release thất bại: `github_unavailable`, hoặc `github_rejected` khi GitHub từ chối token; hoặc
+  GitHub từ chối chính việc sửa (`github_rejected`; `404` là `github_release_missing`).
+
+Một bản sửa thất bại có thể được chạy lại, và lần chạy lại bắt đầu từ bước đọc. Một lần sửa không
+ai biết kết quả, do `5xx` hoặc kết nối mất sau khi đã gửi, là không rõ, như mọi lần gửi; chạy lại
+nó kèm xác nhận gửi trùng sẽ đọc release trước, và nếu nội dung đã là thứ nó gửi thì lần sửa đã tới
+nơi, nên nó thành công mà không sửa lần hai. Sửa một release cần cùng quyền token như tạo release,
+nên token publish được release thì cũng sửa được. Một lần gửi từ trước khi ReleaseFlow ghi lại các
+mã hash này là lần gửi đầu tiên của release, và nội dung của nó được dựng lại từ note nó mang theo
+cùng dấu đánh dấu của nó.
 
 ## REST {#rest}
 
