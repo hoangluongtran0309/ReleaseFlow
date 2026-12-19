@@ -289,6 +289,7 @@ Merges into `main` represent a reviewed release decision.
 | `Container` | push to `develop` and `main`, and pull request to `develop`, `main`, `release/**`, and `hotfix/**` | Image build, Trivy high/critical scan, Compose smoke test, the management port proven private, all four metric families reaching Prometheus, the Grafana dashboard provisioned, and the quickstart bundle run against the image |
 | `Docs` | push to `main`, and pull request to `develop`, `main`, `release/**`, and `hotfix/**` | The documentation site's dependency audit (`scripts/ci/audit-npm.sh website`), a build in both languages that fails on any broken link, and, from `main` only, publication to GitHub Pages |
 | `Release` | a `v<version>` tag | See [Releasing](#releasing) |
+| `Cache Cleanup` | a pull request closed | Deletes the caches saved under the pull request's merge ref, which no other branch can restore, so they do not push `main`'s out of the repository's 10 GB; a fork's pull request, and one Dependabot closes itself, are left to age out |
 
 Dependabot proposes weekly updates to `develop`, except a new major version of the Java
 runtime image or of PostgreSQL, which is a decision of its own, and the Maven wrapper's Maven

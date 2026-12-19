@@ -1,0 +1,35 @@
+name: Cache Cleanup
+
+# A pull request's caches are saved under refs/pull/<n>/merge, which no other branch can
+# restore, so once it closes they only take room. Over the repository's 10 GB, GitHub evicts
+# the least recently used entries first, and main's Maven entries, read only at a release,
+# were the first to go (#188).
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    name: Delete the pull request's caches
+    # A fork's pull request, and one Dependabot closes itself, run with a read-only token;
+    # their caches age out once nothing has read them for seven days.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete every cache saved under the pull request's merge ref
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          set -euo pipefail
+          count="$(gh cache list --ref "${REF}" --limit 1000 --json id --jq length)"
+          gh cache delete --all --ref "${REF}" --succeed-on-no-caches
+          echo "Deleted ${count} caches saved under ${REF}."
