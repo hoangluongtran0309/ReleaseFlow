@@ -117,20 +117,11 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
-      # mvnw tries the jar's download once and fails on any error; a cached jar is still
-      # checked against wrapperSha256Sum before it runs. A run that cannot read the cache
-      # (a tag, a first push to main, an evicted entry) downloads it, so the wrapper's first
-      # start is retried (#128).
-      - name: Read the Maven wrapper checksum
-        id: maven-wrapper
-        run: echo "sha256=$(sed -n 's/^wrapperSha256Sum=//p' .mvn/wrapper/maven-wrapper.properties)" >> "$GITHUB_OUTPUT"
-      - name: Cache the Maven wrapper jar
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .mvn/wrapper/maven-wrapper.jar
-          key: maven-wrapper-jar-${{ steps.maven-wrapper.outputs.sha256 }}
-      - name: Start the Maven wrapper, retrying its download
-        run: ./scripts/ci/maven-wrapper-ready.sh
+      # mvnw downloads Maven once and fails on any error, a 429 included. A run whose cache
+      # holds no Maven (a tag, a first push to main, an evicted entry) gets it from this script
+      # instead, which waits out a 429 and installs it where mvnw looks (#128, #188).
+      - name: Install the wrapper's Maven, retrying its download
+        run: ./scripts/install-maven.sh
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

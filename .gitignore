@@ -15,7 +15,8 @@ node_modules/
 /playwright-report/
 /test-results/
 
-# Downloaded by mvnw from wrapperUrl and checked against wrapperSha256Sum.
+# The wrapper is the script-only type and uses no jar; one the wrapper plugin writes is never
+# committed, and CI refuses it.
 .mvn/wrapper/maven-wrapper.jar
 
 # The documentation site's build output and Docusaurus cache.

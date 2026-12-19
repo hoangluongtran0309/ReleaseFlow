@@ -67,3 +67,24 @@ metrics or management endpoint yet, and no publication process.
 - The health check proves only that the web server answers. A future
   management port can check the database and replace it.
 - No image is pushed to a registry, and no release artifact is produced.
+
+## Amendment, 2026-12-19: the script-only wrapper
+
+The `bin` wrapper downloaded `maven-wrapper.jar` and then Maven, each once, so a `429` from Maven
+Central on either failed the build, and the jar was a binary that Dependabot's wrapper update
+commits (#188, #195). The wrapper is now the script-only type, and the one checksum above, the
+Maven `.zip`'s `distributionSha256Sum`, is still checked on every platform.
+
+- **`mvnw` checks the `.zip` wherever `unzip` exists, and `mvnw.cmd` always does.** There is no
+  `maven-wrapper.jar` and no `wrapperSha256Sum`. CI refuses a committed jar and a wrapper whose
+  `distributionType` is not `only-script`.
+- **Without `unzip`, `scripts/install-maven.sh` checks it.** There, as in the image's build stage,
+  `mvnw` fetches the `.tar.gz`, which the checksum does not match, and refuses it: the reason the
+  `bin` type was chosen above. The script fetches the `.zip`, checks it against
+  `distributionSha256Sum`, unpacks it with the JDK's `jar`, installs it in the folder `mvnw`
+  computes, and proves that `mvnw` takes that folder and that the Maven in it runs. CI, CodeQL,
+  the release, and the image's build stage run it before Maven, and anyone without `unzip` can.
+- **A short rate limit no longer fails a run.** The script's curl retries a `429` or a `5xx`,
+  waiting Maven Central's `Retry-After` when it sends one. `mvnw` on its own still tries once.
+- Nothing about Maven's own downloads changes: `--strict-checksums` and the retries in
+  `.mvn/maven.config` apply as before.
