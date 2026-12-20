@@ -595,8 +595,10 @@ class CorrectionRunIntegrationTest extends AutomationIntegrationTestBase {
         assertThat(emptyColumns("automation_runs", runId)).containsExactlyInAnyOrder("scheduled_for");
         UUID actionRunId = jdbcTemplate.queryForObject(
                 "SELECT id FROM automation_action_runs WHERE run_id = ?", UUID.class, runId);
+        // Only a GitHub Release action run records what it sent (V46).
         assertThat(emptyColumns("automation_action_runs", actionRunId))
-                .containsExactlyInAnyOrder("secret_nonce_snapshot", "secret_ciphertext_snapshot", "error_code");
+                .containsExactlyInAnyOrder("secret_nonce_snapshot", "secret_ciphertext_snapshot", "error_code",
+                        "sent_body_sha256");
         assertThat(jdbcTemplate.queryForMap("""
                 SELECT run.trigger_type, run.reason, run.request_id IS NOT NULL AS asked, run.initiated_by IS NOT NULL AS by_whom,
                        action_run.note_revision, revision.action_run_id = action_run.id AS written_by_it

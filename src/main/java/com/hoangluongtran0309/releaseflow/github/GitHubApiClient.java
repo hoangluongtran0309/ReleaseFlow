@@ -30,8 +30,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The GitHub REST calls ReleaseFlow makes with a Project's access token. Neither call
- * runs inside a database transaction, and neither ever logs the token.
+ * The GitHub REST calls ReleaseFlow makes with a Project's access token. No call runs
+ * inside a database transaction, and none ever logs the token.
  */
 @Component
 public class GitHubApiClient {
@@ -309,6 +309,52 @@ public class GitHubApiClient {
         }
     }
 
+    /**
+     * Replaces the body of a release, and nothing else of it: its tag, name, and assets stay
+     * (ADR-0046, amended 2026-12-13, part 1). GitHub's 404 means the release is gone and any
+     * other 4xx refuses the edit, so both wrote nothing. A 5xx, or a connection that fails after
+     * the request may have been sent, is {@code UNAVAILABLE}: the edit may have landed. One
+     * that provably never left is {@code UNREACHABLE}.
+     */
+    public GitHubReleaseResult updateReleaseBody(
+            String owner,
+            String repository,
+            long releaseId,
+            String releaseBody,
+            String token
+    ) {
+        requireNoTransaction();
+        try {
+            String body = restClient.patch()
+                    .uri("/repos/{owner}/{repository}/releases/{id}", owner, repository, releaseId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .body(Map.of("body", releaseBody))
+                    .retrieve()
+                    .body(String.class);
+            return release(body);
+        } catch (RestClientResponseException exception) {
+            int status = exception.getStatusCode().value();
+            log.warn("GitHub returned HTTP {} editing release {} of {}/{}.", status, releaseId, owner, repository);
+            if (status == 404) {
+                return new GitHubReleaseResult(GitHubReleaseResult.Status.ABSENT, null);
+            }
+            return new GitHubReleaseResult(
+                    exception.getStatusCode().is4xxClientError()
+                            ? GitHubReleaseResult.Status.REJECTED
+                            : GitHubReleaseResult.Status.UNAVAILABLE,
+                    null
+            );
+        } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach GitHub to edit release {} of {}/{}; nothing was sent.",
+                        releaseId, owner, repository);
+                return new GitHubReleaseResult(GitHubReleaseResult.Status.UNREACHABLE, null);
+            }
+            log.warn("Could not reach GitHub to edit release {} of {}/{}.", releaseId, owner, repository);
+            return new GitHubReleaseResult(GitHubReleaseResult.Status.UNAVAILABLE, null);
+        }
+    }
+
     private GitHubReleaseResult release(String body) {
         try {
             JsonNode release = objectMapper.readTree(body == null ? "" : body);
@@ -317,7 +363,12 @@ public class GitHubApiClient {
             }
             return new GitHubReleaseResult(
                     GitHubReleaseResult.Status.FOUND,
-                    new GitHubRelease(release.path("html_url").asString(""), release.path("body").asString(""))
+                    new GitHubRelease(
+                            release.path("id").asLong(0),
+                            release.path("html_url").asString(""),
+                            release.path("body").asString(""),
+                            release.path("draft").asBoolean(false)
+                    )
             );
         } catch (JacksonException exception) {
             return new GitHubReleaseResult(GitHubReleaseResult.Status.INVALID_RESPONSE, null);

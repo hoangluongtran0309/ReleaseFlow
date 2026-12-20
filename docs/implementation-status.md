@@ -867,7 +867,8 @@ where it first appears; ADRs are linked from the slice they record.
     only the corrections;
   - Slack, Microsoft Teams, and email take a correction as one new message, offered but not
     picked: "Corrected: Release {version}" and the correction line, in the note's language, then
-    the note; GitHub Release, Confluence, and Notion corrections stay `LATER` until their parts;
+    the note; Confluence and Notion corrections stay `LATER` until their parts, and GitHub's
+    came in the part below;
   - action runs give `kind` in a correction run, and the run history reads "Correction: revision
     2, replaces revision 1" or "First delivery of revision 1";
   - "Where it went" asks the form's own code: **Deliver the correction** only where the form
@@ -899,6 +900,27 @@ where it first appears; ADRs are linked from the slice they record.
   - the correction page offers **Translate again**, says how many texts are missing or waiting,
     and offers **Send to DeepL** or **Retry the translation** with the characters it costs.
 
+### Correcting a published note, Slice B: GitHub Releases (V46)
+
+- The third part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  parts 1, 2, and 9, with Flyway `V46` and dbvault's confirmation of GitHub's body (part 7):
+  - a GitHub Release takes a correction, picked by default: `GET …/releases/tags/{tag}`, which
+    now reads the release's `id` and `draft`, then `PATCH …/releases/{id}` with the body alone,
+    the escaped correction line, the note, and the first delivery's marker;
+  - `V46` adds `automation_action_runs.sent_body_sha256`, the SHA-256 of every body a GitHub
+    Release action run sends, with `\n` line endings, recorded with its outcome whenever the
+    write was made, `UNKNOWN` included, and only for that type; no existing row changes;
+  - a correction writes only over the body the corrected delivery sent, by its hash, or rebuilt
+    as a first delivery's for a delivery from before `V46`; it refuses, with nothing written, no
+    release or a draft (`github_release_missing`), a body without the first delivery's marker
+    (`github_release_conflict`), and a body a person edited (`github_release_edited`); a failed
+    read is `github_unavailable` or `github_rejected`, and a refused edit `github_rejected`;
+  - a retry starts from the read, and a confirmed retry of an unknown edit that finds the body it
+    sent succeeds without editing twice;
+  - the run history explains `github_release_missing` and `github_release_edited` in both
+    interface languages.
+
 ### A public page's ETag names its build
 
 - #204, with no migration and no new error code: every public changelog page's ETag is
@@ -917,9 +939,9 @@ where it first appears; ADRs are linked from the slice they record.
 
 - ADR-0046's Slice B for 1.5.0, as
   [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
-  decides it. Messages, first deliveries, and translating a published note again are in place
-  (above); corrections to GitHub Releases, Confluence, and Notion remain (#88). Zendesk stays
-  out.
+  decides it. Messages, first deliveries, translating a published note again, and GitHub
+  Release corrections are in place (above); corrections to Confluence and Notion remain (#88).
+  Zendesk stays out.
 
 ## Planned
 

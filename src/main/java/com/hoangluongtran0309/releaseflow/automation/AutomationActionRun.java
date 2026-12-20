@@ -84,6 +84,10 @@ class AutomationActionRun {
     @Column(name = "error_code", length = 100)
     private String errorCode;
 
+    // The SHA-256 of the body a GitHub Release action run sent (V46), whenever its write was made.
+    @Column(name = "sent_body_sha256", length = 64)
+    private String sentBodySha256;
+
     @Column(nullable = false)
     private int attempts;
 
@@ -180,6 +184,15 @@ class AutomationActionRun {
         this.completedAt = now;
     }
 
+    /**
+     * Records what a write sent, beside the outcome it ends with. Nothing clears it: a retry
+     * that writes again records its own, and one that writes nothing keeps what the earlier
+     * attempt sent, which is how a confirmed retry recognises a write that landed.
+     */
+    void recordSentBody(String sha256) {
+        this.sentBodySha256 = sha256;
+    }
+
     void retry() {
         this.status = ExecutionStatus.PENDING;
         this.errorCode = null;
@@ -243,6 +256,11 @@ class AutomationActionRun {
             return null;
         }
         return noteRevision == null ? 1 : noteRevision;
+    }
+
+    /** The SHA-256 of the body this GitHub Release action run last sent, or null when it sent none. */
+    String getSentBodySha256() {
+        return sentBodySha256;
     }
 
     /** The successful delivery this action corrects, or null when it corrects none. */
