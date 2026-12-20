@@ -867,8 +867,8 @@ where it first appears; ADRs are linked from the slice they record.
     only the corrections;
   - Slack, Microsoft Teams, and email take a correction as one new message, offered but not
     picked: "Corrected: Release {version}" and the correction line, in the note's language, then
-    the note; Confluence and Notion corrections stay `LATER` until their parts, and GitHub's
-    came in the part below;
+    the note; Notion corrections stay `LATER` until their part, and GitHub's and Confluence's came
+    in the parts below;
   - action runs give `kind` in a correction run, and the run history reads "Correction: revision
     2, replaces revision 1" or "First delivery of revision 1";
   - "Where it went" asks the form's own code: **Deliver the correction** only where the form
@@ -921,6 +921,26 @@ where it first appears; ADRs are linked from the slice they record.
   - the run history explains `github_release_missing` and `github_release_edited` in both
     interface languages.
 
+### Correcting a published note, Slice B: Confluence pages
+
+- The fourth part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  parts 1, 2, and 6, with no migration and dbvault's confirmation of the lab's page (part 7):
+  - a Confluence page takes a correction, picked by default: `GET /wiki/api/v2/pages/{id}?body-format=storage`
+    of the page the corrected delivery recorded, then `PUT` of its next version with the title as
+    read, the correction line and the note, and the reason with `releaseflow-action:{run}` as the
+    version message;
+  - it writes only over version 1 of a page the first delivery created, or a version whose message
+    names the corrected delivery; a page that is gone or not current, a version somebody else
+    saved, and Confluence's `409` are `confluence_page_edited`, with nothing written;
+  - a failed read is `correction_read_failed`, or `confluence_rejected` when the token is refused;
+    a refused write is `confluence_rejected`; a confirmed retry of an unknown write that finds its
+    own message succeeds without writing twice;
+  - a delivery that recorded no page is not offered (`TARGET_UNKNOWN`, seventh in the amendment's
+    order), and a run that finds none fails as `correction_target_unknown` before any call;
+  - the run history explains `confluence_page_edited`, `correction_target_unknown`, and
+    `correction_read_failed` in both interface languages.
+
 ### A public page's ETag names its build
 
 - #204, with no migration and no new error code: every public changelog page's ETag is
@@ -940,7 +960,7 @@ where it first appears; ADRs are linked from the slice they record.
 - ADR-0046's Slice B for 1.5.0, as
   [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
   decides it. Messages, first deliveries, translating a published note again, and GitHub
-  Release corrections are in place (above); corrections to Confluence and Notion remain (#88).
+  Release and Confluence corrections are in place (above); corrections to Notion remain (#88).
   Zendesk stays out.
 
 ## Planned

@@ -16,6 +16,10 @@ record ActionResult(ExecutionStatus outcome, String externalReference, String er
     static final String NOTHING_FOR_AUDIENCE = "nothing_for_audience";
     // A correction this destination cannot take yet (#88).
     static final String CORRECTION_NOT_SUPPORTED = "correction_not_supported";
+    // A correction of a page the corrected delivery named no link for (ADR-0046, amended 2026-12-13).
+    static final String CORRECTION_TARGET_UNKNOWN = "correction_target_unknown";
+    // A correction's read of the page it edits failed; the read wrote nothing.
+    static final String CORRECTION_READ_FAILED = "correction_read_failed";
 
     static ActionResult succeeded(String externalReference) {
         return new ActionResult(ExecutionStatus.SUCCEEDED, externalReference, null, null);

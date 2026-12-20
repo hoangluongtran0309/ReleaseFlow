@@ -279,7 +279,8 @@ class AutomationWorker {
                 first == null ? null : first.getId(),
                 corrected.map(AutomationActionRun::getNoteContentSnapshot).orElse(null),
                 corrected.map(AutomationActionRun::getSentBodySha256).orElse(null),
-                action.getSentBodySha256()
+                action.getSentBodySha256(),
+                corrected.map(AutomationActionRun::getExternalReference).orElse(null)
         );
     }
 

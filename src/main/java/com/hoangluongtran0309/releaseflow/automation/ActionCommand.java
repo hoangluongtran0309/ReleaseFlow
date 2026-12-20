@@ -53,18 +53,24 @@ record ActionCommand(
      * <p>A destination edited in place also needs what is there now (amended 2026-12-13,
      * parts 1 and 2): the first delivery of the chain the corrected delivery ends, whose marker
      * the destination keeps; the note the corrected delivery carried and the SHA-256 of the
-     * body it sent, null when it recorded none (V46); and the SHA-256 of what this action run
-     * itself sent on an earlier attempt, null when it sent nothing yet.
+     * body it sent, null when it recorded none (V46); the SHA-256 of what this action run
+     * itself sent on an earlier attempt, null when it sent nothing yet; and the link the
+     * corrected delivery recorded, which names the page it wrote, null when it named none.
      */
     record Correction(UUID correctsActionRunId, String deliveredAudienceName, int noteRevision, String reason,
                       Instant correctedAt, UUID firstDeliveryActionRunId, String correctedNoteContent,
-                      String correctedSentBodySha256, String sentBodySha256) {
+                      String correctedSentBodySha256, String sentBodySha256, String correctedExternalReference) {
+
+        /** Whether the corrected delivery is the one that first wrote there. */
+        boolean correctsTheFirstDelivery() {
+            return correctsActionRunId.equals(firstDeliveryActionRunId);
+        }
 
         /** A correction of a destination that is not edited in place. */
         Correction(UUID correctsActionRunId, String deliveredAudienceName, int noteRevision, String reason,
                    Instant correctedAt) {
             this(correctsActionRunId, deliveredAudienceName, noteRevision, reason, correctedAt, null, null, null,
-                    null);
+                    null, null);
         }
     }
 

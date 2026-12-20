@@ -93,7 +93,7 @@ class GitHubReleaseCorrectionTest {
         // The corrected delivery was itself a correction, whose body no rebuild could know.
         ActionCommand.Correction correction = new ActionCommand.Correction(UUID.randomUUID(), "End users", 3,
                 "Say <b>every</b>.", CORRECTED_AT, first, FIRST_NOTE, GitHubReleaseActionExecutor.sha256(correctedBody),
-                null);
+                null, URL);
 
         assertThat(executor.execute(command(correction)).outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
     }
@@ -222,7 +222,7 @@ class GitHubReleaseCorrectionTest {
 
     private ActionCommand.Correction correctionOfFirst(String correctedSha256, String sentSha256) {
         return new ActionCommand.Correction(first, "End users", 2, "Say <b>every</b>.", CORRECTED_AT, first,
-                FIRST_NOTE, correctedSha256, sentSha256);
+                FIRST_NOTE, correctedSha256, sentSha256, URL);
     }
 
     private ActionCommand command(ActionCommand.Correction correction) {

@@ -26,17 +26,21 @@ import java.util.stream.Collectors;
  * publication, a schedule, a reminder, and a signed call never do, and saving a revision
  * delivers nothing.
  *
- * <p>The public changelog, a GitHub Release, Slack, Microsoft Teams, and email take a
- * correction, and an action that was only ever skipped takes a first delivery of the latest
- * revision (ADR-0046, amended 2026-12-13). Every other action of the rule is named in the offer with the reason it is not
- * offered, so the person sees what still holds the old text.
+ * <p>The public changelog, a GitHub Release, a Confluence page, Slack, Microsoft Teams, and
+ * email take a correction, and an action that was only ever skipped takes a first delivery of
+ * the latest revision (ADR-0046, amended 2026-12-13). Every other action of the rule is named
+ * in the offer with the reason it is not offered, so the person sees what still holds the old
+ * text.
  */
 @Service
 public class AutomationCorrectionService {
 
     /** The destinations a correction reaches; the others wait for their own changes (#88). */
     static final Set<ActionType> CORRECTABLE = EnumSet.of(ActionType.PUBLIC_CHANGELOG, ActionType.GITHUB_RELEASE,
-            ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
+            ActionType.CONFLUENCE, ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
+
+    // The destinations a correction finds by the page its corrected delivery recorded.
+    static final Set<ActionType> FOUND_BY_LINK = EnumSet.of(ActionType.CONFLUENCE);
 
     // Picked by default, since a correction there replaces a text people read; a message is
     // another message, so a person picks it.
@@ -277,6 +281,9 @@ public class AutomationCorrectionService {
                     action.getAudienceId(), action.getTargetLanguage())
                     ? CorrectionOffer.Unavailable.NOTHING_FOR_AUDIENCE
                     : null;
+        }
+        if (FOUND_BY_LINK.contains(action.getActionType()) && lastSuccess.get().getExternalReference() == null) {
+            return CorrectionOffer.Unavailable.TARGET_UNKNOWN;
         }
         if (latest == null || carried == null || latest <= carried) {
             return CorrectionOffer.Unavailable.NOTHING_NEWER;

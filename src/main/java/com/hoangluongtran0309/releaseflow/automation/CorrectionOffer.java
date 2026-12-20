@@ -90,9 +90,11 @@ public record CorrectionOffer(
         NOTHING_FOR_AUDIENCE,
         /** It never delivered this release: it failed, or never ran. */
         NEVER_DELIVERED,
+        /** Its last successful delivery recorded no page, so nothing says which page to correct. */
+        TARGET_UNKNOWN,
         /** The note has no revision later than the one it last delivered. */
         NOTHING_NEWER,
-        /** A Confluence or Notion correction, each of which comes in a change of its own (#88). */
+        /** A Notion correction, which comes in a change of its own (#88). */
         LATER;
 
         /** What an API caller matches on. */
