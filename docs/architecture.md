@@ -1901,7 +1901,8 @@ delivery, the audience's name as it delivered it, the revision, the reason, and 
 creation time) to the executor; a first delivery goes as any delivery. The public changelog
 appends a revision; Slack, Microsoft Teams, and email send one new message that starts with
 `changelog.CorrectionLine`'s subject and line, in the note's language; any other destination
-fails a correction as `correction_not_supported`, which the offer gives as `LATER`.
+fails a correction as `correction_not_supported`, which the offer gives as `LATER`; after this
+part and the GitHub one, only Notion does.
 
 A GitHub Release correction is edited in place (ADR-0046, amended 2026-12-13, parts 1 and 2).
 The worker adds to the `Correction`, from the rows it claimed under, the first delivery of the
@@ -1918,6 +1919,28 @@ body alone: the escaped correction line, the note, and the first delivery's mark
 GitHub Release action run makes, a first delivery's create included, returns the SHA-256 of what
 it sent in `ActionResult.sentBodySha256`, and `finish` records it with the outcome, unless the
 write provably never left; a retry never clears it.
+
+A Confluence correction writes a new version of a page (ADR-0046, amended 2026-12-13, parts 1
+and 2). The `Correction` also carries the corrected delivery's `external_reference`, which
+`ConfluencePageLink` reads for both the offer and the run, so whatever is offered the run can
+find: a page link on the action's own site gives the page ID at its end; no link, or one that
+names no page, is `TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run; a
+page on another site than the action's is `OTHER_SITE` and `correction_target_other_site`. Both
+are seventh and eighth in the amendment's order, and the run fails either before any call. The
+action's site is compared as the origin `ConfluenceSite.validated` gives, against the link's
+scheme and lower-cased host, so a site written again in another case or with a trailing slash
+stays the same site. The run reads the site from the configuration it took when it was created,
+the moment the offer was checked, so the run's check only meets a row changed since. It reads `GET /wiki/api/v2/pages/{id}?body-format=storage` and decides in
+order: a `404` or a page that is not `current` is `confluence_page_edited`; a version message
+naming this action run (`releaseflow-action:{id}`) means its write landed (`SUCCEEDED`, no
+call); otherwise it writes only when the corrected delivery is the chain's first and the page is
+at version 1, or the version message names the corrected delivery, and anything else is
+`confluence_page_edited`. Any other failure of the read is `correction_read_failed`, or
+`confluence_rejected` for a `401` or `403`. It then sends `PUT /wiki/api/v2/pages/{id}` with the
+title as read, the escaped correction line and the note in storage format, and `version.number`
+one above the current with the reason and its marker as the message; Confluence's `409` is
+`confluence_page_edited`, another `4xx` `confluence_rejected`, and a `5xx` or a connection lost
+after sending is unknown. Nothing is counted and no version is stored.
 `standings` answers the release page's "Where it went" from the same offer, keyed by rule action,
 so the page offers a correction only where the form does.
 

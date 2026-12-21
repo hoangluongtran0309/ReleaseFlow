@@ -33,6 +33,15 @@ section into the version's entry, and the GitHub release is written from it.
   `github_release_edited`, and one that is gone or a draft as `github_release_missing`, with
   nothing written. ReleaseFlow now records the SHA-256 of every body a GitHub Release action
   sends ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- A correction can be delivered to a Confluence page, picked by default, as a new version of the
+  page the delivery created: the correction line and the note, with the reason and
+  `releaseflow-action:{run}` as the version message. It writes only over the version ReleaseFlow
+  last wrote; a page somebody else saved a version of, or that is gone, fails as
+  `confluence_page_edited` with nothing written. A delivery that recorded no link to a page is not
+  offered (`TARGET_UNKNOWN`), nor is one that wrote a page on another Confluence site than the
+  action's (`OTHER_SITE`); a run that meets either fails before any call
+  (`correction_target_unknown`, `correction_target_other_site`). A scoped API token also needs `read:page:confluence`
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
 - An action that was only ever skipped for a release, such as one whose audience was retired
   then, is offered in the correction form as a first delivery of the latest revision, delivered
   as at publication with no reason shown. The run history says "First delivery of revision 3"

@@ -695,9 +695,14 @@ run's reason. A message destination starts with `correctedSubject`, "Corrected: 
   `GET /v1/pages/{id}` tells whether anybody else edited it last. The correction then sends
   `PATCH /v1/pages/{id}/markdown` with `replace_content` on the pinned version, `2026-03-11`.
   Notion pages carry no ReleaseFlow marker, and none is added.
-- **A delivery that recorded no link** (a Confluence or Notion `2xx` that named no page) is not
-  offered, with the new reason `target_unknown`. The run checks again and fails as
-  `correction_target_unknown` without a call.
+- **A delivery that recorded no link** (a Confluence or Notion `2xx` that named no page), or a
+  link that names no page, is not offered, with the new reason `target_unknown`. The run checks
+  again and fails as `correction_target_unknown` without a call.
+- **A Confluence page on another site than the action's** (its site was edited after it
+  delivered) is not offered either, with the reason `other_site`: a correction is only written to
+  the action's own site. The run checks again and fails as `correction_target_other_site` without a
+  call. The offer and the run read the link in one place, so whatever is offered the run can find;
+  sites are compared as origins, so a change of case or a trailing slash is the same site.
 
 **Permissions beyond today's.** GitHub: none; editing a release takes the same repository
 contents write access as creating one. Confluence: a scoped API token also needs
@@ -825,8 +830,10 @@ the latest revision; a retired audience's shows the form's reason.
 5. It was only skipped, and the latest revision would be skipped again (`nothing_for_audience`);
    otherwise it is offered as a first delivery.
 6. It never delivered the release otherwise (`never_delivered`).
-7. Its last successful delivery recorded no page (`target_unknown`).
-8. The note has no revision later than that delivery carried (`nothing_newer`).
+7. Its last successful delivery recorded no link to a page (`target_unknown`).
+8. Its last successful delivery wrote a Confluence page on another site than the action's
+   (`other_site`).
+9. The note has no revision later than that delivery carried (`nothing_newer`).
 
 Every other action is offered as a correction. The public changelog, GitHub, Confluence, and
 Notion are picked by default, since they replace a text people read; Slack, Teams, and email are
@@ -896,7 +903,8 @@ against the preview on a copy of the lab first and against DeepL's usage after.
   `POST …/notes/{noteId}/translations` takes `{"characters": n}` and answers `202` with the same;
   the correction offer's items gain `kind` and the new reasons; action runs gain `kind`.
 - **New codes:** action-run codes `github_release_missing`, `github_release_edited`,
-  `confluence_page_edited`, `notion_page_edited`, `correction_target_unknown`, and
+  `confluence_page_edited`, `notion_page_edited`, `correction_target_unknown`,
+  `correction_target_other_site`, and
   `correction_read_failed`; `409 release_note_translation_grown`,
   `409 release_note_language_not_written`, and `409 release_note_translation_unavailable`. Each
   has both interface languages. No metric is added; `correction` is already registered at zero.

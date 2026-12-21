@@ -211,8 +211,8 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
 
 - **Được đề xuất như một bản sửa:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản
   mà lần gửi đó mang theo. Dòng của nó cho biết bản sửa đổi nào sẽ được gửi và nơi nhận đang giữ
-  bản nào. Các action changelog công khai và GitHub Release được chọn sẵn, vì ở đó bản sửa thay
-  thế nội dung mọi người đọc; các action Slack, Microsoft Teams và email được đề xuất nhưng không
+  bản nào. Các action changelog công khai, GitHub Release và Confluence được chọn sẵn, vì ở đó bản
+  sửa thay thế nội dung mọi người đọc; các action Slack, Microsoft Teams và email được đề xuất nhưng không
   chọn sẵn, vì mỗi bản sửa ở đó là thêm một tin nhắn.
 - **Được đề xuất như lần gửi đầu tiên:** mọi lần chạy của nó cho release này đều bị bỏ qua, nên nó
   chưa từng nhận note
@@ -223,8 +223,10 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
   dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; không ai biết lần gửi gần nhất của
   nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó chỉ từng bị
   bỏ qua và không có gì trong release liên quan tới audience của nó, nên nó sẽ lại bị bỏ qua; nó
-  chưa từng gửi release này; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận Confluence
-  hay Notion, mà việc sửa sẽ có trong một thay đổi riêng
+  chưa từng gửi release này; lần gửi gần nhất của nó không ghi lại liên kết tới trang nào, nên
+  không biết phải sửa trang nào; lần gửi gần nhất của nó ghi một trang trên site Confluence khác
+  với site của action, nên hãy sửa trực tiếp trang đó ở site kia; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận Notion, mà việc sửa sẽ có
+  trong một thay đổi riêng
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). Một action chưa từng chạy
   cho release này, chẳng hạn một action được thêm vào quy tắc về sau, được gửi qua một quy tắc
   chạy bằng tay có action đó. Action có lần chạy thất bại có thể được chạy lại, việc này gửi bản
@@ -245,6 +247,7 @@ Mỗi nơi nhận nhận được gì:
 | Nơi nhận | Một bản sửa |
 | --- | --- |
 | Changelog công khai | Một bản sửa đổi được thêm vào mục; xem [Một mục đã sửa](#a-corrected-entry). |
+| Confluence | Một phiên bản mới của trang mà lần gửi đã ghi lại: dòng "Corrected on 13 December 2026: {lý do}" và note, với lý do cùng `releaseflow-action:{lần chạy}` làm thông điệp phiên bản, để lịch sử trang cho biết ai đã đổi nó và vì sao. Tiêu đề giữ nguyên. |
 | GitHub Release | Release của tag phiên bản, được sửa tại chỗ: phần nội dung của nó trở thành dòng "Corrected on 13 December 2026: {lý do}", note, và dấu đánh dấu của lần gửi đã tạo release, để mọi bản sửa sau tìm đúng release đó. Tag, tên và tệp đính kèm của nó giữ nguyên. |
 | Slack, Microsoft Teams, email | Một tin nhắn mới: "Corrected: Release 1.4.0", dòng "Corrected on 13 December 2026: {lý do}", rồi tới note. Tiêu đề và dòng đó theo ngôn ngữ của note (tiếng Việt: "Đã sửa: Bản phát hành 1.4.0" và "Đã sửa vào ngày 13 tháng 12 năm 2026: {lý do}"), và ngày là ngày lần chạy được tạo, theo UTC. Tin nhắn không sửa hay thu hồi được, nên tin trước vẫn còn. |
 
@@ -282,6 +285,39 @@ nơi, nên nó thành công mà không sửa lần hai. Sửa một release cầ
 nên token publish được release thì cũng sửa được. Một lần gửi từ trước khi ReleaseFlow ghi lại các
 mã hash này là lần gửi đầu tiên của release, và nội dung của nó được dựng lại từ note nó mang theo
 cùng dấu đánh dấu của nó.
+
+### Sửa một trang Confluence {#correcting-a-confluence-page}
+
+Một bản sửa Confluence đọc trang mà lần gửi được sửa đã ghi lại, bằng
+`GET /wiki/api/v2/pages/{id}?body-format=storage`, và chỉ ghi phiên bản tiếp theo lên phiên bản
+mà ReleaseFlow ghi gần nhất: phiên bản 1 của trang do lần gửi đầu tiên tạo, hoặc một phiên bản có
+thông điệp nêu tên lần gửi được sửa
+([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+Nó nêu số phiên bản tiếp theo, nên Confluence từ chối bằng `409` nếu có ai lưu một phiên bản ở
+giữa. Không gì được ghi, và action thất bại, khi:
+
+- trang không còn, hoặc không ở trạng thái hiện hành (trong thùng rác, hoặc đã lưu trữ), có người
+  đã lưu một phiên bản không do ReleaseFlow ghi, hoặc Confluence trả về `409`:
+  `confluence_page_edited`. Hãy sửa trang bằng tay trong Confluence; ReleaseFlow không bao giờ ghi
+  đè lên phiên bản của một người;
+- đọc trang thất bại: `correction_read_failed`, hoặc `confluence_rejected` khi Confluence từ chối
+  token; hoặc Confluence từ chối phiên bản mới (`confluence_rejected`);
+- lần gửi được sửa không ghi lại liên kết tới trang nào: `correction_target_unknown`; hoặc ghi một
+  trang trên site khác với site của action: `correction_target_other_site`. Cả hai đều thất bại
+  trước mọi lời gọi. Lần gửi như vậy vốn không được đề xuất (`TARGET_UNKNOWN` hoặc `OTHER_SITE`):
+  phần đề xuất đọc liên kết đã ghi đúng như lần chạy đọc nó. Một lần chạy lấy cấu hình của action
+  lúc nó được tạo, nên sửa site sau đó không đổi nơi lần chạy đó ghi; lần chạy vẫn đọc lại liên kết
+  trước khi gọi bất cứ gì. Site được so sánh như một origin, nên viết lại nó bằng chữ hoa khác hay
+  thêm dấu gạch chéo cuối vẫn là cùng một site.
+
+Một bản sửa thất bại có thể được chạy lại, và lần chạy lại đọc trang lần nữa. Một phiên bản không
+ai biết kết quả là không rõ; chạy lại nó kèm xác nhận gửi trùng sẽ đọc trước, và nếu phiên bản
+hiện hành có thông điệp nêu tên lần chạy này thì lần ghi đã tới nơi, nên không gì được ghi hai lần.
+
+Một API token có phạm vi cần thêm `read:page:confluence` để sửa trang, trong khi tạo trang chỉ cần
+`write:page:confluence`. Với token kiểu cũ, tài khoản vẫn phải được phép xem và sửa trang, điều mà
+một hạn chế trên trang có thể từ chối. Bật quy tắc không kiểm tra điều nào trong số này: thiếu quyền
+làm bản sửa thất bại với `confluence_rejected`, và không gì được ghi.
 
 ## REST {#rest}
 
@@ -349,7 +385,8 @@ một lần chạy có từ trước khi có bản sửa đổi đã mang bản 
 "language", "kind", "unavailable", "picked", "carriedRevision", "latestRevision"}`, trong đó
 `kind` là `CORRECTION` hoặc `FIRST_DELIVERY` với một action được đề xuất và `null` nếu không, còn
 `unavailable` là `null` với một action được đề xuất, hoặc `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
-`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `NOTHING_NEWER` hay `LATER`.
+`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
+`OTHER_SITE`, `NOTHING_NEWER` hay `LATER`.
 `POST /{id}/corrections` trả về `202` kèm lần chạy, có `triggerType` là `CORRECTION` và `reason`
 là lý do đã nhập; request ID làm một lần lặp lại thành cùng một lần chạy, như với `execute`. Mỗi
 action của một lần chạy sửa có `kind`, `CORRECTION` hoặc `FIRST_DELIVERY`, và `null` ở mọi lần

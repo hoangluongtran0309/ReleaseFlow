@@ -216,8 +216,8 @@ with the download of the latest revision. The form lists every action of the rul
 
 - **Offered as a correction:** it delivered this release, and the note has a later revision
   than that delivery carried. The line says which revision it delivers and which the destination
-  holds. Public changelog and GitHub Release actions are picked, since a correction replaces the
-  text people read there; Slack, Microsoft Teams, and email actions are offered but not picked,
+  holds. Public changelog, GitHub Release, and Confluence actions are picked, since a correction
+  replaces the text people read there; Slack, Microsoft Teams, and email actions are offered but not picked,
   since each correction there is one more message.
 - **Offered as a first delivery:** every run of it for this release was skipped, so it never
   received the note
@@ -228,8 +228,10 @@ with the download of the latest revision. The form lists every action of the rul
   Zendesk keeps the article it published, so correct it there by hand; nobody knows whether its
   last delivery arrived, so settle that run first; a delivery of it has not finished; it was only
   skipped and nothing in the release concerns its audience, so it would be skipped again; it
-  never delivered the release; it already holds the latest revision; or it is a Confluence or
-  Notion destination, whose correction comes in a change of its own
+  never delivered the release; its last delivery recorded no link to a page, so nothing says which
+  page to correct; its last delivery wrote a page on another Confluence site than the action's, so
+  correct that page there by hand; it already holds the latest revision; or it is a Notion destination, whose correction
+  comes in a change of its own
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). An action that never ran
   for the release, such as one added to the rule afterwards, is delivered through a rule run by
   hand that holds it. One whose run failed can be run again, which delivers the revision that run
@@ -250,6 +252,7 @@ What each destination receives:
 | Destination | A correction |
 | --- | --- |
 | Public changelog | A revision appended to the entry; see [A corrected entry](#a-corrected-entry). |
+| Confluence | A new version of the page the delivery recorded: the line "Corrected on 13 December 2026: {reason}" and the note, with the reason and `releaseflow-action:{run}` as the version message, so the page's history says who changed it and why. Its title stays. |
 | GitHub Release | The release of the version's tag, edited in place: its body becomes the line "Corrected on 13 December 2026: {reason}", the note, and the marker of the delivery that created the release, so every later correction finds the same release. Its tag, name, and assets stay. |
 | Slack, Microsoft Teams, email | One new message: "Corrected: Release 1.4.0", the line "Corrected on 13 December 2026: {reason}", then the note. The subject and the line are in the note's language, and the day is the one the run was created, in UTC. A message cannot be edited or taken back, so the earlier one stays. |
 
@@ -288,6 +291,38 @@ edit landed, so it succeeds without editing twice. Editing a release takes the s
 permission as creating one, so a token that publishes releases also corrects them. A delivery
 from before ReleaseFlow recorded these hashes was the release's first, and its body is rebuilt
 from the note it carried and its marker.
+
+### Correcting a Confluence page
+
+A Confluence correction reads the page the corrected delivery recorded, with
+`GET /wiki/api/v2/pages/{id}?body-format=storage`, and writes its next version only over the
+version ReleaseFlow last wrote: version 1 of a page the first delivery created, or a version
+whose message names the corrected delivery
+([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+It names the next version number, so Confluence refuses it with `409` if anybody saved a version
+in between. Nothing is written, and the action fails, when:
+
+- the page is gone, or is not current (in the trash, or archived), somebody saved a version
+  ReleaseFlow did not write, or Confluence answered `409`: `confluence_page_edited`. Correct the
+  page in Confluence by hand; ReleaseFlow never writes over a person's version;
+- reading the page failed: `correction_read_failed`, or `confluence_rejected` when Confluence
+  refused the token; or Confluence refused the new version (`confluence_rejected`);
+- the delivery it corrects recorded no link to a page: `correction_target_unknown`; or a page on
+  another site than the action's: `correction_target_other_site`. Either fails before any call.
+  Such a delivery is not offered in the first place (`TARGET_UNKNOWN` or `OTHER_SITE`): the offer
+  reads the recorded link exactly as the run does. A run takes the action's configuration when it
+  is created, so editing the site afterwards does not change where that run writes; the run still
+  reads the link again before calling anything. The site is compared as an origin, so writing it
+  again in another case or with a trailing slash keeps it the same site.
+
+A failed correction can be run again, which reads the page again. A version whose outcome nobody
+heard is unknown; running it again with the duplicate confirmed reads first, and a current
+version whose message names this run means the write landed, so nothing is written twice.
+
+A scoped API token also needs `read:page:confluence` to correct a page, where creating one needs
+only `write:page:confluence`. With a classic token, the account must still be allowed to view and
+edit the page, which a page restriction can refuse. Enabling a rule does not check either: a
+missing permission fails the correction as `confluence_rejected`, with nothing written.
 
 ## REST
 
@@ -355,8 +390,8 @@ a run made before revisions existed carried revision `1`.
 "language", "kind", "unavailable", "picked", "carriedRevision", "latestRevision"}`, where
 `kind` is `CORRECTION` or `FIRST_DELIVERY` for an offered action and `null` otherwise, and
 `unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
-`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `NOTHING_NEWER`, or
-`LATER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
+`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
+`OTHER_SITE`, `NOTHING_NEWER`, or `LATER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
 `CORRECTION` and whose `reason` is the one given; the request ID makes a repeat the same run,
 as `execute`'s does. Each action of a correction run has `kind`, `CORRECTION` or
 `FIRST_DELIVERY`, and `null` on any other run; a correction also has `correctsRevision`, the
