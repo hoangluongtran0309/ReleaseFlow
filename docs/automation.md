@@ -216,8 +216,8 @@ with the download of the latest revision. The form lists every action of the rul
 
 - **Offered as a correction:** it delivered this release, and the note has a later revision
   than that delivery carried. The line says which revision it delivers and which the destination
-  holds. Public changelog, GitHub Release, and Confluence actions are picked, since a correction
-  replaces the text people read there; Slack, Microsoft Teams, and email actions are offered but not picked,
+  holds. Public changelog, GitHub Release, Confluence, and Notion actions are picked, since a
+  correction replaces the text people read there; Slack, Microsoft Teams, and email actions are offered but not picked,
   since each correction there is one more message.
 - **Offered as a first delivery:** every run of it for this release was skipped, so it never
   received the note
@@ -230,9 +230,7 @@ with the download of the latest revision. The form lists every action of the rul
   skipped and nothing in the release concerns its audience, so it would be skipped again; it
   never delivered the release; its last delivery recorded no link to a page, so nothing says which
   page to correct; its last delivery wrote a page on another Confluence site than the action's, so
-  correct that page there by hand; it already holds the latest revision; or it is a Notion destination, whose correction
-  comes in a change of its own
-  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). An action that never ran
+  correct that page there by hand; or it already holds the latest revision. An action that never ran
   for the release, such as one added to the rule afterwards, is delivered through a rule run by
   hand that holds it. One whose run failed can be run again, which delivers the revision that run
   carried; a correction is offered after it.
@@ -253,6 +251,7 @@ What each destination receives:
 | --- | --- |
 | Public changelog | A revision appended to the entry; see [A corrected entry](#a-corrected-entry). |
 | Confluence | A new version of the page the delivery recorded: the line "Corrected on 13 December 2026: {reason}" and the note, with the reason and `releaseflow-action:{run}` as the version message, so the page's history says who changed it and why. Its title stays. |
+| Notion | The content of the page the delivery created, replaced in place: the line "Corrected on 13 December 2026: {reason}" and the note. Its title and place stay, and Notion's page history keeps the earlier text. |
 | GitHub Release | The release of the version's tag, edited in place: its body becomes the line "Corrected on 13 December 2026: {reason}", the note, and the marker of the delivery that created the release, so every later correction finds the same release. Its tag, name, and assets stay. |
 | Slack, Microsoft Teams, email | One new message: "Corrected: Release 1.4.0", the line "Corrected on 13 December 2026: {reason}", then the note. The subject and the line are in the note's language, and the day is the one the run was created, in UTC. A message cannot be edited or taken back, so the earlier one stays. |
 
@@ -324,6 +323,44 @@ only `write:page:confluence`. With a classic token, the account must still be al
 edit the page, which a page restriction can refuse. Enabling a rule does not check either: a
 missing permission fails the correction as `confluence_rejected`, with nothing written.
 
+### Correcting a Notion page
+
+A Notion correction reads the page the corrected delivery created, with `GET /v1/pages/{id}`, and
+replaces its content with `PATCH /v1/pages/{id}/markdown` (`replace_content`) only while the
+integration is still the page's last editor
+([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+The page's ID is the 32 hexadecimal digits at the end of the link the delivery recorded, which is
+the link Notion answered with: `https://www.notion.so/…` for a page made before Notion moved its
+links in 2026, `https://app.notion.com/p/…` since; both are found. The reason is escaped so that
+Notion's markdown shows it as written, and its line breaks become spaces. The correction is written for Notion-Version `2026-03-11`, the version ReleaseFlow pins. Nothing is
+written, and the action fails, when:
+
+- the page is gone or no longer shared with the integration (Notion answers both with `404`), in
+  the trash, or archived, or anybody but the integration edited it last: `notion_page_edited`.
+  Correct the page in Notion by hand; ReleaseFlow never writes over a person's edit made before
+  its read;
+- reading the page failed: `correction_read_failed`, or `notion_rejected` when Notion refused the
+  token; or Notion refused the replacement (`notion_rejected`);
+- the content is over Notion's request limit of 500 KB, or would make more than 5,000 blocks:
+  `notion_content_too_large`, before any call;
+- the delivery it corrects recorded no link to a page: `correction_target_unknown`, before any
+  call. Such a delivery is not offered in the first place (`TARGET_UNKNOWN`): the offer reads the
+  recorded link exactly as the run does.
+
+Notion has no version number to name in the replacement, so unlike Confluence nothing refuses an
+edit a person makes between ReleaseFlow's read and its write, a window of about one request; the
+replacement then wins, and Notion's page history keeps the person's text. A failed correction can
+be run again, which reads the page again. A replacement whose outcome nobody heard (a `5xx`, which
+Notion says may still have saved it, or a connection lost after it was sent) is unknown; running
+it again with the duplicate confirmed reads first and, while the integration is still the last
+editor, replaces the content again. Notion cannot tell which call wrote the page, so that second
+replacement is made even when the first landed; it writes the same content, and the page's
+history shows two edits.
+
+Correcting a page needs the integration's **Read content** and **Update content** capabilities,
+besides **Insert content**, and the page must still be shared with it. Enabling a rule does not
+check them: a missing capability fails the correction as `notion_rejected`, with nothing written.
+
 ## REST
 
 REST clients do the same thing, sending the session cookie and the signed-in session's
@@ -391,7 +428,7 @@ a run made before revisions existed carried revision `1`.
 `kind` is `CORRECTION` or `FIRST_DELIVERY` for an offered action and `null` otherwise, and
 `unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
 `UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
-`OTHER_SITE`, `NOTHING_NEWER`, or `LATER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
+`OTHER_SITE`, or `NOTHING_NEWER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
 `CORRECTION` and whose `reason` is the one given; the request ID makes a repeat the same run,
 as `execute`'s does. Each action of a correction run has `kind`, `CORRECTION` or
 `FIRST_DELIVERY`, and `null` on any other run; a correction also has `correctsRevision`, the

@@ -35,9 +35,8 @@ import java.util.stream.Collectors;
 @Service
 public class AutomationCorrectionService {
 
-    /** The destinations a correction reaches; the others wait for their own changes (#88). */
-    static final Set<ActionType> CORRECTABLE = EnumSet.of(ActionType.PUBLIC_CHANGELOG, ActionType.GITHUB_RELEASE,
-            ActionType.CONFLUENCE, ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
+    /** The destinations a correction reaches: every one but Zendesk, which keeps what it published. */
+    static final Set<ActionType> CORRECTABLE = EnumSet.complementOf(EnumSet.of(ActionType.ZENDESK));
 
     // Picked by default, since a correction there replaces a text people read; a message is
     // another message, so a person picks it.
@@ -289,9 +288,6 @@ public class AutomationCorrectionService {
         if (latest == null || carried == null || latest <= carried) {
             return CorrectionOffer.Unavailable.NOTHING_NEWER;
         }
-        if (!CORRECTABLE.contains(action.getActionType())) {
-            return CorrectionOffer.Unavailable.LATER;
-        }
         return null;
     }
 
@@ -301,6 +297,9 @@ public class AutomationCorrectionService {
      * destination is not found by a link at all.
      */
     private CorrectionOffer.Unavailable target(AutomationRuleAction action, String link) {
+        if (action.getActionType() == ActionType.NOTION) {
+            return NotionPageLink.pageId(link).isEmpty() ? CorrectionOffer.Unavailable.TARGET_UNKNOWN : null;
+        }
         if (action.getActionType() != ActionType.CONFLUENCE) {
             return null;
         }

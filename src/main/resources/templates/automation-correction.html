@@ -70,9 +70,6 @@
                             <p class="text-sm text-slate-600">
                                 <span class="badge badge-ghost badge-sm" th:text="#{ui.automation.correction.notOffered}">Not offered</span>
                                 <span th:text="#{${item.unavailable().labelKey}}">Zendesk keeps the article it published.</span>
-                                <a class="link" th:if="${item.unavailable().name() == 'LATER'}"
-                                   href="https://github.com/hoangluongtran0309/ReleaseFlow/issues/88" rel="noreferrer noopener"
-                                   th:text="#{ui.automation.correction.issueLink(88)}">#88</a>
                             </p>
                         </div>
                     </li>

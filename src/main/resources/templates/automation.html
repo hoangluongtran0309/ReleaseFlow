@@ -433,6 +433,9 @@
                                       th:if="${action.status.name() == 'FAILED' && action.errorCode == 'confluence_page_edited'}"
                                       th:text="#{ui.automation.failedConfluencePageEdited}">The Confluence page is gone, or somebody saved a version after ReleaseFlow wrote it, so nothing was changed.</span>
                                 <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'notion_page_edited'}"
+                                      th:text="#{ui.automation.failedNotionPageEdited}">The Notion page is gone, in the trash, no longer shared with the integration, or somebody else edited it last, so nothing was changed.</span>
+                                <span class="text-xs text-slate-600"
                                       th:if="${action.status.name() == 'FAILED' && action.errorCode == 'correction_target_unknown'}"
                                       th:text="#{ui.automation.failedTargetUnknown}">Its last delivery recorded no link to a page, so nothing was called.</span>
                                 <span class="text-xs text-slate-600"

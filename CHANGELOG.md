@@ -42,6 +42,14 @@ section into the version's entry, and the GitHub release is written from it.
   action's (`OTHER_SITE`); a run that meets either fails before any call
   (`correction_target_unknown`, `correction_target_other_site`). A scoped API token also needs `read:page:confluence`
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- A correction can be delivered to a Notion page, picked by default, by replacing the content of
+  the page the delivery created with the correction line and the note. It writes only while the
+  integration is still the page's last editor; a page somebody else edited, or that is gone, in
+  the trash, or archived, fails as `notion_page_edited` with nothing written. Content over
+  Notion's 500 KB request limit or 5,000 blocks fails as `notion_content_too_large` before any
+  call. A delivery whose link names no page is not offered (`TARGET_UNKNOWN`). The integration
+  also needs the **Read content** and **Update content** capabilities
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
 - An action that was only ever skipped for a release, such as one whose audience was retired
   then, is offered in the correction form as a first delivery of the latest revision, delivered
   as at publication with no reason shown. The run history says "First delivery of revision 3"
@@ -58,6 +66,8 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Changed
 
+- The correction offer no longer gives `LATER`: every destination but Zendesk now takes a
+  correction ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
 - The correction offer's items and the actions of a correction run have `kind`, `CORRECTION` or
   `FIRST_DELIVERY`. The offer no longer gives `ONLY_SKIPPED`: an action only skipped is offered a
   first delivery, or is `NOTHING_FOR_AUDIENCE`, new, when nothing in the release concerns its

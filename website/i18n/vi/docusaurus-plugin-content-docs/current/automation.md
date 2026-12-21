@@ -211,8 +211,8 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
 
 - **Được đề xuất như một bản sửa:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản
   mà lần gửi đó mang theo. Dòng của nó cho biết bản sửa đổi nào sẽ được gửi và nơi nhận đang giữ
-  bản nào. Các action changelog công khai, GitHub Release và Confluence được chọn sẵn, vì ở đó bản
-  sửa thay thế nội dung mọi người đọc; các action Slack, Microsoft Teams và email được đề xuất nhưng không
+  bản nào. Các action changelog công khai, GitHub Release, Confluence và Notion được chọn sẵn, vì ở
+  đó bản sửa thay thế nội dung mọi người đọc; các action Slack, Microsoft Teams và email được đề xuất nhưng không
   chọn sẵn, vì mỗi bản sửa ở đó là thêm một tin nhắn.
 - **Được đề xuất như lần gửi đầu tiên:** mọi lần chạy của nó cho release này đều bị bỏ qua, nên nó
   chưa từng nhận note
@@ -225,9 +225,8 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
   bỏ qua và không có gì trong release liên quan tới audience của nó, nên nó sẽ lại bị bỏ qua; nó
   chưa từng gửi release này; lần gửi gần nhất của nó không ghi lại liên kết tới trang nào, nên
   không biết phải sửa trang nào; lần gửi gần nhất của nó ghi một trang trên site Confluence khác
-  với site của action, nên hãy sửa trực tiếp trang đó ở site kia; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận Notion, mà việc sửa sẽ có
-  trong một thay đổi riêng
-  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). Một action chưa từng chạy
+  với site của action, nên hãy sửa trực tiếp trang đó ở site kia; hoặc nó đã giữ bản sửa đổi mới
+  nhất. Một action chưa từng chạy
   cho release này, chẳng hạn một action được thêm vào quy tắc về sau, được gửi qua một quy tắc
   chạy bằng tay có action đó. Action có lần chạy thất bại có thể được chạy lại, việc này gửi bản
   sửa đổi mà lần chạy đó mang theo; sau đó sẽ có đề xuất sửa.
@@ -248,6 +247,7 @@ Mỗi nơi nhận nhận được gì:
 | --- | --- |
 | Changelog công khai | Một bản sửa đổi được thêm vào mục; xem [Một mục đã sửa](#a-corrected-entry). |
 | Confluence | Một phiên bản mới của trang mà lần gửi đã ghi lại: dòng "Corrected on 13 December 2026: {lý do}" và note, với lý do cùng `releaseflow-action:{lần chạy}` làm thông điệp phiên bản, để lịch sử trang cho biết ai đã đổi nó và vì sao. Tiêu đề giữ nguyên. |
+| Notion | Nội dung của trang mà lần gửi đã tạo, được thay tại chỗ: dòng "Corrected on 13 December 2026: {lý do}" và note. Tiêu đề và vị trí của trang giữ nguyên, và lịch sử trang của Notion giữ nội dung cũ. |
 | GitHub Release | Release của tag phiên bản, được sửa tại chỗ: phần nội dung của nó trở thành dòng "Corrected on 13 December 2026: {lý do}", note, và dấu đánh dấu của lần gửi đã tạo release, để mọi bản sửa sau tìm đúng release đó. Tag, tên và tệp đính kèm của nó giữ nguyên. |
 | Slack, Microsoft Teams, email | Một tin nhắn mới: "Corrected: Release 1.4.0", dòng "Corrected on 13 December 2026: {lý do}", rồi tới note. Tiêu đề và dòng đó theo ngôn ngữ của note (tiếng Việt: "Đã sửa: Bản phát hành 1.4.0" và "Đã sửa vào ngày 13 tháng 12 năm 2026: {lý do}"), và ngày là ngày lần chạy được tạo, theo UTC. Tin nhắn không sửa hay thu hồi được, nên tin trước vẫn còn. |
 
@@ -319,6 +319,45 @@ Một API token có phạm vi cần thêm `read:page:confluence` để sửa tra
 một hạn chế trên trang có thể từ chối. Bật quy tắc không kiểm tra điều nào trong số này: thiếu quyền
 làm bản sửa thất bại với `confluence_rejected`, và không gì được ghi.
 
+### Sửa một trang Notion {#correcting-a-notion-page}
+
+Một bản sửa Notion đọc trang mà lần gửi được sửa đã tạo, bằng `GET /v1/pages/{id}`, và thay nội
+dung của nó bằng `PATCH /v1/pages/{id}/markdown` (`replace_content`) chỉ khi integration vẫn là
+người sửa trang gần nhất
+([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+ID của trang là 32 chữ số thập lục phân ở cuối liên kết mà lần gửi đã ghi lại, chính là liên kết
+Notion trả về: `https://www.notion.so/…` với trang tạo trước khi Notion chuyển liên kết của mình
+trong năm 2026, `https://app.notion.com/p/…` từ đó về sau; cả hai đều được nhận ra. Lý do được
+escape để markdown của Notion hiển thị đúng như đã viết, và các dấu xuống dòng của nó trở thành
+dấu cách. Bản sửa được viết cho Notion-Version `2026-03-11`, phiên bản ReleaseFlow cố định. Không
+gì được ghi, và action thất bại, khi:
+
+- trang không còn hoặc không còn được chia sẻ với integration (Notion trả về `404` cho cả hai),
+  nằm trong thùng rác, hoặc đã lưu trữ, hoặc người sửa nó gần nhất không phải integration:
+  `notion_page_edited`. Hãy sửa trang bằng tay trong Notion; ReleaseFlow không bao giờ ghi đè lên
+  chỗ sửa của một người có trước lần đọc;
+- đọc trang thất bại: `correction_read_failed`, hoặc `notion_rejected` khi Notion từ chối token;
+  hoặc Notion từ chối việc thay nội dung (`notion_rejected`);
+- nội dung vượt giới hạn yêu cầu 500 KB của Notion, hoặc sẽ tạo hơn 5.000 block:
+  `notion_content_too_large`, trước mọi lời gọi;
+- lần gửi được sửa không ghi lại liên kết tới trang nào: `correction_target_unknown`, trước mọi
+  lời gọi. Lần gửi như vậy vốn không được đề xuất (`TARGET_UNKNOWN`): phần đề xuất đọc liên kết đã
+  ghi đúng như lần chạy đọc nó.
+
+Notion không có số phiên bản để nêu trong lần thay nội dung, nên khác với Confluence, không gì từ
+chối một chỗ sửa mà một người làm giữa lần đọc và lần ghi của ReleaseFlow, một khoảng chừng một
+yêu cầu; khi đó lần thay nội dung thắng, và lịch sử trang của Notion giữ nội dung của người đó. Một
+bản sửa thất bại có thể được chạy lại, và lần chạy lại đọc trang lần nữa. Một lần thay nội dung
+không ai biết kết quả (một `5xx`, mà Notion nói có thể vẫn đã lưu, hoặc kết nối mất sau khi đã gửi)
+là không rõ; chạy lại nó kèm xác nhận gửi trùng sẽ đọc trước và, khi integration vẫn là người sửa
+gần nhất, thay nội dung lần nữa. Notion không cho biết lời gọi nào đã ghi trang, nên lần thay thứ
+hai vẫn được thực hiện kể cả khi lần đầu đã tới nơi; nó ghi cùng một nội dung, và lịch sử trang
+cho thấy hai lần sửa.
+
+Sửa trang cần các quyền **Read content** và **Update content** của integration, bên cạnh **Insert
+content**, và trang vẫn phải được chia sẻ với nó. Bật quy tắc không kiểm tra các quyền này: thiếu
+quyền làm bản sửa thất bại với `notion_rejected`, và không gì được ghi.
+
 ## REST {#rest}
 
 REST client làm được những việc tương tự, gửi cookie phiên đăng nhập và CSRF token của phiên đã
@@ -386,7 +425,7 @@ một lần chạy có từ trước khi có bản sửa đổi đã mang bản 
 `kind` là `CORRECTION` hoặc `FIRST_DELIVERY` với một action được đề xuất và `null` nếu không, còn
 `unavailable` là `null` với một action được đề xuất, hoặc `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
 `UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
-`OTHER_SITE`, `NOTHING_NEWER` hay `LATER`.
+`OTHER_SITE` hay `NOTHING_NEWER`.
 `POST /{id}/corrections` trả về `202` kèm lần chạy, có `triggerType` là `CORRECTION` và `reason`
 là lý do đã nhập; request ID làm một lần lặp lại thành cùng một lần chạy, như với `execute`. Mỗi
 action của một lần chạy sửa có `kind`, `CORRECTION` hoặc `FIRST_DELIVERY`, và `null` ở mọi lần

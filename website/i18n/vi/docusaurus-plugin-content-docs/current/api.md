@@ -310,6 +310,12 @@ phiên bản không do ReleaseFlow ghi (`confluence_page_edited`), khi đọc tr
 (`correction_target_unknown`) hay ghi một trang trên site khác với site của action
 (`correction_target_other_site`), cả hai trước mọi lời gọi; xem
 [Sửa một trang Confluence](automation.md#correcting-a-confluence-page).
+Một bản sửa Notion không ghi gì, và thất bại, khi trang không còn, nằm trong thùng rác, đã lưu
+trữ, hoặc người sửa nó gần nhất không phải integration (`notion_page_edited`), khi đọc trang thất
+bại (`correction_read_failed`), khi nội dung vượt giới hạn của Notion (`notion_content_too_large`,
+trước mọi lời gọi), hoặc khi lần gửi được sửa không ghi lại liên kết tới trang nào
+(`correction_target_unknown`, trước mọi lời gọi); xem
+[Sửa một trang Notion](automation.md#correcting-a-notion-page).
 Một action của lần chạy sửa có `kind`: `CORRECTION` khi nó thay thế một lần gửi, được
 `correctsRevision` nêu tên, hoặc `FIRST_DELIVERY` khi nó gửi bản sửa đổi mới nhất tới một action
 chỉ từng bị bỏ qua; xem [Gửi một bản sửa](automation.md#delivering-a-correction).

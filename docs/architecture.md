@@ -1900,9 +1900,10 @@ of every delivery but a correction, and passes a correction `ActionCommand.Corre
 delivery, the audience's name as it delivered it, the revision, the reason, and the run's
 creation time) to the executor; a first delivery goes as any delivery. The public changelog
 appends a revision; Slack, Microsoft Teams, and email send one new message that starts with
-`changelog.CorrectionLine`'s subject and line, in the note's language; any other destination
-fails a correction as `correction_not_supported`, which the offer gives as `LATER`; after this
-part and the GitHub one, only Notion does.
+`changelog.CorrectionLine`'s subject and line, in the note's language. Every destination but
+Zendesk takes a correction (`AutomationCorrectionService.CORRECTABLE`); the offer gives Zendesk
+`NOT_SUPPORTED`, and a run that names it anyway fails as `correction_not_supported` without a
+call.
 
 A GitHub Release correction is edited in place (ADR-0046, amended 2026-12-13, parts 1 and 2).
 The worker adds to the `Correction`, from the rows it claimed under, the first delivery of the
@@ -1941,6 +1942,30 @@ title as read, the escaped correction line and the note in storage format, and `
 one above the current with the reason and its marker as the message; Confluence's `409` is
 `confluence_page_edited`, another `4xx` `confluence_rejected`, and a `5xx` or a connection lost
 after sending is unknown. Nothing is counted and no version is stored.
+
+A Notion correction replaces the content of a page in place (ADR-0046, amended 2026-12-13, parts
+1 and 2). `NotionPageLink` reads the corrected delivery's `external_reference` for both the offer
+and the run: the page ID is the 32 hexadecimal digits that end the link's last segment, after a
+hyphen or on their own, which covers the `www.notion.so` links Notion gave before it moved them in
+2026 and the `app.notion.com/p/` links it gives since; the host is never called, since every call
+goes to the deployment's Notion address, so it is not checked. A link with no ID is
+`TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run, before any call.
+`NotionActionExecutor` builds the content first, the correction line escaped for Notion's
+enhanced markdown (a backslash before each of ``\ * ~ ` $ [ ] < > { } | ^``, line breaks as one
+space) and the note, and refuses it as `notion_content_too_large` before any call when the request
+body is over Notion's 500 KB or the content counts more than 5,000 blocks (`blocks`: every
+non-blank line outside a fenced block, and one per fenced block, which never counts too few).
+It reads `GET /v1/pages/{id}`: a `404` (gone, or no longer shared with the integration), a page
+`in_trash` or `is_archived`, or a `last_edited_by.id` other than `created_by.id` is
+`notion_page_edited`; a `401` or `403` is `notion_rejected`; any other failure of the read, or a
+page without both editors, is `correction_read_failed`. It then sends
+`PATCH /v1/pages/{id}/markdown` with `{"type":"replace_content","replace_content":{"new_str":…}}`
+on the pinned Notion-Version; a `4xx` is `notion_rejected`, and a `5xx` or a connection lost after
+sending is unknown. Notion has no version to name, so a person's edit between the read and the
+write is replaced; Notion's page history keeps it. A confirmed retry of an unknown replacement
+reads again and, while the integration is still the last editor, writes the same content again:
+nothing on the page names the call that wrote it. Nothing is stored about the page.
+
 `standings` answers the release page's "Where it went" from the same offer, keyed by rule action,
 so the page offers a correction only where the form does.
 

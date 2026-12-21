@@ -84,7 +84,7 @@ class CorrectionRunIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.items[0].kind").doesNotExist())
                 .andExpect(jsonPath("$.items[1].actionType").value("SLACK"))
                 .andExpect(jsonPath("$.items[1].unavailable").value("NOTHING_NEWER"));
-        // A Notion page, delivered before the correction, whose correction comes in a change of its own.
+        // A Notion page, delivered before the correction.
         UUID notionRule = createdRuleId(createRule(published.owner(),
                 notionRule("Wiki", "MANUAL", published.projectId(), published.endUser()))
                 .andExpect(status().isCreated()));
@@ -106,8 +106,11 @@ class CorrectionRunIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.items[1].picked").value(false))
                 // The reason starts as the reasons of the revisions the picked destinations lack.
                 .andExpect(jsonPath("$.suggestedReason").value(REASON));
+        // Notion's page is replaced in place, so it is picked as well.
         offer(published, notionRule)
-                .andExpect(jsonPath("$.items[0].unavailable").value("LATER"))
+                .andExpect(jsonPath("$.items[0].unavailable").doesNotExist())
+                .andExpect(jsonPath("$.items[0].kind").value("CORRECTION"))
+                .andExpect(jsonPath("$.items[0].picked").value(true))
                 .andExpect(jsonPath("$.items[0].carriedRevision").value(1));
 
         // Zendesk keeps what it published, so its state does not matter.

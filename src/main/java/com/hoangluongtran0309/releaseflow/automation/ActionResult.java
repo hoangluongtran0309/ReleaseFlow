@@ -14,7 +14,7 @@ record ActionResult(ExecutionStatus outcome, String externalReference, String er
     static final String ACTION_UNSUPPORTED = "action_unsupported";
     static final String AUDIENCE_RETIRED = "audience_retired";
     static final String NOTHING_FOR_AUDIENCE = "nothing_for_audience";
-    // A correction this destination cannot take yet (#88).
+    // A correction of a destination that takes none: Zendesk keeps what it published.
     static final String CORRECTION_NOT_SUPPORTED = "correction_not_supported";
     // A correction whose corrected delivery recorded no link to a page (ADR-0046, amended 2026-12-13).
     static final String CORRECTION_TARGET_UNKNOWN = "correction_target_unknown";
