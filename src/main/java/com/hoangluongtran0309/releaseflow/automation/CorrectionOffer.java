@@ -95,9 +95,7 @@ public record CorrectionOffer(
         /** Its last successful delivery wrote a page on another Confluence site than the action's. */
         OTHER_SITE,
         /** The note has no revision later than the one it last delivered. */
-        NOTHING_NEWER,
-        /** A Notion correction, which comes in a change of its own (#88). */
-        LATER;
+        NOTHING_NEWER;
 
         /** What an API caller matches on. */
         public String code() {

@@ -694,7 +694,17 @@ run's reason. A message destination starts with `correctedSubject`, "Corrected: 
   ID. The integration created the page, so `created_by.id` is the integration, and one
   `GET /v1/pages/{id}` tells whether anybody else edited it last. The correction then sends
   `PATCH /v1/pages/{id}/markdown` with `replace_content` on the pinned version, `2026-03-11`.
-  Notion pages carry no ReleaseFlow marker, and none is added.
+  Notion pages carry no ReleaseFlow marker, and none is added. Every release since v1.0.0 recorded
+  the `url` Notion answered its create with, as it was: `https://www.notion.so/{title}-{id}` before
+  Notion moved its links in 2026, `https://app.notion.com/p/{title}-{id}` since. The offer and the
+  run read it in one place, which takes the 32 hexadecimal digits ending the link's last segment,
+  after a hyphen or on their own, and does not check the host, which is never called. The reason
+  is escaped for Notion's enhanced markdown, a backslash before each character it lists, and its
+  line breaks become a space. The content is refused before any call, as
+  `notion_content_too_large`, over Notion's documented request limit of 500 KB or its 5,000 blocks
+  for markdown, counted from above. Notion has no version to name in the write, so an edit made
+  between the read and the write, about one request, is replaced; Notion's page history keeps it.
+  This window is narrowed, not closed.
 - **A delivery that recorded no link** (a Confluence or Notion `2xx` that named no page), or a
   link that names no page, is not offered, with the new reason `target_unknown`. The run checks
   again and fails as `correction_target_unknown` without a call.
@@ -738,7 +748,9 @@ capabilities, and the guide says so. Slack, Teams, and email: none.
     write landed (`SUCCEEDED`); the corrected delivery's version means it writes; anything else is
     `confluence_page_edited`.
   - **Notion:** a page a person edited last is `notion_page_edited`; otherwise it replaces the
-    content again, which is the same content if the first call landed.
+    content again, which is the same content if the first call landed. Nothing on the page names
+    the call that wrote it, and Notion's markdown comes back in its own rendering (part 7), so the
+    repeat cannot tell whether the first call landed: it writes the same content a second time.
   - **Slack, Teams, email:** it sends again, the duplicate the person confirmed.
 - **A later revision.** A run carries each note's revision as of its creation, under the release
   lock, so a revision saved while a correction is pending is not in it; when that run ends, the

@@ -867,8 +867,7 @@ where it first appears; ADRs are linked from the slice they record.
     only the corrections;
   - Slack, Microsoft Teams, and email take a correction as one new message, offered but not
     picked: "Corrected: Release {version}" and the correction line, in the note's language, then
-    the note; Notion corrections stay `LATER` until their part, and GitHub's and Confluence's came
-    in the parts below;
+    the note; GitHub's, Confluence's, and Notion's corrections came in the parts below;
   - action runs give `kind` in a correction run, and the run history reads "Correction: revision
     2, replaces revision 1" or "First delivery of revision 1";
   - "Where it went" asks the form's own code: **Deliver the correction** only where the form
@@ -945,6 +944,30 @@ where it first appears; ADRs are linked from the slice they record.
   - the run history explains `confluence_page_edited`, `correction_target_unknown`,
     `correction_target_other_site`, and `correction_read_failed` in both interface languages.
 
+### Correcting a published note, Slice B: Notion pages
+
+- The fifth and last part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  parts 1, 2, and 6, with no migration and dbvault's write to a throwaway page (part 7):
+  - a Notion page takes a correction, picked by default: `GET /v1/pages/{id}` of the page the
+    corrected delivery created, then `PATCH /v1/pages/{id}/markdown` with `replace_content`, on
+    Notion-Version `2026-03-11`, of the correction line and the note. No marker is added;
+  - it writes only while the integration is still the page's last editor; a page that is gone,
+    no longer shared, in the trash, or archived, or that anybody else edited last, is
+    `notion_page_edited`, with nothing written. Notion has no version to name in the write, so an
+    edit between the read and the write is replaced, and Notion's page history keeps it;
+  - a failed read is `correction_read_failed`, or `notion_rejected` when the token is refused; a
+    refused write is `notion_rejected`; a confirmed retry of an unknown write reads again and
+    writes the same content again, since nothing on the page names the call that wrote it;
+  - the content is refused before any call as `notion_content_too_large` over Notion's 500 KB
+    request limit or 5,000 blocks, and the reason is escaped for Notion's enhanced markdown;
+  - the offer and the run read the recorded link the same way (`NotionPageLink`): the page ID is
+    the 32 hexadecimal digits at its end, for the `www.notion.so` and the `app.notion.com/p/`
+    links alike; a delivery whose link has none is not offered (`TARGET_UNKNOWN`), and a run that
+    meets one fails as `correction_target_unknown` before any call;
+  - `LATER` is gone from the offer: every destination but Zendesk takes a correction;
+  - the run history explains `notion_page_edited` in both interface languages.
+
 ### A public page's ETag names its build
 
 - #204, with no migration and no new error code: every public changelog page's ETag is
@@ -964,8 +987,8 @@ where it first appears; ADRs are linked from the slice they record.
 - ADR-0046's Slice B for 1.5.0, as
   [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
   decides it. Messages, first deliveries, translating a published note again, and GitHub
-  Release and Confluence corrections are in place (above); corrections to Notion remain (#88).
-  Zendesk stays out.
+  Release, Confluence, and Notion corrections are in place (above); part 8's acceptance on the
+  lab remains, with the release that carries them (#88). Zendesk stays out.
 
 ## Planned
 

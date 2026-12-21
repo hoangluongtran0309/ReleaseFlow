@@ -291,8 +291,9 @@ class AutomationWorker {
         if (result.isPresent()) {
             return result.get();
         }
-        // A first delivery in a correction run is an ordinary delivery. A correction reaches only
-        // a destination that takes one; the others come in changes of their own (#88).
+        // A first delivery in a correction run is an ordinary delivery. A correction reaches every
+        // destination but Zendesk, which the offer never offers; a run that names one anyway
+        // fails without a call.
         if (claim.correction() != null && !AutomationCorrectionService.CORRECTABLE.contains(claim.actionType())) {
             return ActionResult.failed(ActionResult.CORRECTION_NOT_SUPPORTED);
         }
