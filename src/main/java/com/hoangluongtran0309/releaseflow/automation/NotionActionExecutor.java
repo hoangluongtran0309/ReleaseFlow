@@ -290,7 +290,8 @@ class NotionActionExecutor implements RuleActionExecutor {
     /**
      * The correction line as one paragraph of Notion's markdown that reads as written: line
      * breaks become a space, so nothing in it starts another block, and each character Notion's
-     * enhanced markdown says to escape outside code is escaped with a backslash.
+     * enhanced markdown says to escape outside code is escaped with a backslash, and so is {@code _},
+     * which it does not list but shows as written once escaped.
      */
     static String escapeLine(String text) {
         StringBuilder escaped = new StringBuilder(text.length() + 16);
@@ -302,7 +303,7 @@ class NotionActionExecutor implements RuleActionExecutor {
                 }
                 continue;
             }
-            if ("\\*~`$[]<>{}|^".indexOf(character) >= 0) {
+            if ("\\*~`$[]<>{}|^_".indexOf(character) >= 0) {
                 escaped.append('\\');
             }
             escaped.append(character);

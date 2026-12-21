@@ -941,8 +941,8 @@ fields, the release summary, and this audience's headlines and narratives) looke
 Project context and the language pair's glossary as they are today, instead of as the release
 was published with them. It is how a glossary change or a new Project context reaches a
 published note. With neither changed since publication, every text is answered from the cache
-and nothing is sent, but the note comes back as **Render again** gives it, not as it was saved:
-ADR-0040's repairs apply, so the text can differ from the published one, for example in an
+and nothing is sent, but the preview is the text **Render again** would show, which is not always
+the text as it was saved: ADR-0040's repairs apply, so the text can differ from the published one, for example in an
 identifier's letter case. Otherwise the page counts the texts with no
 answer and the characters sending them costs, and **Send to DeepL** sends only those, through
 the translation queue, as ordinary translation jobs: the glossary sync, bounded retries, and a

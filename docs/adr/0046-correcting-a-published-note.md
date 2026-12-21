@@ -699,8 +699,9 @@ run's reason. A message destination starts with `correctedSubject`, "Corrected: 
   Notion moved its links in 2026, `https://app.notion.com/p/{title}-{id}` since. The offer and the
   run read it in one place, which takes the 32 hexadecimal digits ending the link's last segment,
   after a hyphen or on their own, and does not check the host, which is never called. The reason
-  is escaped for Notion's enhanced markdown, a backslash before each character it lists, and its
-  line breaks become a space. The content is refused before any call, as
+  is escaped for Notion's enhanced markdown, a backslash before each character it lists and before
+  `_`, which it does not list but shows as written once escaped (dbvault saw `\_x\_` read `_x_`), and
+  its line breaks become a space. The content is refused before any call, as
   `notion_content_too_large`, over Notion's documented request limit of 500 KB or its 5,000 blocks
   for markdown, counted from above. Notion has no version to name in the write, so an edit made
   between the read and the write, about one request, is replaced; Notion's page history keeps it.

@@ -130,7 +130,8 @@ class NoteTranslateAgainIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(characters).isEqualTo((Integer) JsonPath.read(missing, "$.missingCharacters")).isPositive();
         save(owner.session(), projectId, releaseId, noteId, 1, JsonPath.read(missing, "$.previewHash"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("release_note_render_incomplete"));
+                .andExpect(jsonPath("$.code").value("release_note_render_incomplete"))
+                .andExpect(jsonPath("$.detail", containsString("Choose \"Send to DeepL\" to send them")));
 
         // Only an administrator spends the characters, and only as many as were shown.
         MockHttpSession member = member(owner.organizationId(), "member@example.com");
