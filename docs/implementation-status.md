@@ -960,7 +960,8 @@ where it first appears; ADRs are linked from the slice they record.
     refused write is `notion_rejected`; a confirmed retry of an unknown write reads again and
     writes the same content again, since nothing on the page names the call that wrote it;
   - the content is refused before any call as `notion_content_too_large` over Notion's 500 KB
-    request limit or 5,000 blocks, and the reason is escaped for Notion's enhanced markdown;
+    request limit or 5,000 blocks, and the reason is escaped for Notion's enhanced markdown, `_`
+    included;
   - the offer and the run read the recorded link the same way (`NotionPageLink`): the page ID is
     the 32 hexadecimal digits at its end, for the `www.notion.so` and the `app.notion.com/p/`
     links alike; a delivery whose link has none is not offered (`TARGET_UNKNOWN`), and a run that

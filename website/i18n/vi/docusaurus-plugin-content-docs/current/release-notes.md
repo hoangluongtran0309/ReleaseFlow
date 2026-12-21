@@ -898,9 +898,9 @@ bằng tay.
 tóm tắt release, và headline cùng narrative của audience này) được tra theo ngữ cảnh Project và
 bảng thuật ngữ của cặp ngôn ngữ như hiện nay, thay vì như lúc release được publish. Đó là cách một
 thay đổi bảng thuật ngữ hay một ngữ cảnh Project mới tới được một note đã publish. Nếu cả hai không
-đổi từ khi publish, mọi đoạn văn được trả lời từ bộ nhớ đệm và không có gì được gửi đi, nhưng note
-trở lại như **Dựng lại** cho ra, không phải như lúc được lưu: các sửa chữa của ADR-0040 vẫn được áp
-dụng, nên nội dung có thể khác bản đã publish, chẳng hạn ở chữ hoa chữ thường của một định danh. Nếu
+đổi từ khi publish, mọi đoạn văn được trả lời từ bộ nhớ đệm và không có gì được gửi đi, nhưng bản
+xem trước là nội dung mà **Dựng lại** sẽ cho ra, không phải lúc nào cũng là nội dung như lúc được
+lưu: các sửa chữa của ADR-0040 vẫn được áp dụng, nên nội dung có thể khác bản đã publish, chẳng hạn ở chữ hoa chữ thường của một định danh. Nếu
 có, trang đếm các đoạn văn chưa có câu trả lời và số ký tự gửi chúng sẽ tốn,
 và **Gửi tới DeepL** chỉ gửi những đoạn đó, qua hàng đợi dịch, như các job dịch thông thường: đồng bộ
 bảng thuật ngữ, số lần thử lại có giới hạn, và việc dừng khi gặp `456` đều như lúc duyệt. Trang cho

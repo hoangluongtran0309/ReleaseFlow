@@ -1951,9 +1951,10 @@ hyphen or on their own, which covers the `www.notion.so` links Notion gave befor
 goes to the deployment's Notion address, so it is not checked. A link with no ID is
 `TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run, before any call.
 `NotionActionExecutor` builds the content first, the correction line escaped for Notion's
-enhanced markdown (a backslash before each of ``\ * ~ ` $ [ ] < > { } | ^``, line breaks as one
-space) and the note, and refuses it as `notion_content_too_large` before any call when the request
-body is over Notion's 500 KB or the content counts more than 5,000 blocks (`blocks`: every
+enhanced markdown (a backslash before each of ``\ * ~ ` $ [ ] < > { } | ^`` and before `_`, which
+Notion does not list but shows as written once escaped, line breaks as one space) and the note,
+and refuses it as `notion_content_too_large` before any call when the request body is over
+Notion's 500 KB or the content counts more than 5,000 blocks (`blocks`: every
 non-blank line outside a fenced block, and one per fenced block, which never counts too few).
 It reads `GET /v1/pages/{id}`: a `404` (gone, or no longer shared with the integration), a page
 `in_trash` or `is_archived`, or a `last_edited_by.id` other than `created_by.id` is

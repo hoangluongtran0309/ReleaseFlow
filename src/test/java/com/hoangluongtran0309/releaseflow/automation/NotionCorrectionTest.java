@@ -210,14 +210,16 @@ class NotionCorrectionTest {
         String written = JSON.readTree(NOTION.requests().getLast().body())
                 .path("replace_content").path("new_str").asString();
         assertThat(written).startsWith(CorrectionLine.of("en", CORRECTED_AT, "")
-                + "Use \\*bold\\* _x_ \\`code\\` \\[a\\](b) # \\<b\\> & \\~s\\~ \\$x\\$ \\{y\\} \\|z\\| \\^w\\\\ end"
+                + "Use \\*bold\\* \\_x\\_ \\`code\\` \\[a\\](b) # \\<b\\> & \\~s\\~ \\$x\\$ \\{y\\} \\|z\\| \\^w\\\\ end"
                 + " next line\n\n# Release 1.5.0");
     }
 
     @Test
-    void escapesEachCharacterNotionsMarkdownSaysToEscape() {
-        assertThat(NotionActionExecutor.escapeLine("\\*~`$[]<>{}|^")).isEqualTo("\\\\\\*\\~\\`\\$\\[\\]\\<\\>\\{\\}\\|\\^");
-        assertThat(NotionActionExecutor.escapeLine("a\r\n\r\nb\nc &_#")).isEqualTo("a b c &_#");
+    void escapesEachCharacterNotionsMarkdownSaysToEscapeAndTheUnderscore() {
+        assertThat(NotionActionExecutor.escapeLine("\\*~`$[]<>{}|^_")).isEqualTo("\\\\\\*\\~\\`\\$\\[\\]\\<\\>\\{\\}\\|\\^\\_");
+        assertThat(NotionActionExecutor.escapeLine("a\r\n\r\nb\nc &_#")).isEqualTo("a b c &\\_#");
+        assertThat(NotionActionExecutor.escapeLine("Set DBVAULT_ALLOW_PLAIN_HTTP."))
+                .isEqualTo("Set DBVAULT\\_ALLOW\\_PLAIN\\_HTTP.");
     }
 
     @Test
