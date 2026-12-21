@@ -228,8 +228,9 @@ with the download of the latest revision. The form lists every action of the rul
   Zendesk keeps the article it published, so correct it there by hand; nobody knows whether its
   last delivery arrived, so settle that run first; a delivery of it has not finished; it was only
   skipped and nothing in the release concerns its audience, so it would be skipped again; it
-  never delivered the release; its last delivery recorded no page, so nothing says which page to
-  correct; it already holds the latest revision; or it is a Notion destination, whose correction
+  never delivered the release; its last delivery recorded no link to a page, so nothing says which
+  page to correct; its last delivery wrote a page on another Confluence site than the action's, so
+  correct that page there by hand; it already holds the latest revision; or it is a Notion destination, whose correction
   comes in a change of its own
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). An action that never ran
   for the release, such as one added to the rule afterwards, is delivered through a rule run by
@@ -306,9 +307,13 @@ in between. Nothing is written, and the action fails, when:
   page in Confluence by hand; ReleaseFlow never writes over a person's version;
 - reading the page failed: `correction_read_failed`, or `confluence_rejected` when Confluence
   refused the token; or Confluence refused the new version (`confluence_rejected`);
-- the delivery it corrects recorded no page, or one on another site than the action's:
-  `correction_target_unknown`, before any call. Such a delivery is not offered in the first
-  place.
+- the delivery it corrects recorded no link to a page: `correction_target_unknown`; or a page on
+  another site than the action's: `correction_target_other_site`. Either fails before any call.
+  Such a delivery is not offered in the first place (`TARGET_UNKNOWN` or `OTHER_SITE`): the offer
+  reads the recorded link exactly as the run does. A run takes the action's configuration when it
+  is created, so editing the site afterwards does not change where that run writes; the run still
+  reads the link again before calling anything. The site is compared as an origin, so writing it
+  again in another case or with a trailing slash keeps it the same site.
 
 A failed correction can be run again, which reads the page again. A version whose outcome nobody
 heard is unknown; running it again with the duplicate confirmed reads first, and a current
@@ -386,7 +391,7 @@ a run made before revisions existed carried revision `1`.
 `kind` is `CORRECTION` or `FIRST_DELIVERY` for an offered action and `null` otherwise, and
 `unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
 `UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
-`NOTHING_NEWER`, or `LATER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
+`OTHER_SITE`, `NOTHING_NEWER`, or `LATER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
 `CORRECTION` and whose `reason` is the one given; the request ID makes a repeat the same run,
 as `execute`'s does. Each action of a correction run has `kind`, `CORRECTION` or
 `FIRST_DELIVERY`, and `null` on any other run; a correction also has `correctsRevision`, the

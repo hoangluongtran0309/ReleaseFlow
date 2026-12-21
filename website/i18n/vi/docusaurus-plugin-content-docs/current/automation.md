@@ -223,8 +223,9 @@ gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết t
   dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; không ai biết lần gửi gần nhất của
   nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó chỉ từng bị
   bỏ qua và không có gì trong release liên quan tới audience của nó, nên nó sẽ lại bị bỏ qua; nó
-  chưa từng gửi release này; lần gửi gần nhất của nó không ghi lại trang nào, nên không biết phải
-  sửa trang nào; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận Notion, mà việc sửa sẽ có
+  chưa từng gửi release này; lần gửi gần nhất của nó không ghi lại liên kết tới trang nào, nên
+  không biết phải sửa trang nào; lần gửi gần nhất của nó ghi một trang trên site Confluence khác
+  với site của action, nên hãy sửa trực tiếp trang đó ở site kia; nó đã giữ bản sửa đổi mới nhất; hoặc nó là một nơi nhận Notion, mà việc sửa sẽ có
   trong một thay đổi riêng
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)). Một action chưa từng chạy
   cho release này, chẳng hạn một action được thêm vào quy tắc về sau, được gửi qua một quy tắc
@@ -301,8 +302,13 @@ giữa. Không gì được ghi, và action thất bại, khi:
   đè lên phiên bản của một người;
 - đọc trang thất bại: `correction_read_failed`, hoặc `confluence_rejected` khi Confluence từ chối
   token; hoặc Confluence từ chối phiên bản mới (`confluence_rejected`);
-- lần gửi được sửa không ghi lại trang nào, hoặc ghi một trang trên site khác với site của action:
-  `correction_target_unknown`, trước mọi lời gọi. Lần gửi như vậy vốn không được đề xuất.
+- lần gửi được sửa không ghi lại liên kết tới trang nào: `correction_target_unknown`; hoặc ghi một
+  trang trên site khác với site của action: `correction_target_other_site`. Cả hai đều thất bại
+  trước mọi lời gọi. Lần gửi như vậy vốn không được đề xuất (`TARGET_UNKNOWN` hoặc `OTHER_SITE`):
+  phần đề xuất đọc liên kết đã ghi đúng như lần chạy đọc nó. Một lần chạy lấy cấu hình của action
+  lúc nó được tạo, nên sửa site sau đó không đổi nơi lần chạy đó ghi; lần chạy vẫn đọc lại liên kết
+  trước khi gọi bất cứ gì. Site được so sánh như một origin, nên viết lại nó bằng chữ hoa khác hay
+  thêm dấu gạch chéo cuối vẫn là cùng một site.
 
 Một bản sửa thất bại có thể được chạy lại, và lần chạy lại đọc trang lần nữa. Một phiên bản không
 ai biết kết quả là không rõ; chạy lại nó kèm xác nhận gửi trùng sẽ đọc trước, và nếu phiên bản
@@ -380,7 +386,7 @@ một lần chạy có từ trước khi có bản sửa đổi đã mang bản 
 `kind` là `CORRECTION` hoặc `FIRST_DELIVERY` với một action được đề xuất và `null` nếu không, còn
 `unavailable` là `null` với một action được đề xuất, hoặc `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
 `UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
-`NOTHING_NEWER` hay `LATER`.
+`OTHER_SITE`, `NOTHING_NEWER` hay `LATER`.
 `POST /{id}/corrections` trả về `202` kèm lần chạy, có `triggerType` là `CORRECTION` và `reason`
 là lý do đã nhập; request ID làm một lần lặp lại thành cùng một lần chạy, như với `execute`. Mỗi
 action của một lần chạy sửa có `kind`, `CORRECTION` hoặc `FIRST_DELIVERY`, và `null` ở mọi lần

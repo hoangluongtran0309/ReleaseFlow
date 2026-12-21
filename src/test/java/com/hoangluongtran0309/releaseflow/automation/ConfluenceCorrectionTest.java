@@ -14,8 +14,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -241,10 +241,10 @@ class ConfluenceCorrectionTest {
     }
 
     @Test
-    void callsNothingWithoutALinkThatNamesAPageOnTheActionsSite() {
+    void callsNothingWithoutALinkToAPage() {
         for (String link : new String[]{null, "", ConfluenceStub.SITE + "/wiki/spaces/42/pages/",
-                ConfluenceStub.SITE + "/wiki/spaces/42/pages/65601x",
-                "https://other.atlassian.net/wiki/spaces/42/pages/65601"}) {
+                ConfluenceStub.SITE + "/wiki/spaces/42/pages/65601x", ConfluenceStub.SITE + "/wiki/pages/65601",
+                ConfluenceStub.SITE + "/wiki/spaces/42/overview"}) {
             ActionResult result = executor.execute(command(correctionOf(first, link)));
             assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
             assertThat(result.errorCode()).isEqualTo(ActionResult.CORRECTION_TARGET_UNKNOWN);
@@ -252,11 +252,48 @@ class ConfluenceCorrectionTest {
         assertThat(CONFLUENCE.requests()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "  00000000000000000000000000000042  ", "99999999999999999999999999999999"})
+    void findsThePageAFirstDeliveryLinkedWhateverSpaceTheSettingAllows(String space) {
+        // The space setting takes up to 32 digits, leading zeros and spaces around them included,
+        // and the first delivery writes it into the link it records as it was validated.
+        Map<String, String> configuration = new HashMap<>(CONFIGURATION);
+        configuration.put(ConfluenceActionExecutor.SPACE_KEY, space);
+
+        ActionResult delivered = executor.execute(command(null, configuration));
+
+        assertThat(delivered.externalReference())
+                .isEqualTo(ConfluenceStub.SITE + "/wiki/spaces/" + space.strip() + "/pages/" + ConfluenceStub.PAGE_ID);
+        ConfluencePageLink link = ConfluencePageLink.of(ConfluenceStub.SITE, delivered.externalReference());
+        assertThat(link.kind()).isEqualTo(ConfluencePageLink.Kind.PAGE);
+        assertThat(link.pageId()).isEqualTo(ConfluenceStub.PAGE_ID);
+
+        ActionResult corrected = executor.execute(command(correctionOf(first, delivered.externalReference()),
+                configuration));
+        assertThat(corrected.outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
+        assertThat(CONFLUENCE.page(ConfluenceStub.PAGE_ID).version()).isEqualTo(2);
+    }
+
     @Test
-    void readsThePageIdAtTheEndOfTheRecordedLink() {
-        assertThat(ConfluenceActionExecutor.pageId(ConfluenceStub.SITE, LINK)).contains(ConfluenceStub.PAGE_ID);
-        assertThat(ConfluenceActionExecutor.pageId(ConfluenceStub.SITE, ConfluenceStub.SITE + "/wiki/pages/1"))
-                .isEqualTo(Optional.empty());
+    void callsNothingForAPageOnAnotherSiteThanTheActions() {
+        ActionResult result = executor.execute(command(
+                correctionOf(first, "https://other.atlassian.net/wiki/spaces/42/pages/" + ConfluenceStub.PAGE_ID)));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
+        assertThat(result.errorCode()).isEqualTo(ActionResult.CORRECTION_TARGET_OTHER_SITE);
+        assertThat(CONFLUENCE.requests()).isEmpty();
+    }
+
+    @Test
+    void correctsAPageOnTheSameSiteWrittenInAnotherCaseOrWithATrailingSlash() {
+        firstVersion();
+        Map<String, String> configuration = new HashMap<>(CONFIGURATION);
+        configuration.put(ConfluenceSite.KEY, "HTTPS://ACME.Atlassian.net//");
+
+        ActionResult result = executor.execute(command(correctionOf(first, LINK), configuration));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
+        assertThat(CONFLUENCE.page(ConfluenceStub.PAGE_ID).version()).isEqualTo(2);
     }
 
     @Test
@@ -307,8 +344,12 @@ class ConfluenceCorrectionTest {
     }
 
     private ActionCommand command(ActionCommand.Correction correction) {
+        return command(correction, CONFIGURATION);
+    }
+
+    private ActionCommand command(ActionCommand.Correction correction, Map<String, String> configuration) {
         return new ActionCommand(actionRun, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "1.5.0",
-                "End users", "en", NOTE, CONFIGURATION, "confluence-api-token", correction);
+                "End users", "en", NOTE, configuration, "confluence-api-token", correction);
     }
 
     private static ConfluenceActionExecutor executor(String baseUrl) {

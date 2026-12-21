@@ -306,8 +306,9 @@ nháp (`github_release_missing`), hoặc khi nội dung của nó không phải 
 (`github_release_edited`); xem [Sửa một GitHub Release](automation.md#correcting-a-github-release).
 Một bản sửa Confluence không ghi gì, và thất bại, khi trang không còn hoặc có người đã lưu một
 phiên bản không do ReleaseFlow ghi (`confluence_page_edited`), khi đọc trang thất bại
-(`correction_read_failed`), hoặc khi lần gửi được sửa không ghi lại trang nào
-(`correction_target_unknown`, trước mọi lời gọi); xem
+(`correction_read_failed`), hoặc khi lần gửi được sửa không ghi lại liên kết tới trang nào
+(`correction_target_unknown`) hay ghi một trang trên site khác với site của action
+(`correction_target_other_site`), cả hai trước mọi lời gọi; xem
 [Sửa một trang Confluence](automation.md#correcting-a-confluence-page).
 Một action của lần chạy sửa có `kind`: `CORRECTION` khi nó thay thế một lần gửi, được
 `correctsRevision` nêu tên, hoặc `FIRST_DELIVERY` khi nó gửi bản sửa đổi mới nhất tới một action

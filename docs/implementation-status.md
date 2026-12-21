@@ -936,10 +936,14 @@ where it first appears; ADRs are linked from the slice they record.
   - a failed read is `correction_read_failed`, or `confluence_rejected` when the token is refused;
     a refused write is `confluence_rejected`; a confirmed retry of an unknown write that finds its
     own message succeeds without writing twice;
-  - a delivery that recorded no page is not offered (`TARGET_UNKNOWN`, seventh in the amendment's
-    order), and a run that finds none fails as `correction_target_unknown` before any call;
-  - the run history explains `confluence_page_edited`, `correction_target_unknown`, and
-    `correction_read_failed` in both interface languages.
+  - the offer and the run read the recorded link the same way (`ConfluencePageLink`): a delivery
+    that recorded no link to a page is not offered (`TARGET_UNKNOWN`, seventh in the amendment's
+    order), nor is one that wrote a page on another Confluence site than the action's
+    (`OTHER_SITE`, eighth); a run that meets either fails as `correction_target_unknown` or
+    `correction_target_other_site` before any call. The site is compared as an origin, so a
+    change of case or a trailing slash keeps it the same site;
+  - the run history explains `confluence_page_edited`, `correction_target_unknown`,
+    `correction_target_other_site`, and `correction_read_failed` in both interface languages.
 
 ### A public page's ETag names its build
 

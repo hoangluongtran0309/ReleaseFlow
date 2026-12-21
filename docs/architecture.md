@@ -1921,11 +1921,16 @@ it sent in `ActionResult.sentBodySha256`, and `finish` records it with the outco
 write provably never left; a retry never clears it.
 
 A Confluence correction writes a new version of a page (ADR-0046, amended 2026-12-13, parts 1
-and 2). The `Correction` also carries the corrected delivery's `external_reference`, and
-`ConfluenceActionExecutor` takes the page ID at its end, only from a link on the action's own
-site; without one it fails as `correction_target_unknown` before any call, and the offer gives
-such a delivery `TARGET_UNKNOWN` (`AutomationCorrectionService.FOUND_BY_LINK`), seventh in the
-amendment's order. It reads `GET /wiki/api/v2/pages/{id}?body-format=storage` and decides in
+and 2). The `Correction` also carries the corrected delivery's `external_reference`, which
+`ConfluencePageLink` reads for both the offer and the run, so whatever is offered the run can
+find: a page link on the action's own site gives the page ID at its end; no link, or one that
+names no page, is `TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run; a
+page on another site than the action's is `OTHER_SITE` and `correction_target_other_site`. Both
+are seventh and eighth in the amendment's order, and the run fails either before any call. The
+action's site is compared as the origin `ConfluenceSite.validated` gives, against the link's
+scheme and lower-cased host, so a site written again in another case or with a trailing slash
+stays the same site. The run reads the site from the configuration it took when it was created,
+the moment the offer was checked, so the run's check only meets a row changed since. It reads `GET /wiki/api/v2/pages/{id}?body-format=storage` and decides in
 order: a `404` or a page that is not `current` is `confluence_page_edited`; a version message
 naming this action run (`releaseflow-action:{id}`) means its write landed (`SUCCEEDED`, no
 call); otherwise it writes only when the corrected delivery is the chain's first and the page is

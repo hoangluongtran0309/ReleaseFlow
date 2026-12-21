@@ -303,8 +303,9 @@ draft (`github_release_missing`), or when its body is not what the corrected del
 (`github_release_edited`); see [Correcting a GitHub Release](automation.md#correcting-a-github-release).
 A Confluence correction writes nothing, and fails, when the page is gone or somebody saved a
 version ReleaseFlow did not write (`confluence_page_edited`), when reading the page failed
-(`correction_read_failed`), or when the delivery it corrects recorded no page
-(`correction_target_unknown`, before any call); see
+(`correction_read_failed`), or when the delivery it corrects recorded no link to a page
+(`correction_target_unknown`) or a page on another site than the action's
+(`correction_target_other_site`), both before any call; see
 [Correcting a Confluence page](automation.md#correcting-a-confluence-page).
 An action of a correction run has `kind`: `CORRECTION` when it replaces a delivery, which
 `correctsRevision` names, or `FIRST_DELIVERY` when it delivers the latest revision to an action

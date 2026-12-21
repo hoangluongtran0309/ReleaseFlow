@@ -16,6 +16,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,7 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * A correction of a Confluence page, against the stand-in that keeps versions (ADR-0046, amended
  * 2026-12-13, parts 1, 2, and 6): the page the first delivery recorded gets a new version, only
- * over the version ReleaseFlow last wrote, and a delivery that recorded no page is not offered.
+ * over the version ReleaseFlow last wrote. A delivery whose link names no page, or a page on another
+ * site than the action's, is not offered, and the run checks again before any call.
  */
 class ConfluenceCorrectionIntegrationTest extends AutomationIntegrationTestBase {
 
@@ -170,7 +172,7 @@ class ConfluenceCorrectionIntegrationTest extends AutomationIntegrationTestBase 
     }
 
     @Test
-    void neverOffersADeliveryThatRecordedNoPageAndFailsOneThatLostItWithoutACall() throws Exception {
+    void neverOffersADeliveryThatRecordedNoLinkToAPageAndFailsOneThatLostItWithoutACall() throws Exception {
         // Confluence answered 2xx without naming the page, so the delivery recorded no link.
         CONFLUENCE.createWithoutId();
         Delivered delivered = delivered();
@@ -186,18 +188,18 @@ class ConfluenceCorrectionIntegrationTest extends AutomationIntegrationTestBase 
         startRequest(delivered, REASON)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("automation_correction_not_offered"))
-                .andExpect(jsonPath("$.detail").value("Action 1 is not offered: its last delivery recorded no page, "
-                        + "so nothing says which page to correct."));
+                .andExpect(jsonPath("$.detail").value("Action 1 is not offered: its last delivery recorded no link "
+                        + "to a page, so nothing says which page to correct."));
         // The form says why, in either interface language.
         String form = "/automation/" + delivered.ruleId() + "/corrections";
         mockMvc.perform(get(form).session(delivered.owner().session())
                         .param("releaseId", delivered.releaseId().toString()))
                 .andExpect(content().string(containsString(
-                        "Its last delivery recorded no page, so nothing says which page to correct.")));
+                        "Its last delivery recorded no link to a page, so nothing says which page to correct.")));
         mockMvc.perform(get(form).session(delivered.owner().session()).param("lang", "vi")
                         .param("releaseId", delivered.releaseId().toString()))
                 .andExpect(content().string(containsString(
-                        "Lần gửi gần nhất của nó không ghi lại trang nào, nên không biết phải sửa trang nào.")));
+                        "Lần gửi gần nhất của nó không ghi lại liên kết tới trang nào, nên không biết phải sửa trang nào.")));
 
         // The run checks again: a link lost after the run was created means no call.
         jdbcTemplate.update("UPDATE automation_action_runs SET external_reference = ? WHERE id = ?", LINK,
@@ -211,7 +213,89 @@ class ConfluenceCorrectionIntegrationTest extends AutomationIntegrationTestBase 
         assertThat(CONFLUENCE.requests()).hasSize(calls);
         mockMvc.perform(get("/automation").session(delivered.owner().session()))
                 .andExpect(content().string(containsString(
-                        "Its last delivery recorded no page, so nothing was called.")));
+                        "Its last delivery recorded no link to a page, so nothing was called.")));
+    }
+
+    @Test
+    void treatsALinkOnTheActionsSiteThatNamesNoPageAsNoLink() throws Exception {
+        Delivered delivered = delivered();
+        correctByHand(delivered, REVISION_2, REASON);
+        recordLink(delivered, ConfluenceStub.SITE + "/wiki/spaces/42/overview");
+
+        offer(delivered).andExpect(jsonPath("$.items[0].unavailable").value("TARGET_UNKNOWN"));
+        startRequest(delivered, REASON)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("automation_correction_not_offered"));
+
+        // The same link found by the run, after the run was created: no call.
+        recordLink(delivered, LINK);
+        UUID runId = start(delivered, REASON);
+        recordLink(delivered, ConfluenceStub.SITE + "/wiki/spaces/42/overview");
+        int calls = CONFLUENCE.requests().size();
+        deliverEverything();
+        expectFailed(runId, "correction_target_unknown");
+        assertThat(CONFLUENCE.requests()).hasSize(calls);
+    }
+
+    @Test
+    void neverOffersAPageOnAnotherSiteAndFailsARunThatFindsOneWithoutACall() throws Exception {
+        Delivered delivered = delivered();
+        correctByHand(delivered, REVISION_2, REASON);
+        // An administrator points the action at another site after it delivered.
+        editSite(delivered, "https://other.atlassian.net");
+
+        offer(delivered)
+                .andExpect(jsonPath("$.items[0].unavailable").value("OTHER_SITE"))
+                .andExpect(jsonPath("$.items[0].kind").doesNotExist())
+                .andExpect(jsonPath("$.items[0].picked").value(false));
+        startRequest(delivered, REASON)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("automation_correction_not_offered"))
+                .andExpect(jsonPath("$.detail").value("Action 1 is not offered: its last delivery wrote a page on "
+                        + "another Confluence site than this action's, so it cannot be corrected from here."));
+        String form = "/automation/" + delivered.ruleId() + "/corrections";
+        mockMvc.perform(get(form).session(delivered.owner().session())
+                        .param("releaseId", delivered.releaseId().toString()))
+                .andExpect(content().string(containsString("Its last delivery wrote a page on another Confluence "
+                        + "site than this action&#39;s, so it cannot be corrected from here.")));
+        mockMvc.perform(get(form).session(delivered.owner().session()).param("lang", "vi")
+                        .param("releaseId", delivered.releaseId().toString()))
+                .andExpect(content().string(containsString("Lần gửi gần nhất của nó ghi một trang trên site "
+                        + "Confluence khác với site của action này, nên không sửa được từ đây.")));
+
+        // Offered on its own site again. A run takes the action's configuration when it is
+        // created, so an edit after that does not reach it; the run still reads the link again,
+        // and one changed since to name a page on another site means no call.
+        editSite(delivered, ConfluenceStub.SITE);
+        UUID runId = start(delivered, REASON);
+        recordLink(delivered, "https://other.atlassian.net/wiki/spaces/42/pages/" + ConfluenceStub.PAGE_ID);
+        int calls = CONFLUENCE.requests().size();
+        deliverEverything();
+        expectFailed(runId, "correction_target_other_site");
+        assertThat(CONFLUENCE.requests()).hasSize(calls);
+        mockMvc.perform(get("/automation").session(delivered.owner().session()))
+                .andExpect(content().string(containsString("Its last delivery wrote a page on another Confluence "
+                        + "site than this action&#39;s, so nothing was called.")));
+        assertThat(CONFLUENCE.page(ConfluenceStub.PAGE_ID).version()).isEqualTo(1);
+    }
+
+    @Test
+    void stillOffersAndCorrectsAPageOnItsSiteWrittenAgainInAnotherCase() throws Exception {
+        Delivered delivered = delivered();
+        correctByHand(delivered, REVISION_2, REASON);
+        editSite(delivered, "HTTPS://ACME.Atlassian.net/");
+
+        offer(delivered)
+                .andExpect(jsonPath("$.items[0].unavailable").doesNotExist())
+                .andExpect(jsonPath("$.items[0].kind").value("CORRECTION"))
+                .andExpect(jsonPath("$.items[0].picked").value(true));
+        UUID runId = start(delivered, REASON);
+        deliverEverything();
+
+        mockMvc.perform(get("/api/automation/runs/{id}", runId).session(delivered.owner().session()))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.actions[0].externalReference").value(LINK));
+        assertThat(CONFLUENCE.page(ConfluenceStub.PAGE_ID).version()).isEqualTo(2);
     }
 
     /** A rule that publishes end users' English note as a Confluence page, delivered. */
@@ -235,6 +319,27 @@ class ConfluenceCorrectionIntegrationTest extends AutomationIntegrationTestBase 
 
     private record Delivered(Owner owner, UUID projectId, UUID releaseId, UUID ruleId, UUID ruleAction,
                              UUID firstDelivery) {
+    }
+
+    // The site of the delivered action, edited by its administrator; the action and its token stay.
+    private void editSite(Delivered delivered, String siteUrl) throws Exception {
+        UUID audience = jdbcTemplate.queryForObject(
+                "SELECT audience_id FROM automation_rule_actions WHERE id = ?", UUID.class, delivered.ruleAction());
+        String rule = """
+                {"name":"Wiki","triggerType":"RELEASE_PUBLISHED","projectId":"%s",
+                 "actions":[{"id":"%s","actionType":"CONFLUENCE","audienceId":"%s","language":"en",
+                 "siteUrl":"%s","email":"%s","spaceId":"42"}]}
+                """.formatted(delivered.projectId(), delivered.ruleAction(), audience, siteUrl, CONFLUENCE_ACCOUNT);
+        mockMvc.perform(put("/api/automation/rules/{id}", delivered.ruleId()).session(delivered.owner().session())
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(rule))
+                .andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject("SELECT id FROM automation_rule_actions WHERE rule_id = ?",
+                UUID.class, delivered.ruleId())).isEqualTo(delivered.ruleAction());
+    }
+
+    private void recordLink(Delivered delivered, String link) {
+        jdbcTemplate.update("UPDATE automation_action_runs SET external_reference = ? WHERE id = ?", link,
+                delivered.firstDelivery());
     }
 
     // Version 1 of the page, as the first delivery's create left it.

@@ -162,17 +162,23 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
      */
     private ActionResult correct(ActionCommand command, Target target) {
         ActionCommand.Correction correction = command.correction();
-        Optional<String> pageId = pageId(target, correction.correctedExternalReference());
-        if (pageId.isEmpty()) {
-            // Nothing says which page the corrected delivery wrote, so nothing is called.
+        // Read as the offer read it when the run was created, from the configuration the run
+        // took then; read again here, as the site is before every call, so a row changed since
+        // cannot point the correction elsewhere. Either way nothing is called.
+        ConfluencePageLink link = ConfluencePageLink.of(target.site(), correction.correctedExternalReference());
+        if (link.kind() == ConfluencePageLink.Kind.NO_PAGE) {
             return ActionResult.failed(ActionResult.CORRECTION_TARGET_UNKNOWN);
         }
+        if (link.kind() == ConfluencePageLink.Kind.OTHER_SITE) {
+            return ActionResult.failed(ActionResult.CORRECTION_TARGET_OTHER_SITE);
+        }
+        String pageId = link.pageId();
         String storage = paragraph(CorrectionLine.of(command.language(), correction.correctedAt(), correction.reason()))
                 + "\n" + MarkdownHtml.render(command.noteContent()) + "\n" + marker(command.actionRunId());
         if (storage.getBytes(StandardCharsets.UTF_8).length > MAX_STORAGE_BYTES) {
             return ActionResult.failed(CONTENT_TOO_LARGE);
         }
-        String pageAddress = callAddress(target) + "/wiki/api/v2/pages/" + pageId.get();
+        String pageAddress = callAddress(target) + "/wiki/api/v2/pages/" + pageId;
         final Page page;
         try {
             ResponseEntity<String> read = restClient.get()
@@ -183,20 +189,20 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
             Optional<Page> parsed = read.getStatusCode().is2xxSuccessful() ? page(read.getBody()) : Optional.empty();
             if (parsed.isEmpty()) {
                 log.warn("Confluence answered HTTP {} without a page reading page {} for release {}.",
-                        read.getStatusCode().value(), pageId.get(), command.releaseId());
+                        read.getStatusCode().value(), pageId, command.releaseId());
                 return ActionResult.failed(ActionResult.CORRECTION_READ_FAILED);
             }
             page = parsed.get();
         } catch (RestClientResponseException exception) {
             int status = exception.getStatusCode().value();
-            log.warn("Confluence answered HTTP {} reading page {} for release {}.", status, pageId.get(),
+            log.warn("Confluence answered HTTP {} reading page {} for release {}.", status, pageId,
                     command.releaseId());
             if (status == 404) {
                 return ActionResult.failed(PAGE_EDITED);
             }
             return ActionResult.failed(status == 401 || status == 403 ? REJECTED : ActionResult.CORRECTION_READ_FAILED);
         } catch (RestClientException exception) {
-            log.warn("Could not reach Confluence to read page {} for release {}.", pageId.get(), command.releaseId());
+            log.warn("Could not reach Confluence to read page {} for release {}.", pageId, command.releaseId());
             return ActionResult.failed(ActionResult.CORRECTION_READ_FAILED);
         }
         if (!"current".equals(page.status())) {
@@ -211,7 +217,7 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
             return ActionResult.failed(PAGE_EDITED);
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("id", pageId.get());
+        body.put("id", pageId);
         body.put("status", "current");
         body.put("title", page.title());
         body.put("body", Map.of("representation", "storage", "value", storage));
@@ -231,12 +237,12 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
             }
             // A redirect is not followed, so no version was written wherever it pointed.
             log.warn("Confluence answered HTTP {} to version {} of page {} for release {}.",
-                    updated.getStatusCode().value(), page.version() + 1, pageId.get(), command.releaseId());
+                    updated.getStatusCode().value(), page.version() + 1, pageId, command.releaseId());
             return ActionResult.failed(REJECTED);
         } catch (RestClientResponseException exception) {
             int status = exception.getStatusCode().value();
             log.warn("Confluence answered HTTP {} to version {} of page {} for release {}.", status,
-                    page.version() + 1, pageId.get(), command.releaseId());
+                    page.version() + 1, pageId, command.releaseId());
             if (status == 409) {
                 // Somebody saved a version between the read and the write.
                 return ActionResult.failed(PAGE_EDITED);
@@ -247,12 +253,12 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
         } catch (RestClientException exception) {
             if (OutboundCalls.neverSent(exception)) {
                 log.warn("Could not reach Confluence with version {} of page {} for release {}; nothing was sent.",
-                        page.version() + 1, pageId.get(), command.releaseId());
+                        page.version() + 1, pageId, command.releaseId());
                 return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
             }
             // The version may have been saved before the connection failed.
             log.warn("Could not reach Confluence with version {} of page {} for release {}.",
-                    page.version() + 1, pageId.get(), command.releaseId());
+                    page.version() + 1, pageId, command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);
         }
     }
@@ -262,23 +268,6 @@ class ConfluenceActionExecutor implements RuleActionExecutor {
      * built as {@code {site}/wiki/spaces/{space}/pages/{id}}. A link on another site than the
      * action's names no page here.
      */
-    static Optional<String> pageId(String site, String link) {
-        String prefix = site + "/wiki/spaces/";
-        if (link == null || !link.startsWith(prefix)) {
-            return Optional.empty();
-        }
-        int pages = link.lastIndexOf("/pages/");
-        if (pages < prefix.length()) {
-            return Optional.empty();
-        }
-        String id = link.substring(pages + "/pages/".length());
-        return !id.isEmpty() && isNumeric(id) ? Optional.of(id) : Optional.empty();
-    }
-
-    private static Optional<String> pageId(Target target, String link) {
-        return pageId(target.site(), link);
-    }
-
     // The page as Confluence's v2 API reads it, with what a correction needs; empty when it is not one.
     private Optional<Page> page(String body) {
         try {

@@ -90,8 +90,10 @@ public record CorrectionOffer(
         NOTHING_FOR_AUDIENCE,
         /** It never delivered this release: it failed, or never ran. */
         NEVER_DELIVERED,
-        /** Its last successful delivery recorded no page, so nothing says which page to correct. */
+        /** Its last successful delivery recorded no link to a page, so nothing says which to correct. */
         TARGET_UNKNOWN,
+        /** Its last successful delivery wrote a page on another Confluence site than the action's. */
+        OTHER_SITE,
         /** The note has no revision later than the one it last delivered. */
         NOTHING_NEWER,
         /** A Notion correction, which comes in a change of its own (#88). */

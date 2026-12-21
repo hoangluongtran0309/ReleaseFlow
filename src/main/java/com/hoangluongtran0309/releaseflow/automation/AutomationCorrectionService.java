@@ -39,9 +39,6 @@ public class AutomationCorrectionService {
     static final Set<ActionType> CORRECTABLE = EnumSet.of(ActionType.PUBLIC_CHANGELOG, ActionType.GITHUB_RELEASE,
             ActionType.CONFLUENCE, ActionType.SLACK, ActionType.MICROSOFT_TEAMS, ActionType.EMAIL);
 
-    // The destinations a correction finds by the page its corrected delivery recorded.
-    static final Set<ActionType> FOUND_BY_LINK = EnumSet.of(ActionType.CONFLUENCE);
-
     // Picked by default, since a correction there replaces a text people read; a message is
     // another message, so a person picks it.
     private static final Set<ActionType> PICKED_BY_DEFAULT = EnumSet.of(
@@ -55,6 +52,7 @@ public class AutomationCorrectionService {
     private final AutomationRunService runService;
     private final ReleaseAccess releaseAccess;
     private final AudienceService audienceService;
+    private final ConfluenceSite confluenceSites;
 
     AutomationCorrectionService(
             AutomationRuleService ruleService,
@@ -64,7 +62,8 @@ public class AutomationCorrectionService {
             AutomationRunFactory runFactory,
             AutomationRunService runService,
             ReleaseAccess releaseAccess,
-            AudienceService audienceService
+            AudienceService audienceService,
+            ConfluenceSite confluenceSites
     ) {
         this.ruleService = ruleService;
         this.ruleActionRepository = ruleActionRepository;
@@ -74,6 +73,7 @@ public class AutomationCorrectionService {
         this.runService = runService;
         this.releaseAccess = releaseAccess;
         this.audienceService = audienceService;
+        this.confluenceSites = confluenceSites;
     }
 
     /** What a correction run of this rule could deliver for this published release. */
@@ -282,8 +282,9 @@ public class AutomationCorrectionService {
                     ? CorrectionOffer.Unavailable.NOTHING_FOR_AUDIENCE
                     : null;
         }
-        if (FOUND_BY_LINK.contains(action.getActionType()) && lastSuccess.get().getExternalReference() == null) {
-            return CorrectionOffer.Unavailable.TARGET_UNKNOWN;
+        CorrectionOffer.Unavailable target = target(action, lastSuccess.get().getExternalReference());
+        if (target != null) {
+            return target;
         }
         if (latest == null || carried == null || latest <= carried) {
             return CorrectionOffer.Unavailable.NOTHING_NEWER;
@@ -292,6 +293,30 @@ public class AutomationCorrectionService {
             return CorrectionOffer.Unavailable.LATER;
         }
         return null;
+    }
+
+    /**
+     * Whether the run could find what the corrected delivery wrote, read exactly as the run
+     * reads it: {@code TARGET_UNKNOWN} or {@code OTHER_SITE}, or null when it can, or when the
+     * destination is not found by a link at all.
+     */
+    private CorrectionOffer.Unavailable target(AutomationRuleAction action, String link) {
+        if (action.getActionType() != ActionType.CONFLUENCE) {
+            return null;
+        }
+        final String site;
+        try {
+            site = confluenceSites.validated(action.getConfiguration().get(ConfluenceSite.KEY));
+        } catch (AutomationActionInvalidException exception) {
+            // A site that no longer validates fails every delivery of the action as its
+            // configuration, a correction included; that is not a question about the link.
+            return null;
+        }
+        return switch (ConfluencePageLink.of(site, link).kind()) {
+            case PAGE -> null;
+            case NO_PAGE -> CorrectionOffer.Unavailable.TARGET_UNKNOWN;
+            case OTHER_SITE -> CorrectionOffer.Unavailable.OTHER_SITE;
+        };
     }
 
     private static Optional<AudienceNoteView> note(ReleaseAccess.ReleaseSnapshot release, AutomationRuleAction action) {
