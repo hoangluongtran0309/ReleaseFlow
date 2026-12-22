@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -149,9 +150,16 @@ class NoteTranslateAgainIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.characters").value(characters))
                 .andExpect(jsonPath("$.translation").value("PENDING"));
         assertThat(DEEPL.translations()).as("nothing is sent inside the request").isEmpty();
-        preview(owner.session(), projectId, releaseId, noteId)
+        String waiting = preview(owner.session(), projectId, releaseId, noteId)
                 .andExpect(jsonPath("$.translation").value("PENDING"))
-                .andExpect(jsonPath("$.characters").value(0));
+                .andExpect(jsonPath("$.characters").value(0))
+                .andReturn().getResponse().getContentAsString();
+        // Saving now is refused, and the detail says to wait and which button to press then.
+        save(owner.session(), projectId, releaseId, noteId, 1, JsonPath.read(waiting, "$.previewHash"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("release_note_render_incomplete"))
+                .andExpect(jsonPath("$.detail", containsString("still waiting for DeepL")))
+                .andExpect(jsonPath("$.detail", containsString("choose \"Translate again\"")));
 
         drain();
         // Only this note's texts went: the operator's narrative, never another audience's.
@@ -338,9 +346,21 @@ class NoteTranslateAgainIntegrationTest extends PostgreSqlIntegrationTest {
         DEEPL.fail("/v2/translate", 456, 10);
         translate(owner.session(), projectId, releaseId, noteId, characters).andExpect(status().isAccepted());
         drain();
-        preview(owner.session(), projectId, releaseId, noteId)
+        String failed = preview(owner.session(), projectId, releaseId, noteId)
                 .andExpect(jsonPath("$.translation").value("FAILED"))
-                .andExpect(jsonPath("$.characters").value(characters));
+                .andExpect(jsonPath("$.characters").value(characters))
+                .andReturn().getResponse().getContentAsString();
+        // Saving now is refused, naming the button the page shows for a failed translation.
+        String previewHash = JsonPath.read(failed, "$.previewHash");
+        save(owner.session(), projectId, releaseId, noteId, 1, previewHash)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("release_note_render_incomplete"))
+                .andExpect(jsonPath("$.detail", containsString("Choose \"Retry the translation\"")))
+                .andExpect(jsonPath("$.detail", not(containsString("Send to DeepL"))));
+        save(owner.session(), projectId, releaseId, noteId, 1, previewHash, "vi")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("release_note_render_incomplete"))
+                .andExpect(jsonPath("$.detail", containsString("Hãy bấm \"Thử dịch lại\"")));
         mockMvc.perform(get(correctPage(projectId, releaseId, noteId)).session(owner.session()))
                 .andExpect(status().isOk());
         mockMvc.perform(post(correctPage(projectId, releaseId, noteId)).session(owner.session()).with(csrf())
@@ -534,8 +554,14 @@ class NoteTranslateAgainIntegrationTest extends PostgreSqlIntegrationTest {
 
     private ResultActions save(MockHttpSession session, UUID projectId, UUID releaseId, UUID noteId, int corrects,
                                String previewHash) throws Exception {
+        return save(session, projectId, releaseId, noteId, corrects, previewHash, "en");
+    }
+
+    private ResultActions save(MockHttpSession session, UUID projectId, UUID releaseId, UUID noteId, int corrects,
+                               String previewHash, String language) throws Exception {
         return mockMvc.perform(post(releaseApi(projectId, releaseId) + "/notes/{noteId}/revisions", noteId)
                 .session(session).with(csrf())
+                .header(HttpHeaders.ACCEPT_LANGUAGE, language)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"origin\":\"TRANSLATED\",\"corrects\":%d,\"previewHash\":\"%s\",\"reason\":\"Thuật ngữ.\"}"
                         .formatted(corrects, previewHash)));

@@ -154,15 +154,19 @@ public class AutomationRunService {
 
     /**
      * Calls a run off. An action already on its way finishes and records its result;
-     * everything behind it is cancelled.
+     * everything behind it is cancelled. A run with no action pending or on its way has
+     * nothing to call off, so it is returned exactly as it was, whatever its status, and
+     * {@link Cancellation#cancelled()} says this call changed nothing.
      */
     @Transactional
-    public AutomationRunView cancel(ReleaseFlowPrincipal administrator, UUID runId) {
+    public Cancellation cancel(ReleaseFlowPrincipal administrator, UUID runId) {
         administrator.requireAdministrator();
         UUID organizationId = administrator.organizationId();
         AutomationRun run = find(organizationId, runId);
-        if (run.getStatus() == ExecutionStatus.SUCCEEDED || run.getStatus() == ExecutionStatus.CANCELLED) {
-            return views(List.of(run)).getFirst();
+        AutomationRunView before = views(List.of(run)).getFirst();
+        // The same rule as the button the runs page offers (#186), so the two never disagree.
+        if (!before.cancellable()) {
+            return new Cancellation(before, false);
         }
         Instant now = now();
         run.requestCancellation();
@@ -173,7 +177,11 @@ public class AutomationRunService {
         }
         runRepository.flush();
         actionRunRepository.flush();
-        return views(List.of(run)).getFirst();
+        return new Cancellation(views(List.of(run)).getFirst(), true);
+    }
+
+    /** A run after a cancel, and whether this call called anything off. */
+    public record Cancellation(AutomationRunView run, boolean cancelled) {
     }
 
     private AutomationRun find(UUID organizationId, UUID runId) {

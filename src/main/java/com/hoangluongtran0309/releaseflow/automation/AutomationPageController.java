@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 // Administrator only, by URL rule.
@@ -333,8 +334,9 @@ public class AutomationPageController {
             Model model,
             HttpServletResponse response
     ) {
-        return act(principal, model, response, redirect, "ui.automation.cancelled",
-                () -> runService.cancel(principal, runId));
+        // The notice says what this call did: a stale form on a run with nothing left changes nothing.
+        return act(principal, model, response, redirect, () -> runService.cancel(principal, runId),
+                cancellation -> cancellation.cancelled() ? "ui.automation.cancelled" : "ui.automation.nothingToCancel");
     }
 
     /**
@@ -412,14 +414,27 @@ public class AutomationPageController {
             String noticeKey,
             Supplier<?> action
     ) {
+        return act(principal, model, response, redirect, action, ignored -> noticeKey);
+    }
+
+    // As above, with the notice chosen from what the action answered.
+    private <T> String act(
+            ReleaseFlowPrincipal principal,
+            Model model,
+            HttpServletResponse response,
+            RedirectAttributes redirect,
+            Supplier<T> action,
+            Function<T, String> noticeKey
+    ) {
+        T result;
         try {
-            action.get();
+            result = action.get();
         } catch (AutomationConflictException exception) {
             return renderWithError(principal, HttpStatus.CONFLICT, UiNotice.error(exception), model, response);
         } catch (AutomationActionInvalidException exception) {
             return renderWithError(principal, HttpStatus.BAD_REQUEST, UiNotice.error(exception), model, response);
         }
-        UiNotice.flash(redirect, UiNotice.success(noticeKey));
+        UiNotice.flash(redirect, UiNotice.success(noticeKey.apply(result)));
         return "redirect:/automation";
     }
 

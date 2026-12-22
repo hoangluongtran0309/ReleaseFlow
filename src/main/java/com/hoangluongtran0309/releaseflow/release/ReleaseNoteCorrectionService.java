@@ -176,7 +176,9 @@ public class ReleaseNoteCorrectionService {
             throw new ReleaseNoteCorrectionUnchangedException();
         }
         if (rendered.missingTexts() > 0) {
-            throw new ReleaseNoteRenderIncompleteException(rendered.missingTexts(), translated);
+            throw translated
+                    ? ReleaseNoteRenderIncompleteException.translated(rendered.missingTexts(), rendered.translation())
+                    : ReleaseNoteRenderIncompleteException.rendered(rendered.missingTexts());
         }
         return translated
                 ? ReleaseNoteRevision.translated(note.getId(), release, latest.revision() + 1, rendered.content(),

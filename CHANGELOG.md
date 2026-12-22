@@ -84,6 +84,12 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- Cancelling a run with nothing left to cancel, a run that ended `FAILED` or `UNKNOWN` with no
+  action pending or on its way, changes nothing. It used to set `cancellationRequested` and move
+  `completedAt` to the time of the call, so the run seemed to end when someone pressed **Cancel**.
+  The API answers with the run as it was, and the runs page, from a form opened earlier, says
+  nothing was left to cancel instead of "Run cancelled."
+  ([#187](https://github.com/hoangluongtran0309/ReleaseFlow/issues/187)).
 - A public changelog page's `ETag` now also names the build that serves it, as
   `"{entryId}-{revision}-{language}-{build}"`, where `{build}` is a short hash of ReleaseFlow's
   version and commit. The tag does not spell out either, but like the hashed asset URLs it can be

@@ -243,7 +243,8 @@ where it first appears; ADRs are linked from the slice they record.
     `CANCELLED`: the first action that does not succeed stops the rest, an action
     whose worker stopped becomes unknown after five minutes and is never repeated
     without a person confirming the duplicate, a retry resets only that action,
-    and cancelling lets the action already running record its result;
+    cancelling lets the action already running record its result, and cancelling a run
+    with no action pending or running changes nothing (#187);
   - a delivery whose request provably never left — refused, a host that does not resolve,
     a connect timeout, a failed TLS handshake, or a mail server never connected to — is
     `FAILED` with `destination_unreachable` and retried without confirmation; every call
