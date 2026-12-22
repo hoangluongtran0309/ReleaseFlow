@@ -148,7 +148,8 @@ be reached fails this way at its token request; any other failure of that reques
 `zendesk_auth_rejected` or `zendesk_auth_unavailable`. Every call connects within half
 of `RELEASEFLOW_AUTOMATION_TIMEOUT` and answers within all of it, email included. **Cancel**
 lets the action already on its way record its result and stops the rest. It is offered only
-while an action is still pending or on its way.
+while an action is still pending or on its way; on a run with nothing left, a cancel through the
+API, or from a page opened earlier, answers with the run exactly as it was and changes nothing.
 
 An action for an audience that has been [retired](release-notes.md#retiring-an-audience)
 is **skipped** with `audience_retired` before it calls anything: nothing is sent for it,

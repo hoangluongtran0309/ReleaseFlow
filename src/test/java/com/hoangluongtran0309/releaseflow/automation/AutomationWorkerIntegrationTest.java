@@ -1,12 +1,17 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.configuration.UiNotice;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -21,6 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -298,11 +304,64 @@ class AutomationWorkerIntegrationTest extends AutomationIntegrationTestBase {
         mockMvc.perform(get("/automation").session(owner.session()))
                 .andExpect(content().string(not(containsString(cancelForm(pendingBehind)))))
                 .andExpect(content().string(not(containsString(cancelForm(nothingLeft)))));
-        // The API answers as before: the run, unchanged.
+        // The API answers with the run exactly as it was, and nothing is written (#187).
+        Map<String, Object> before = runRow(nothingLeft);
+        String answered = mockMvc.perform(get("/api/automation/runs/{runId}", nothingLeft).session(owner.session()))
+                .andReturn().getResponse().getContentAsString();
         mockMvc.perform(post("/api/automation/runs/{runId}/cancel", nothingLeft).session(owner.session()).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FAILED"))
-                .andExpect(jsonPath("$.actions[0].status").value("FAILED"));
+                .andExpect(jsonPath("$.cancellationRequested").value(false))
+                .andExpect(jsonPath("$.actions[0].status").value("FAILED"))
+                .andExpect(content().json(answered, JsonCompareMode.STRICT));
+        assertThat(runRow(nothingLeft)).isEqualTo(before);
+
+        // A stale form on the page changes nothing either, and says so.
+        mockMvc.perform(post(cancelForm(nothingLeft)).session(owner.session()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute(UiNotice.FLASH_ATTRIBUTE, UiNotice.success("ui.automation.nothingToCancel")));
+        assertThat(runRow(nothingLeft)).isEqualTo(before);
+
+        // The run cancelled above already has cancellation_requested set: a second, stale cancel
+        // changed nothing, so it does not say "Run cancelled." again.
+        Map<String, Object> cancelled = runRow(pendingBehind);
+        assertThat(cancelled.get("cancellation_requested")).isEqualTo(true);
+        mockMvc.perform(post(cancelForm(pendingBehind)).session(owner.session()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute(UiNotice.FLASH_ATTRIBUTE, UiNotice.success("ui.automation.nothingToCancel")));
+        assertThat(runRow(pendingBehind)).isEqualTo(cancelled);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 500})
+    void cancellingAnEndedRunChangesNothing(int slackStatus) throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID ruleId = createdRuleId(createRule(owner, slackRule("Announce", "MANUAL", projectId,
+                audienceId(owner, "end_user"), "en")).andExpect(status().isCreated()));
+        enable(owner, ruleId).andExpect(status().isOk());
+        SLACK.respondWith(slackStatus);
+        UUID runId = run(owner, ruleId, publishedRelease(owner, projectId, "1.4.0"));
+        assertThat(worker.processOne()).isTrue();
+        String ended = slackStatus == 400 ? "FAILED" : "UNKNOWN";
+        Map<String, Object> before = runRow(runId);
+        assertThat(before.get("status")).isEqualTo(ended);
+        String answered = mockMvc.perform(get("/api/automation/runs/{runId}", runId).session(owner.session()))
+                .andReturn().getResponse().getContentAsString();
+
+        // Later than the run ended, so a rewritten completed_at would show.
+        Thread.sleep(5);
+        mockMvc.perform(post("/api/automation/runs/{runId}/cancel", runId).session(owner.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().json(answered, JsonCompareMode.STRICT));
+
+        assertThat(runRow(runId)).isEqualTo(before);
+        assertThat(worker.processOne()).isFalse();
+    }
+
+    private Map<String, Object> runRow(UUID runId) {
+        return jdbcTemplate.queryForMap(
+                "SELECT status, cancellation_requested, completed_at FROM automation_runs WHERE id = ?", runId);
     }
 
     private static String cancelForm(UUID runId) {

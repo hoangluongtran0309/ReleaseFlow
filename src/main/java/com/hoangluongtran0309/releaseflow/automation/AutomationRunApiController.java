@@ -48,6 +48,6 @@ public class AutomationRunApiController {
 
     @PostMapping("/{runId}/cancel")
     AutomationRunView cancel(@AuthenticationPrincipal ReleaseFlowPrincipal principal, @PathVariable UUID runId) {
-        return runService.cancel(principal, runId);
+        return runService.cancel(principal, runId).run();
     }
 }
