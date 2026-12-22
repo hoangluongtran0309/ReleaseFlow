@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -62,8 +62,8 @@
              comment naming the CVE it pulls a fix in for, and is listed in
              scripts/ci/check-version-overrides.sh, which fails CI once the parent
              manages the same version or a newer one, so an override can never quietly
-             hold a dependency back after a Boot upgrade. Spring Boot 4.2.0 manages
-             Tomcat 11.0.27 and Jackson 3.1.8 and 2.21.8, past every fix an override
+             hold a dependency back after a Boot upgrade. Spring Boot 4.2.1 manages
+             Tomcat 11.0.30 and Jackson 3.1.9 and 2.21.9, past every fix an override
              pulled in, so none is needed. -->
         <alpinejs.version>3.17.6</alpinejs.version>
         <anthropic-java.version>3.22.0</anthropic-java.version>
