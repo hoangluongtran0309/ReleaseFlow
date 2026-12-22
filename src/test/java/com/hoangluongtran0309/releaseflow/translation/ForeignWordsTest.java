@@ -80,6 +80,13 @@ class ForeignWordsTest {
         assertThat(NO_GLOSSARY.find("Use the dbvault cli.", "Dùng cli của dbvault.")).isEmpty();
     }
 
+    // Only a capital after the first letter keeps a word as written: one that begins a sentence is listed.
+    @Test
+    void aCapitalisedWordIsListedAndAnAllCapitalAbbreviationIsNot() {
+        assertThat(NO_GLOSSARY.find("Old scripts and tooling.", "Skript và Werkzeug cũ, qua API, CLI, NGINX và PRs."))
+                .containsExactly("Skript", "Werkzeug");
+    }
+
     @Test
     void aNameInTheSourcePassesAndOneDeepLBroughtInIsListed() {
         assertThat(NO_GLOSSARY.find("Images are built with Docker.", "Các image được xây dựng bằng Docker.")).isEmpty();
@@ -91,6 +98,18 @@ class ForeignWordsTest {
     @Test
     void aWordASourceWordBeginsWithIsInTheSource() {
         assertThat(NO_GLOSSARY.find("Old clients use logical backups.", "Các client cũ dùng sao lưu logic.")).isEmpty();
+    }
+
+    // dbvault's false hit: "proxy" for "proxies". A consonant and "y" is in the source as its "ies" form.
+    @Test
+    void aWordEndingInAConsonantAndYIsInTheSourceAsItsIesForm() {
+        assertThat(NO_GLOSSARY.find("Requests go through proxies.", "Các yêu cầu đi qua proxy.")).isEmpty();
+        assertThat(NO_GLOSSARY.find("Proxies retry.", "Proxy thử lại.")).isEmpty();
+        assertThat(NO_GLOSSARY.find("Requests go through PROXIES.", "Các yêu cầu đi qua proxy.")).isEmpty();
+        assertThat(NO_GLOSSARY.find("Two replies.", "Hai reply.")).isEmpty();
+        // Only the "ies" form of a consonant and "y", and only when the source has it.
+        assertThat(NO_GLOSSARY.find("Requests go through servers.", "Các yêu cầu đi qua proxy.")).containsExactly("proxy");
+        assertThat(NO_GLOSSARY.find("Two relaies.", "Hai relay.")).containsExactly("relay");
     }
 
     @Test

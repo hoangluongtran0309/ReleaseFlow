@@ -1781,9 +1781,10 @@ ADR-0015 writes a note per audience and **release note language**; see
   shared `VerbatimText`, when a note is written: a word of a Vietnamese answer that is Latin, no
   Vietnamese syllable in NFC without its tone, and neither begun by a word of its source text nor
   a glossary term goes into the note's `foreign_words`, for the texts the note uses and its content
-  still holds (ADR-0036, amended 2026-12-22). It reads stored answers only, and only the release
-  page, a correction's preview, and the authenticated API show it. `TranslationJob.succeed` then passes each text of
-  its output, from DeepL or the cache, through `SourceForms.restore` (ADR-0040): a
+  still holds (ADR-0036, amended 2026-12-22); a word ending in a consonant and "y" is begun by its
+  "ies" form too. It reads stored answers only, and only the release page (the revision each note
+  shows, once published), a correction's preview, and the authenticated API show it.
+  `TranslationJob.succeed` then passes each text of its output, from DeepL or the cache, through `SourceForms.restore` (ADR-0040): a
   placeholder or lowercase hyphenated identifier of the source that the translation has in
   another letter case alone, and matches unambiguously, gets the source's form back. Code
   spans are restored first: a span of the answer whose text the source writes is kept, the

@@ -20,10 +20,14 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *     <li>What a translation keeps as written is no word: code spans, URLs, paths, file names,
- *     flags, identifiers, and words in capitals or with a capital inside, as {@link VerbatimText}
- *     reads them; so are letters touching a digit ({@code V14}, {@code S3}) and single letters.</li>
+ *     flags, identifiers, and words with a capital after their first letter ({@code API},
+ *     {@code PRs}, {@code dbVault}), as {@link VerbatimText} reads them; so are letters touching a
+ *     digit ({@code V14}, {@code S3}) and single letters. A word that only begins with a capital,
+ *     such as "Skript" at the start of a sentence, is a word like any other.</li>
  *     <li>A word is in the source when a word of the source begins with it, ignoring case:
- *     Vietnamese does not inflect, so DeepL writes "client" for "clients".</li>
+ *     Vietnamese does not inflect, so DeepL writes "client" for "clients". A word ending in a
+ *     consonant and "y" is also in the source when a word of the source begins with its "ies"
+ *     form: "proxy" for "proxies".</li>
  *     <li>A syllable is judged in NFC without its tone, so "hoà" and "hòa", composed or not, are
  *     the same syllable. A word is listed as the answer wrote it.</li>
  * </ul>
@@ -35,6 +39,8 @@ public final class ForeignWords {
     // Grave, acute, tilde, hook above, and dot below: the five tones. A breve, circumflex, or
     // horn is part of the letter and stays.
     private static final Pattern TONE = Pattern.compile("[\\u0300\\u0301\\u0303\\u0309\\u0323]");
+    // A word whose plural is its "ies" form: "proxy", "reply".
+    private static final Pattern CONSONANT_Y = Pattern.compile(".*[\\p{L}&&[^aeiou]]y");
     // An initial of Vietnamese's, one to three vowels, and a final of its.
     private static final Pattern SYLLABLE = Pattern.compile(
             "(?:ngh|ng|gh|gi|kh|nh|ph|qu|th|tr|ch|[bcdđghklmnprstvx])?[aăâeêioôơuưy]{1,3}(?:ch|ng|nh|[cmnpt])?");
@@ -67,7 +73,7 @@ public final class ForeignWords {
                 continue;
             }
             String lower = normalized.toLowerCase(Locale.ROOT);
-            if (sourceWords.stream().noneMatch(sourceWord -> sourceWord.startsWith(lower))) {
+            if (!inSource(lower, sourceWords)) {
                 found.putIfAbsent(lower, word);
             }
         }
@@ -79,6 +85,13 @@ public final class ForeignWords {
         String lower = Normalizer.normalize(word, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
         String toneless = TONE.matcher(Normalizer.normalize(lower, Normalizer.Form.NFD)).replaceAll("");
         return SYLLABLE.matcher(Normalizer.normalize(toneless, Normalizer.Form.NFC)).matches();
+    }
+
+    // "client" for "clients", and "proxy" for "proxies": the singular a source word begins with.
+    private static boolean inSource(String word, Set<String> sourceWords) {
+        String plural = CONSONANT_Y.matcher(word).matches() ? word.substring(0, word.length() - 1) + "ies" : null;
+        return sourceWords.stream().anyMatch(sourceWord -> sourceWord.startsWith(word)
+                || plural != null && sourceWord.startsWith(plural));
     }
 
     private static Set<String> sourceWords(String source) {

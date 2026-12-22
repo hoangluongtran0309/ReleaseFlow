@@ -991,10 +991,12 @@ where it first appears; ADRs are linked from the slice they record.
   - each Vietnamese note and revision rendered or translated again keeps the words its
     translations may have left in another language: Latin, no Vietnamese syllable, and neither in
     the text DeepL was sent nor in the glossary; code spans, URLs, paths, identifiers, capitals,
-    versions, and single letters are no words, and a word a source word begins with is in it;
+    versions, and single letters are no words, a word that only begins with a capital is one, and a
+    word a source word begins with is in it, as is a consonant and "y" whose "ies" form begins one;
   - the release page lists them under each note, with what they mean, in both interface
-    languages; a correction's preview lists its own; the API gives `foreignWords` on notes,
-    revisions, and correction previews, and `null` when not checked;
+    languages, and a published release's page lists those of the revision each note shows; a
+    correction's preview lists its own; the API gives `foreignWords` on notes, revisions, and
+    correction previews, and `null` when not checked;
   - no public changelog page, feed, or Action delivery carries them, nothing is changed or
     blocked, and no provider is called;
   - the golden replay lists "skript" on exactly the six Vietnamese notes whose snapshots hold it.

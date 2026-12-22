@@ -491,11 +491,13 @@ Những thứ sau không bao giờ được liệt kê:
 
 - mọi thứ trong một code span, một URL, một đường dẫn, một tên tệp, một cờ (`--target-id`) hoặc
   một định danh (`retention_days`, `cli.properties`);
-- một từ viết hoa toàn bộ hoặc có chữ hoa ở giữa (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`);
+- một từ có chữ hoa sau chữ cái đầu tiên (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`); một từ chỉ
+  viết hoa chữ cái đầu, như "Skript" ở đầu câu, được kiểm tra như mọi từ khác;
 - các chữ cái liền với một chữ số, như `V14` hay `S3`, một phiên bản như `v1.4.0`, và các chữ cái
   đứng một mình;
 - một từ mà một từ trong đoạn văn bản nguồn của nó bắt đầu bằng, không phân biệt hoa thường, vì
-  tiếng Việt không biến hình: "client" cho "clients", "logic" cho "logical";
+  tiếng Việt không biến hình: "client" cho "clients", "logic" cho "logical"; một từ kết thúc bằng
+  một phụ âm và "y" cũng vậy khi nguồn của nó có dạng "ies", như "proxy" cho "proxies";
 - các thuật ngữ của bảng thuật ngữ, giữ nguyên hay có bản dịch cố định.
 
 Một từ được xét ở dạng dựng sẵn và bỏ dấu thanh, nên "hoà" và "hòa", dù được mã hoá thế nào, là
@@ -508,7 +510,8 @@ Danh sách là bằng chứng cho những người review một release, và kh�
 bao giờ chờ nó. Nó không gọi DeepL lẫn AI: nó đọc những câu trả lời ReleaseFlow đã có. Nó có trên
 trang release, trong bản xem trước của một lần sửa, và trong API dưới tên `foreignWords`, và không
 bao giờ có trên changelog công khai, trong feed của changelog đó, hay trong bất cứ thứ gì một Action
-gửi đi.
+gửi đi. Khi một release đã được publish, trang của nó liệt kê các từ của bản sửa đổi mà mỗi note
+đang hiển thị, nên một bản sửa đổi do một người viết không hiển thị từ nào.
 
 Chỉ note tiếng Việt được kiểm tra. Một note bằng ngôn ngữ khác, một note do một người sửa, một bản
 sửa đổi do một người viết, và một note được viết trước khi có việc kiểm tra này không liệt kê gì,

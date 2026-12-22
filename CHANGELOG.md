@@ -67,10 +67,11 @@ section into the version's entry, and the GitHub release is written from it.
   words of DeepL's answers that are written in Latin letters, are not spelled as a Vietnamese
   syllable, and are neither in the text DeepL was sent nor in the glossary, such as "skript"
   where the rest of a note says "tập lệnh". Code spans, URLs, paths, identifiers, words in
-  capitals, versions, and words the source holds in another form are left out. A listed word can
-  be right, and nothing is changed or blocked; the list is shown to reviewers only, on the release
-  page, a correction's preview, and as `foreignWords` in the API, and never on the public
-  changelog or in a delivery ([#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)).
+  capitals, versions, and words the source holds in another form ("proxy" for "proxies") are
+  left out. A published release's page lists the words of the revision each note shows. A
+  listed word can be right, and nothing is changed or blocked; the list is shown to reviewers
+  only, on the release page, a correction's preview, and as `foreignWords` in the API, and never
+  on the public changelog or in a delivery ([#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)).
 
 ### Changed
 

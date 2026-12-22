@@ -527,12 +527,15 @@ in a language they may not read well missed it.
   purpose: an English word spelled as a syllable ("can") is missed rather than risk noise.
 - **What is no word.** What `UntranslatedGuard` keeps as written, read through one shared class so
   the two never disagree: code spans, URLs, paths, file names, flags, identifiers, the glossary's
-  terms, and a word in capitals or with a capital inside. Beyond the guard, letters touching a digit
-  (`V14`, `S3`) and single letters.
+  terms, and a word with a capital after its first letter (`API`, `PRs`, `dbVault`). A word that only
+  begins with a capital, such as "Skript" at the start of a sentence, is a word like any other.
+  Beyond the guard, letters touching a digit (`V14`, `S3`) and single letters.
 - **In the source.** A word is in its source text when a word of that text begins with it, ignoring
   case. Vietnamese does not inflect, so DeepL writes "client" for "clients" and "logic" for
-  "logical". On the golden package's 331 answers, an exact match lists seven words in 14 texts;
-  with this rule, "skript" in its five texts and nothing else.
+  "logical". A word ending in a consonant and "y" is also in its source when a word of that text
+  begins with its "ies" form, so "proxy" for "proxies" is not listed. On the golden package's 331
+  answers, an exact match lists seven words in 14 texts; with this rule, "skript" in its five texts
+  and nothing else.
 - **Per text, then per note.** Each answer is judged against its own source. A note lists the words
   of the texts it uses, its summary fields, the release summary, and its own audience's headline
   and narrative, that its content still holds, in the order the content first holds them, each once
@@ -544,9 +547,10 @@ in a language they may not read well missed it.
   written before V47, which is not backfilled. The database refuses a list on a note or revision a
   person wrote.
 - **For reviewers only.** The release page shows the list under each note that has one, with what
-  it means and that a listed word can be right; a correction's preview shows its own list; the API
-  gives `foreignWords` on notes, revisions, and correction previews. No public changelog page, feed,
-  or Action delivery carries it.
+  it means and that a listed word can be right; once the release is published, it shows the list of
+  the revision each note shows, and none for a revision a person wrote; a correction's preview
+  shows its own list; the API gives `foreignWords` on notes, revisions, and correction previews. No
+  public changelog page, feed, or Action delivery carries it.
 - **Evidence only.** Nothing is changed, blocked, retried, or added to the glossary. Approval and
   publication never wait for it. It reads the answers ReleaseFlow already holds and calls neither
   DeepL nor the AI.

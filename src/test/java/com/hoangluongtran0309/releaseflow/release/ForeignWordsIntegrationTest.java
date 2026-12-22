@@ -129,6 +129,22 @@ class ForeignWordsIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(status().isOk());
         assertThat(notes(owner, projectId, releaseId).get("end_user.vi").get("foreignWords")).asList()
                 .containsExactlyInAnyOrder("Skript", "Werkzeug");
+        // A published release's page is the published note's page, and it lists them too.
+        String contributorNoteId = notes(owner, projectId, releaseId).get("contributor.vi").get("id").toString();
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Published release")))
+                .andExpect(content().string(containsString("id=\"foreign-words-" + noteId + "\"")))
+                .andExpect(content().string(containsString("Words that may not be Vietnamese")))
+                .andExpect(content().string(containsString(">Werkzeug<")))
+                .andExpect(content().string(not(containsString(
+                        "id=\"foreign-words-" + notes.get("end_user.en").get("id") + "\""))))
+                .andExpect(content().string(not(containsString("id=\"foreign-words-" + editedNote + "\""))));
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session())
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(content().string(containsString("id=\"foreign-words-" + noteId + "\"")))
+                .andExpect(content().string(containsString("Những từ có thể không phải tiếng Việt")))
+                .andExpect(content().string(containsString("Một từ được liệt kê vẫn có thể đúng, chẳng hạn từ mượn hoặc tên riêng. Không có gì bị thay đổi hay bị chặn.")));
 
         // A rendered revision keeps the list of its own text; a revision a person wrote has none.
         review(owner, projectId, "fix");
@@ -145,10 +161,23 @@ class ForeignWordsIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.revision").value(2));
         assertThat(revision(owner, projectId, releaseId, noteId, 2).get("foreignWords")).asList()
                 .containsExactlyInAnyOrder("Skript", "Werkzeug");
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(content().string(containsString("Revision 2")))
+                .andExpect(content().string(containsString("id=\"foreign-words-" + noteId + "\"")))
+                .andExpect(content().string(containsString(">Werkzeug<")));
         correct(owner, projectId, releaseId, noteId, """
                 {"corrects":2,"content":"# Release 1.4.0\\n\\nCác tập lệnh.\\n","reason":"Wording."}""")
                 .andExpect(status().isCreated());
         assertThat(revision(owner, projectId, releaseId, noteId, 3)).containsEntry("foreignWords", null);
+        // The page shows revision 3, which a person wrote, so it lists nothing for this note; the note
+        // row keeps the list it was published with, which is no longer the revision shown.
+        mockMvc.perform(get(releasePage(projectId, releaseId)).session(owner.session()))
+                .andExpect(content().string(containsString("Revision 3")))
+                .andExpect(content().string(not(containsString("id=\"foreign-words-" + noteId + "\""))))
+                .andExpect(content().string(not(containsString(">Werkzeug<"))))
+                .andExpect(content().string(containsString("id=\"foreign-words-" + contributorNoteId + "\"")));
+        assertThat(jdbcTemplate.queryForObject("SELECT array_length(foreign_words, 1) FROM release_audience_notes "
+                + "WHERE id = ?::uuid", Integer.class, noteId)).isEqualTo(2);
         assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO release_note_revisions (id, note_id, release_id, organization_id, project_id, revision,
                     content, origin, reason, author_id, author_name, glossary_status, created_at, foreign_words)

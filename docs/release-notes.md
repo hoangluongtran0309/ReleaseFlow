@@ -506,11 +506,14 @@ These are never listed:
 
 - anything in a code span, a URL, a path, a file name, a flag (`--target-id`), or an
   identifier (`retention_days`, `cli.properties`);
-- a word in capitals or with a capital inside (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`);
+- a word with a capital after its first letter (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`); a
+  word that only begins with a capital, such as "Skript" at the start of a sentence, is checked
+  like any other;
 - letters touching a digit, as in `V14` or `S3`, a version such as `v1.4.0`, and single
   letters;
 - a word that a word of its source text begins with, ignoring case, since Vietnamese does not
-  inflect: "client" for "clients", "logic" for "logical";
+  inflect: "client" for "clients", "logic" for "logical"; a word ending in a consonant and "y"
+  also when its source has the "ies" form, as "proxy" for "proxies";
 - the glossary's terms, kept or fixed.
 
 A word is judged in its composed form and without its tone, so "hoà" and "hòa", however they
@@ -522,7 +525,9 @@ The list is evidence for the people who review a release, and nothing else. Noth
 changed, blocked, retried, or added to the glossary because of it, and approval and publication
 never wait for it. It calls neither DeepL nor the AI: it reads the answers ReleaseFlow already
 has. It is on the release page, on a correction's preview, and in the API as `foreignWords`,
-and never on the public changelog, in its feed, or in anything an Action delivers.
+and never on the public changelog, in its feed, or in anything an Action delivers. Once a
+release is published, its page lists the words of the revision each note shows, so a revision
+a person wrote shows none.
 
 Only Vietnamese notes are checked. A note in another language, a note a person edited, a
 revision a person wrote, and a note written before this check existed list nothing, and their `foreignWords`
