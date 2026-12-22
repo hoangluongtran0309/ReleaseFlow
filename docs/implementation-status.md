@@ -7,7 +7,7 @@ where it first appears; ADRs are linked from the slice they record.
 
 ### Foundation (V1–V3)
 
-- One Java 21, Spring Boot 4.1.1 Maven application.
+- One Java 21, Spring Boot 4.2.1 Maven application.
 - JSON status endpoint and server-rendered home page.
 - Organization plus administrator AppUser registration through REST and
   Thymeleaf.

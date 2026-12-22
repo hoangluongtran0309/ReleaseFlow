@@ -131,6 +131,15 @@ section into the version's entry, and the GitHub release is written from it.
   every action had ended, and stayed after it was pressed
   ([#183](https://github.com/hoangluongtran0309/ReleaseFlow/issues/183)).
 
+### Security
+
+- The image is built with Spring Boot 4.2.1, so its embedded Tomcat is 11.0.30. Tomcat 11.0.27,
+  which 1.4.0 ships, has CVE-2026-118028 (critical): a `RewriteValve` rule marked `[F]`, `[G]`,
+  or `[R]` that matches does not stop processing. ReleaseFlow configures no `RewriteValve`, so
+  it was not reachable through ReleaseFlow's own settings, but the library is updated all the
+  same. Spring Framework, Spring Security, Spring Data, Hibernate, Jackson, Micrometer,
+  Logback, Groovy, and the PostgreSQL driver move to their patch releases with it.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added
