@@ -431,6 +431,48 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void aGlossaryDeepLLostAtTheSameVersionIsSentAgainAndTheJobSucceedsWithTheNewId() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        keep(owner, "console").andExpect(status().isCreated());
+        UUID projectId = createProject(owner);
+        summarizedChange(owner, projectId, 1, "The console is faster.");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", null);
+        approve(owner, projectId, releaseId);
+        syncAndTranslate();
+        String lost = jdbcTemplate.queryForObject("SELECT deepl_glossary_id FROM translation_glossaries", String.class);
+        String version = jdbcTemplate.queryForObject("SELECT synced_version FROM glossary_syncs", String.class);
+
+        // DeepL no longer holds it, and nothing in the glossary changed: the version, and so the
+        // pair's sync, stay as they were, so only the translation can find out.
+        DEEPL.forgetGlossaries();
+        summarizedChange(owner, projectId, 2, "The console lists every backup.");
+        reapprove(owner, projectId, releaseId);
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM glossary_syncs", String.class)).isEqualTo("SYNCED");
+
+        // The translation is refused with the lost ID, so the dictionary is sent again and the job waits.
+        drainTranslations();
+        assertThat(DEEPL.translations().getLast().glossaryId()).isEqualTo(lost);
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM glossary_syncs", String.class)).isEqualTo("PENDING");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM translation_jobs WHERE status = 'PENDING'", Integer.class)).isPositive();
+
+        // The sync meets a 404 and creates the glossary again; the job then goes with the new ID.
+        syncAndTranslate();
+        String created = jdbcTemplate.queryForObject("SELECT deepl_glossary_id FROM translation_glossaries", String.class);
+        assertThat(created).isNotEqualTo(lost);
+        assertThat(DEEPL.glossaries().keySet()).containsExactly(created);
+        assertThat(jdbcTemplate.queryForMap("SELECT status, synced_version FROM glossary_syncs"))
+                .containsEntry("status", "SYNCED")
+                .containsEntry("synced_version", version);
+        assertThat(DEEPL.translations().getLast().glossaryId()).isEqualTo(created);
+        assertThat(DEEPL.translations().getLast().texts()).contains("The console lists every backup.");
+        assertThat(jdbcTemplate.queryForList("SELECT status FROM translation_jobs", String.class))
+                .isNotEmpty().allMatch("SUCCEEDED"::equals);
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.glossaries[0].status").value("APPLIED"));
+    }
+
+    @Test
     void anUnsupportedPairTranslatesWithoutTheGlossaryAndSaysWhy() throws Exception {
         DEEPL.glossaryLanguages(Set.of("en", "de"));
         Owner owner = register("owner@example.com", "en", "vi");
