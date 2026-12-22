@@ -368,7 +368,13 @@ Quản trị viên sửa bảng và mọi thành viên đều xem được. Khô
 những thuật ngữ hay gặp trong release note phần mềm, và chỉ những thuật ngữ quản trị viên chọn
 mới được giữ. Một thuật ngữ dài 1 đến 100 ký tự trên một dòng, bảng có tối đa 500 mục, và mỗi mục
 phải khác nhau chính xác từng ký tự: "Image" và "image" là hai mục. Mục viết thường thường
-cũng giữ được từ viết hoa ở đầu câu, nên chỉ thêm dạng khác cho từ mà DeepL vẫn đổi.
+cũng giữ được từ viết hoa ở đầu câu, nhưng không phải lúc nào cũng vậy: trong các note dùng để
+kiểm thử ReleaseFlow, DeepL vẫn dịch "Migration" và "Secrets" ở vị trí đó. Thêm dạng viết hoa thành một mục riêng có cái
+giá của nó. Trong các lần kiểm tra của ADR-0036, một từ điển có cả "image" lẫn "Image" giữ được
+"Image" nhưng lại dịch chữ "image" viết thường ở phía sau trong cùng câu, chữ mà chỉ riêng mục
+"image" đã giữ được. Vì vậy dạng thứ hai có thể đổi từ ở đầu câu lấy chính từ đó ở mọi chỗ khác.
+Chỉ thêm nó cho từ mà DeepL vẫn đổi, và đọc lại từ viết thường trong note được dịch lần tới; nếu
+giờ nó bị dịch, hãy xoá dạng thứ hai đi.
 
 ![Trang Bảng thuật ngữ: các thuật ngữ giữ nguyên trong mọi ngôn ngữ, các bản dịch cố định en → vi, và trạng thái đồng bộ DeepL của cặp ngôn ngữ đó](assets/release-notes/rn-10-glossary.webp)
 

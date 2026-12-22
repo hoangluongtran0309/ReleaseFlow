@@ -382,8 +382,14 @@ Administrators edit it and every member can read it. Nothing is added on its own
 offers a list of terms common in software release notes, and only the ones an
 administrator ticks are kept. A term is 1 to 100 characters on one line, the glossary
 holds at most 500 entries, and uniqueness is exact: "Image" and "image" are two entries.
-A lowercase entry usually keeps the capitalized word at the start of a sentence too, so
-add another form only for one DeepL still changes.
+A lowercase entry usually keeps the capitalized word at the start of a sentence too, but
+not always: DeepL still translated "Migration" and "Secrets" there in the notes ReleaseFlow is
+tested with. Adding the capitalized form as its own entry has a cost. In ADR-0036's checks, a dictionary holding
+both "image" and "Image" kept "Image" but translated the lowercase "image" later in the same
+sentence, which "image" alone had kept. So the second form can trade the word at the start
+of a sentence for the same word everywhere else. Add it only for a word DeepL still changes,
+and read the lowercase word in the next translated note; if it is translated now, remove the
+second form again.
 
 ![The Glossary page: the terms kept as written in every language, the fixed en → vi translations, and the DeepL sync state of the pair](assets/release-notes/rn-10-glossary.webp)
 
