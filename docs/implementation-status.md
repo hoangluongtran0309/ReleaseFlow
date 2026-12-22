@@ -984,6 +984,21 @@ where it first appears; ADRs are linked from the slice they record.
   - the Release workflow checks that the JAR's build information names the tag's version and
     commit.
 
+### Words that may not be Vietnamese (V47)
+
+- [ADR-0036, amended 2026-12-22](adr/0036-translation-glossary.md#amendment-2026-12-22-words-that-may-not-be-vietnamese)
+  (#112, its first part), with Flyway `V47`:
+  - each Vietnamese note and revision rendered or translated again keeps the words its
+    translations may have left in another language: Latin, no Vietnamese syllable, and neither in
+    the text DeepL was sent nor in the glossary; code spans, URLs, paths, identifiers, capitals,
+    versions, and single letters are no words, and a word a source word begins with is in it;
+  - the release page lists them under each note, with what they mean, in both interface
+    languages; a correction's preview lists its own; the API gives `foreignWords` on notes,
+    revisions, and correction previews, and `null` when not checked;
+  - no public changelog page, feed, or Action delivery carries them, nothing is changed or
+    blocked, and no provider is called;
+  - the golden replay lists "skript" on exactly the six Vietnamese notes whose snapshots hold it.
+
 ## In progress
 
 - ADR-0046's Slice B for 1.5.0, as

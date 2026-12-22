@@ -6,14 +6,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 
 /**
  * A published note rendered or translated again (ADR-0046): the revision it would correct and
  * its text, the text rendering gives now, how many of the note's texts had no answer and how
  * long they are, and what the answers found did with the glossary. Translated again, it also
  * says what translating again would send now and where its jobs stand; rendered again, both are
- * null. The hash of the text is what saving sends back, so a preview that would now differ is
- * never saved.
+ * null. {@code foreignWords} are the words its translations may have left in another language
+ * (ADR-0036, amended 2026-12-22), null when not checked. The hash of the text is what saving
+ * sends back, so a preview that would now differ is never saved.
  */
 record RenderedNote(
         int corrects,
@@ -23,7 +25,8 @@ record RenderedNote(
         int missingCharacters,
         Integer characters,
         NoteTranslation translation,
-        GlossaryUse glossary
+        GlossaryUse glossary,
+        List<String> foreignWords
 ) {
 
     String previewHash() {

@@ -15,8 +15,8 @@ trigger, public changelog, wiki page action, chat and help centre action,
 deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
-health, member management, audience retirement, and review history slices: one Spring Boot
-application, PostgreSQL/Flyway V1-V46,
+health, member management, audience retirement, review history, and foreign word slices: one
+Spring Boot application, PostgreSQL/Flyway V1-V47,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -250,6 +250,12 @@ changing behavior.
   A language's text count is every field its translations hold, a shared text once per
   field, and is never read as #146's characters, which count each distinct text once per
   language; counts are recorded from V44 on and never backfilled.
+- A word a Vietnamese answer may have left in another language (Latin, no Vietnamese syllable,
+  in neither its source text nor the glossary) is evidence for reviewers only: listed on the
+  release page, a correction's preview, and the authenticated API, and never on a public page, in
+  a feed, or in anything an Action sends. It changes, blocks, and retries nothing, calls no
+  provider, and is null when not checked: another language, or words a person wrote (ADR-0036,
+  amended 2026-12-22).
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.

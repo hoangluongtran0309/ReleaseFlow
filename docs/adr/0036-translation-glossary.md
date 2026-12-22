@@ -8,6 +8,8 @@
   Project context stays DeepL's `context` and part of the input hash, unchanged
 - Amended: 2026-11-30, for how many texts used the glossary, and what the release page offers
   for each reason; see [the amendment](#amendment-2026-11-30-how-many-texts-used-the-glossary)
+- Amended: 2026-12-22, for the words a Vietnamese translation may have left in another language;
+  see [the amendment](#amendment-2026-12-22-words-that-may-not-be-vietnamese)
 
 ## Context
 
@@ -497,3 +499,69 @@ for the same result, and spends that text's characters twice.
   before V44, so they keep their status, have no counts, and read as they did.
 - A release whose sync failed offers a retry with its cost first. A release where every text used
   the glossary reads exactly as before.
+
+## Amendment, 2026-12-22: words that may not be Vietnamese
+
+- Status: Accepted
+- Tracked by: [#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112), its first part
+- Refers to: [ADR-0040](0040-translation-placeholders.md), whose reading of code spans, paths,
+  and identifiers is shared, and [ADR-0046](0046-correcting-a-published-note.md), whose revisions
+  keep what they were rendered with
+
+The decision above stands: the glossary is what DeepL is sent, and no answer is changed for it.
+This amendment adds evidence beside the answers, for the people who review a release.
+
+**Context.** DeepL translates each text on its own, so a word the glossary does not hold can come
+back in another language. dbvault's acceptance finding 31 found "skript", a German word, in
+Vietnamese notes where the rest say "tập lệnh"; the golden package's answers hold it in five texts
+("các skript cũ"). Nothing on the release page pointed at it, and a reviewer reading a long note
+in a language they may not read well missed it.
+
+**Decision.**
+
+- **What is listed.** A word of a Vietnamese answer that is written in Latin letters, is not spelled
+  as a Vietnamese syllable, and is neither in the text DeepL was sent nor in the pair's glossary.
+  A syllable is an optional initial of Vietnamese's 27, one to three vowels, and an optional final,
+  judged in NFC with the five tone marks taken off, so "hoà" and "hòa", composed or not, are the
+  same syllable. A letter outside the Vietnamese alphabet is no syllable. The rule is lenient on
+  purpose: an English word spelled as a syllable ("can") is missed rather than risk noise.
+- **What is no word.** What `UntranslatedGuard` keeps as written, read through one shared class so
+  the two never disagree: code spans, URLs, paths, file names, flags, identifiers, the glossary's
+  terms, and a word in capitals or with a capital inside. Beyond the guard, letters touching a digit
+  (`V14`, `S3`) and single letters.
+- **In the source.** A word is in its source text when a word of that text begins with it, ignoring
+  case. Vietnamese does not inflect, so DeepL writes "client" for "clients" and "logic" for
+  "logical". On the golden package's 331 answers, an exact match lists seven words in 14 texts;
+  with this rule, "skript" in its five texts and nothing else.
+- **Per text, then per note.** Each answer is judged against its own source. A note lists the words
+  of the texts it uses, its summary fields, the release summary, and its own audience's headline
+  and narrative, that its content still holds, in the order the content first holds them, each once
+  and as DeepL wrote it.
+- **Stored with the note.** `foreign_words` on each note and revision (V47), written whenever the
+  glossary columns are: at approval, when a translation arrives, and when a revision rendered or
+  translated again is saved. It is frozen with the note at publication. Null means not checked: a
+  language other than Vietnamese, a note a person edited or a revision a person wrote, and anything
+  written before V47, which is not backfilled. The database refuses a list on a note or revision a
+  person wrote.
+- **For reviewers only.** The release page shows the list under each note that has one, with what
+  it means and that a listed word can be right; a correction's preview shows its own list; the API
+  gives `foreignWords` on notes, revisions, and correction previews. No public changelog page, feed,
+  or Action delivery carries it.
+- **Evidence only.** Nothing is changed, blocked, retried, or added to the glossary. Approval and
+  publication never wait for it. It reads the answers ReleaseFlow already holds and calls neither
+  DeepL nor the AI.
+
+**What it changes.**
+
+- **No request changes.** What DeepL and the AI are sent, every hash, and every cache key stay as
+  they were.
+- **One migration, V47.** A nullable `text[]` on notes and revisions, with a check each.
+- **Replaying the golden package** lists "skript" on exactly the six Vietnamese notes whose
+  snapshots hold it, and nothing anywhere else.
+
+**Consequences.**
+
+- A reviewer sees "skript" named under the note that holds it, and can correct the note or give its
+  source term a fixed translation for the next release.
+- The second part of #112, a source term translated more than one way, is not decided here and
+  is left to its own decision.

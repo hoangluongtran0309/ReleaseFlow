@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -100,7 +101,7 @@ public class ReleaseNoteCorrectionService {
     private static CorrectionPreview preview(ReleaseNoteRevisionView.Origin origin, RenderedNote rendered) {
         return new CorrectionPreview(origin, rendered.corrects(), rendered.content(), rendered.previewHash(),
                 rendered.changed(), rendered.missingTexts(), rendered.missingCharacters(), rendered.characters(),
-                rendered.translation());
+                rendered.translation(), rendered.foreignWords());
     }
 
     /**
@@ -182,9 +183,11 @@ public class ReleaseNoteCorrectionService {
         }
         return translated
                 ? ReleaseNoteRevision.translated(note.getId(), release, latest.revision() + 1, rendered.content(),
-                request.getReason(), rendered.glossary(), person.userId(), person.displayName(), now())
+                request.getReason(), rendered.glossary(), rendered.foreignWords(), person.userId(),
+                person.displayName(), now())
                 : ReleaseNoteRevision.rendered(note.getId(), release, latest.revision() + 1, rendered.content(),
-                request.getReason(), rendered.glossary(), person.userId(), person.displayName(), now());
+                request.getReason(), rendered.glossary(), rendered.foreignWords(), person.userId(),
+                person.displayName(), now());
     }
 
     private AudienceReleaseNote note(UUID organizationId, UUID releaseId, UUID noteId) {
@@ -209,7 +212,9 @@ public class ReleaseNoteCorrectionService {
      * the hash saving sends back, whether it differs from that revision, and how many of the
      * note's texts had no answer and how long they are. Translated again, it also gives the
      * characters asking for the translation would send DeepL now, which the request carries, and
-     * where its jobs stand; rendered again, neither appears.
+     * where its jobs stand; rendered again, neither appears. {@code foreignWords} are the words its
+     * translations may have left in another language (ADR-0036, amended 2026-12-22), null when not
+     * checked.
      */
     public record CorrectionPreview(
             ReleaseNoteRevisionView.Origin origin,
@@ -220,7 +225,8 @@ public class ReleaseNoteCorrectionService {
             int missingTexts,
             int missingCharacters,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer characters,
-            @JsonInclude(JsonInclude.Include.NON_NULL) NoteTranslation translation
+            @JsonInclude(JsonInclude.Include.NON_NULL) NoteTranslation translation,
+            List<String> foreignWords
     ) {
     }
 

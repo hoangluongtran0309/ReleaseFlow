@@ -380,6 +380,8 @@ release_audience_notes (written while APPROVED, immutable once PUBLISHED)
   glossary_status (NONE | PENDING | APPLIED | NOT_APPLIED, V33), glossary_reason (exactly when NOT_APPLIED)
   glossary_texts, glossary_texts_without (V44: the texts behind the note and those without the glossary;
     both or neither, only with APPLIED or NOT_APPLIED, 0 without when APPLIED; null when not counted)
+  foreign_words (V47, text[]: words its translations may have left in another language; null when
+    not checked, and always null once a person edited the note)
   created_at, updated_at
 
 release_note_revisions (V40, only ever inserted; revision 1 is the release_audience_notes row)
@@ -389,6 +391,7 @@ release_note_revisions (V40, only ever inserted; revision 1 is the release_audie
   author_id (composite FK -> app_users), author_name (the name they had then)
   glossary_status (NONE | APPLIED | NOT_APPLIED; NONE when MANUAL), glossary_reason, created_at
   glossary_texts, glossary_texts_without (V44, as on the note)
+  foreign_words (V47, as on the note; null when MANUAL)
 
 release_notes (legacy, immutable; releases published before V13)
   release_id (PK; composite FK with organization_id, project_id -> releases)
@@ -1774,7 +1777,12 @@ ADR-0015 writes a note per audience and **release note language**; see
   spans, URLs, paths, and capitalized identifiers; an answer that fails with the glossary
   is translated again without it in the same attempt
   (`glossary_answer_untranslated`), and one that fails without it fails the job with
-  `untranslated` and is never cached. `TranslationJob.succeed` then passes each text of
+  `untranslated` and is never cached. `ForeignWords` reads words the same way, through the
+  shared `VerbatimText`, when a note is written: a word of a Vietnamese answer that is Latin, no
+  Vietnamese syllable in NFC without its tone, and neither begun by a word of its source text nor
+  a glossary term goes into the note's `foreign_words`, for the texts the note uses and its content
+  still holds (ADR-0036, amended 2026-12-22). It reads stored answers only, and only the release
+  page, a correction's preview, and the authenticated API show it. `TranslationJob.succeed` then passes each text of
   its output, from DeepL or the cache, through `SourceForms.restore` (ADR-0040): a
   placeholder or lowercase hyphenated identifier of the source that the translation has in
   another letter case alone, and matches unambiguously, gets the source's form back. Code

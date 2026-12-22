@@ -99,7 +99,9 @@ audience tới nội dung narrative, còn `audienceNarrativeDetails` bên cạnh
 `headline` và `body` của từng narrative ([Mỗi audience đọc gì](release-notes.md#what-each-audience-reads));
 Sửa tóm tắt nhận cả hai dạng trong `narratives`. Tương tự, một release có thêm `glossaries`, và
 mỗi note có thêm `glossaryStatus` và `glossaryReason`, bên cạnh các trường vốn có
-([Bảng thuật ngữ](release-notes.md#glossary)). Một thay đổi có thêm `security`, một release có
+([Bảng thuật ngữ](release-notes.md#glossary)), và mỗi note, bản sửa đổi và bản xem trước của một
+lần sửa có thêm `foreignWords`, là `null` khi không kiểm tra
+([Những từ có thể không phải tiếng Việt](release-notes.md#words-that-may-not-be-vietnamese)). Một thay đổi có thêm `security`, một release có
 thêm `upgradeGuideUrl`, `previousReleaseId` và `previousVersion`, và một audience có thêm
 `footerTemplateBody` và `footerTemplateVariants`; request bỏ các trường mới này vẫn chạy như trước
 ([Phần cuối](release-notes.md#footer)). API không có tiền tố phiên bản và không có tài liệu OpenAPI; trang này và các hướng dẫn chính là

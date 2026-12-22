@@ -477,6 +477,46 @@ thất bại ngay với `quota_exceeded` (mã `456` của DeepL, không bao gi�
 nó cho biết bảng thuật ngữ chưa được áp dụng, và note của nó được dịch mà không có bảng thuật ngữ.
 ReleaseFlow không bao giờ xoá glossary trong DeepL.
 
+### Những từ có thể không phải tiếng Việt {#words-that-may-not-be-vietnamese}
+
+DeepL dịch từng đoạn văn bản riêng lẻ, và thỉnh thoảng để lại một từ bằng ngôn ngữ khác: trong
+các note dùng để kiểm thử ReleaseFlow, nó viết từ tiếng Đức "skript" ở chỗ phần còn lại của các
+note viết "tập lệnh". Dưới mỗi note tiếng Việt, trang release liệt kê **Những từ có thể không phải
+tiếng Việt**: các từ trong câu trả lời của DeepL được viết bằng chữ Latin, không theo chính tả của
+một âm tiết tiếng Việt, và không có trong đoạn văn bản đã gửi cho DeepL lẫn trong bảng thuật ngữ.
+Một từ được liệt kê vẫn có thể đúng, chẳng hạn từ mượn hoặc tên riêng; danh sách chỉ chỉ ra chỗ
+cần đọc.
+
+Những thứ sau không bao giờ được liệt kê:
+
+- mọi thứ trong một code span, một URL, một đường dẫn, một tên tệp, một cờ (`--target-id`) hoặc
+  một định danh (`retention_days`, `cli.properties`);
+- một từ viết hoa toàn bộ hoặc có chữ hoa ở giữa (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`);
+- các chữ cái liền với một chữ số, như `V14` hay `S3`, một phiên bản như `v1.4.0`, và các chữ cái
+  đứng một mình;
+- một từ mà một từ trong đoạn văn bản nguồn của nó bắt đầu bằng, không phân biệt hoa thường, vì
+  tiếng Việt không biến hình: "client" cho "clients", "logic" cho "logical";
+- các thuật ngữ của bảng thuật ngữ, giữ nguyên hay có bản dịch cố định.
+
+Một từ được xét ở dạng dựng sẵn và bỏ dấu thanh, nên "hoà" và "hòa", dù được mã hoá thế nào, là
+cùng một âm tiết; danh sách hiển thị mỗi từ đúng như DeepL đã viết. Việc kiểm tra ưu tiên im lặng
+hơn là báo nhầm: một từ tiếng Anh viết giống một âm tiết tiếng Việt, như "can", sẽ bị bỏ sót chứ
+không bị liệt kê.
+
+Danh sách là bằng chứng cho những người review một release, và không gì khác. Không có gì bị thay
+đổi, bị chặn, bị thử lại hay được thêm vào bảng thuật ngữ vì nó, và việc duyệt lẫn publish không
+bao giờ chờ nó. Nó không gọi DeepL lẫn AI: nó đọc những câu trả lời ReleaseFlow đã có. Nó có trên
+trang release, trong bản xem trước của một lần sửa, và trong API dưới tên `foreignWords`, và không
+bao giờ có trên changelog công khai, trong feed của changelog đó, hay trong bất cứ thứ gì một Action
+gửi đi.
+
+Chỉ note tiếng Việt được kiểm tra. Một note bằng ngôn ngữ khác, một note do một người sửa, một bản
+sửa đổi do một người viết, và một note được viết trước khi có việc kiểm tra này không liệt kê gì,
+và `foreignWords` của chúng là `null`. Danh sách được ghi cùng note và cố định cùng note khi
+publish, và một bản sửa đổi được dựng lại hay dịch lại giữ danh sách của riêng nó, nên bản xem trước
+cho thấy từ đó đã mất chưa trước khi bạn lưu. Để đổi từ đó, hãy sửa note, hoặc cho thuật ngữ nguồn
+của nó một bản dịch cố định trong [bảng thuật ngữ](#glossary) cho release sau.
+
 ## Release {#releases}
 
 Mở **Release** để chuẩn bị các release của một Project. Trang này tạo release với một phiên bản
@@ -750,7 +790,9 @@ thời điểm `at` của lần đổi gần nhất sau khi duyệt), và `notes
 `audienceName`, `language`, `content`, `autoRerender`, `lastEditorName`, `lastEditedAt`,
 `updatedAt`, `translationStatus`: `READY`, `PENDING` hoặc
 `FAILED`, và `glossaryStatus`: `NONE`, `PENDING`, `APPLIED` hoặc `NOT_APPLIED` kèm
-`glossaryReason`, cùng `glossaryTexts` và `glossaryTextsWithoutGlossary`), và `glossaries`: mỗi
+`glossaryReason`, cùng `glossaryTexts` và `glossaryTextsWithoutGlossary`, và `foreignWords`,
+[những từ có thể không phải tiếng Việt](#words-that-may-not-be-vietnamese), hoặc `null` khi không
+kiểm tra), và `glossaries`: mỗi
 ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm `language`, `status`, `reason`, `texts`
 và `textsWithoutGlossary`. Hai số đếm là số đoạn văn bản sau note và số đoạn được dịch không dùng
 bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. Tệp tải về có kiểu `text/markdown`, tên là
@@ -938,7 +980,8 @@ REST client gọi `POST /api/projects/{projectId}/releases/{releaseId}/notes/{no
 với `{"corrects", "content", "reason"}`, trong đó `corrects` là số của bản sửa đổi đang được sửa,
 và nhận `201` cùng bản sửa đổi mới. Để dựng lại, client đọc
 `GET …/notes/{noteId}/correction-preview?origin=RENDERED`, lời gọi trả về `content`, `previewHash`,
-`changed`, `missingTexts` và `missingCharacters`, rồi lưu nó với
+`changed`, `missingTexts`, `missingCharacters` và `foreignWords` của riêng bản xem trước, mà bản
+sửa đổi sẽ giữ, rồi lưu nó với
 `{"origin": "RENDERED", "corrects", "previewHash", "reason"}`. Dựng lại bị từ chối với note do một
 người viết bằng `409 release_note_manual` và với một audience đã ngừng dùng bằng
 `409 audience_retired`; lưu một bản xem trước mà việc dựng lại không còn cho ra bị từ chối bằng

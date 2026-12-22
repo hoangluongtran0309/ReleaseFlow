@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* The words a Vietnamese note's translations may have left in another language (#112;
+       ADR-0036, amended 2026-12-22). Evidence for reviewers on authenticated pages only: never a
+       public page, a feed, or anything an action sends. Nothing shows when nothing was checked
+       or nothing was found. `id` names the block, so a page with several notes keeps each apart. */-->
+<div th:fragment="foreignWords(words, id, language)" th:if="${words != null and !#lists.isEmpty(words)}"
+     class="mt-3 text-sm" th:id="${id}">
+    <p class="font-medium" th:id="|${id}-label|" th:text="#{ui.release.foreignWords}">Words that may not be Vietnamese</p>
+    <ul class="mt-1 flex flex-wrap gap-1" th:aria-labelledby="|${id}-label|">
+        <li th:each="word : ${words}"><span class="badge badge-sm badge-outline font-mono" th:lang="${language}"
+                                            th:text="${word}">skript</span></li>
+    </ul>
+    <p class="mt-1 text-xs text-slate-600" th:text="#{ui.release.foreignWordsHelp}">DeepL wrote these words, but they are not spelled as Vietnamese and are neither in the text it was sent nor in the glossary. A listed word can be right, such as a loanword or a name. Nothing is changed or blocked.</p>
+</div>
+</body>
+</html>
