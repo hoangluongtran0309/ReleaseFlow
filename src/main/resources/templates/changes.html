@@ -381,9 +381,9 @@
                             <div th:unless="${#strings.isEmpty(summary.limitations)}"><dt class="font-semibold" th:text="#{ui.changes.limitations}">Limitations</dt><dd class="whitespace-pre-line" th:text="${summary.limitations}">Certificate validation is enforced only for MongoDB.</dd></div>
                             <div th:unless="${#strings.isEmpty(summary.migrationStep)}"><dt class="font-semibold" th:text="#{ui.changes.migrationOfKind(#{|ui.enum.migrationKind.${summary.migrationKind.name()}|})}">Migration (required)</dt><dd class="whitespace-pre-line" th:text="${summary.migrationStep}">Rename EXPORT_DIR to EXPORT_PATH.</dd></div>
                             <div th:each="narrative : ${change.audienceNarrativeDetails}"><dt class="font-semibold" th:text="#{ui.changes.narrativeForRelevance(${audienceNames[narrative.key] ?: narrative.key},#{|ui.enum.relevance.${narrative.value.relevance.name()}|})}">For operator (full)</dt><dd><p class="font-medium" th:unless="${#strings.isEmpty(narrative.value.headline)}" th:text="${narrative.value.headline}">Exports run in the background.</p><p class="whitespace-pre-line" th:unless="${#strings.isEmpty(narrative.value.body)}" th:text="${narrative.value.body}">Watch the export queue after deploying.</p><p class="narrative-left-out mt-1 text-xs text-slate-600" th:if="${narrative.value.leftOut != null}"><span th:lang="${#locale.language}" th:text="#{ui.changes.narrativeLeftOut}">Left out of the note:</span> <q th:text="${narrative.value.leftOut}">No operational changes are required.</q></p></dd></div>
-                            <p class="text-xs text-slate-500" th:if="${change.summaryEditorName != null}"
-                               th:text="#{ui.changes.writtenBy(${change.summaryEditorName})}">Written by Mai Tran</p>
                         </dl>
+                        <p class="mt-2 text-xs text-slate-600" th:if="${change.summaryEditorName != null}"
+                           th:text="#{ui.changes.writtenBy(${change.summaryEditorName})}">Written by Mai Tran</p>
                     </details>
                     <details class="mt-3 text-sm" th:unless="${#lists.isEmpty(change.linkedIssues)}">
                         <summary class="cursor-pointer font-medium text-slate-600"

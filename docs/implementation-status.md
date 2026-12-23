@@ -1018,6 +1018,23 @@ where it first appears; ADRs are linked from the slice they record.
     the same in the Java rule as in the scan, and to be measured again on another model.
 - #113's limitation that restates a narrative, and code spans, are not done.
 
+### Narratives beside their evidence
+
+- The first part of #111: on a release's Review tab, in review or approved, **Narratives (n)**
+  under each change shows every active audience's narrative beside the change's evidence:
+  - what changed, its limitations and migration step, and its changed files, all counted: the
+    first ten, up to ninety more under **Show n more**, and for a longer list a line, before
+    any path, that it is cut and the Change Inbox lists every file; or why the files are not
+    there. A change of 999 files, the most a source hands over, makes a 330 KB panel uncut and
+    about 37 KB cut;
+  - for each audience, the relevance its note reads the change with, the sentence left out,
+    and whether the change reaches the note, from the note's own rule; a missing narrative
+    says what the note shows instead;
+  - a person's edit named once; retired audiences are not listed;
+  - plain, escaped text, no extra query (30 statements for a release of 25 changes, before and
+    after), no API field, no AI call, and nothing it decides or blocks.
+- #111's second part, the AI naming the evidence each narrative rests on, is not done.
+
 ## In progress
 
 - ADR-0046's Slice B for 1.5.0, as

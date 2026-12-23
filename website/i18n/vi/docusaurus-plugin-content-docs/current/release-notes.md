@@ -569,7 +569,17 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
    giữ: dưới mỗi thay đổi, **Các lần review (n)** liệt kê mọi lần review của nó, mới nhất trước, từ
    Hộp thay đổi, từ các quyết định của một release kèm phiên bản của release đó, và từ việc gộp,
    giống như trong Hộp thay đổi (xem [Review của con người](changes.md#human-review)). Từ chối, đưa
-   release về nháp hay huỷ bỏ release đều để nguyên danh sách đó. Thay đổi Unknown bắt buộc
+   release về nháp hay huỷ bỏ release đều để nguyên danh sách đó. **Narrative (n)**, dưới mỗi thay
+   đổi khi release đang review hoặc đã duyệt, đặt narrative của mọi audience đang dùng cạnh nhau,
+   bên cạnh bằng chứng của thay đổi: điều gì đã thay đổi, giới hạn và bước chuyển đổi của nó, và
+   các tệp đã thay đổi: tiêu đề đếm đủ mọi tệp, mười tệp đầu được liệt kê và tối đa chín mươi tệp
+   nữa trong **Xem thêm n tệp**, còn danh sách dài hơn nói trước rằng nó bị cắt và Hộp thay đổi
+   liệt kê đủ. Dòng của mỗi audience nói note của audience đó sẽ làm gì: mức liên quan mà note
+   dùng cho thay đổi, câu đã bỏ khỏi narrative, "Không có trong note của audience này" với một
+   thay đổi không dành cho audience đó, hoặc, khi không có narrative, rằng note hiển thị thay đổi
+   với tóm tắt trung lập, hoặc dùng tiêu đề của thay đổi. Nếu một ý chỉ có trong một narrative,
+   hoặc không tệp đã thay đổi nào cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: nó
+   không đánh dấu, không quyết định và không chặn gì. Thay đổi Unknown bắt buộc
    phải sửa. **Duyệt release** dùng được khi mọi thay đổi đã có quyết định. Một thay đổi mà tiêu
    đề, sau khi bỏ tiền tố Conventional Commit và key issue, còn dưới ba từ (`fix`, `update deps`)
    được đánh dấu **Cần viết tóm tắt**, trừ khi tóm tắt do người viết, hoặc AI viết nó từ một mô tả

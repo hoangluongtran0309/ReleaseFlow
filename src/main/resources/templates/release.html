@@ -544,6 +544,11 @@
                                     <th:block th:each="shipped : ${change.placement.shippedLatestFirst()}"><span th:text="#{ui.release.shippedWith(${change.reference()},${shipped.reference},${shipped.version})}">DBV-49: its work shipped in v1.3.0 with #65.</span> </th:block>
                                 </p>
 
+                                <!--/* #111, part (a): every audience's narrative beside the change's evidence. */-->
+                                <th:block th:if="${inReview or approved}">
+                                    <th:block th:replace="~{fragments/change-narratives :: panel(${change}, ${release.narrativeRows(change, audiences)},
+                                                           @{/changes(project=${release.projectId})} + '#change-' + ${change.id})}"></th:block>
+                                </th:block>
                                 <details class="mt-3" th:if="${inReview or approved}" th:id="|summary-${change.id}|"
                                          th:with="summary=${change.neutralSummary},summaryFailing=${failingSummaryChangeId == change.id},
                                                   titleOnly=${inReview and release.needsSummary(change.id)}"

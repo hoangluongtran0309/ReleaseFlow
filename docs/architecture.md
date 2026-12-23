@@ -1225,6 +1225,12 @@ comparison. `ChangeReviewHistory` reads the reviews of a page's or a response's 
 one query, for the Change Inbox, its list API, the release page, and a release's `GET`; a
 write's answer leaves `reviews` out.
 
+The Review tab shows each change's narratives beside its evidence (#111, part a) from the
+`ChangeView` the page already holds: `ReleaseView.narrativeRows` gives one
+`ReleaseNarrativeRow` per active audience, with the relevance and inclusion that
+`ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query and
+no API field, and every value is escaped text.
+
 Confirming unchanged values keeps the classification source (`RULES` or `AI`).
 Changing any value sets it to `HUMAN`. A reviewer may clear a breaking or security
 flag: the invariant that they require human review is met by the recorded review
