@@ -546,7 +546,7 @@ release.
 có tên người dùng hay mật khẩu; query và fragment đều được phép. Khi release có thay đổi phá vỡ
 tương thích, cảnh báo trong mọi note sẽ liên kết **đọc hướng dẫn nâng cấp** tới địa chỉ này, và
 nếu [phần cuối](#footer) của một audience có hướng dẫn này thì note của audience đó dẫn tới nó ở mọi
-release, dù có thay đổi phá vỡ tương thích hay không; các preset operator, contributor và dba đều như
+release, dù có thay đổi phá vỡ tương thích hay không; hai preset operator và contributor đều như
 vậy. **Release trước** là một release đã publish của
 cùng Project mà các note so sánh release này với nó. Release mới theo release được publish gần
 nhất của Project, trừ khi một người chọn release khác hoặc không chọn release nào; lựa chọn đó

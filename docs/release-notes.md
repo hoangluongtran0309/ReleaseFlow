@@ -563,7 +563,7 @@ The **upgrade guide** is an absolute `http://` or `https://` address of at most 
 characters, without a user name or password; a query and a fragment are allowed. When the
 release has breaking changes, the warning in every note links **read the upgrade guide**
 to it, and an audience's [footer](#footer) that includes it links it on every release, with or
-without breaking changes; the operator, contributor, and dba presets do. The **previous release** is a published
+without breaking changes; the operator and contributor presets do. The **previous release** is a published
 release of the same Project that the notes compare this one with. A new release follows
 the Project's most recently published release unless a person chooses another or none;
 the choice stays when another release is published later. The previous release can be
