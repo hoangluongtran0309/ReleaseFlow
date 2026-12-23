@@ -163,8 +163,9 @@ bao giờ chạy phiên bản cũ trên cơ sở dữ liệu đã được migra
 
 - **`V45`** tạo lịch sử của mọi lần [review](changes.md#human-review) và chép vào đó một mục cho
   mỗi thay đổi đã được review trước khi nâng cấp, nên càng nhiều thay đổi đã được review thì nó
-  chạy càng lâu. Nó cũng thêm một trigger từ chối commit một lần review không có mục lịch sử
-  của nó.
+  chạy càng lâu. Mục đó chỉ là lần review gần nhất của thay đổi: các lần review trước đó không
+  được khôi phục, và mục đó không chứa quyết định nào trong release. Nó cũng thêm một trigger từ
+  chối commit một lần review không có mục lịch sử của nó.
 - **`V46`** và **`V47`** thêm các cột trống: SHA-256 của mỗi nội dung mà một action GitHub Release
   gửi đi, và những từ mà một note tiếng Việt có thể đã để ở ngôn ngữ khác. Không cột nào được điền
   cho dữ liệu có từ trước.
@@ -175,6 +176,18 @@ mạng Docker được đánh dấu `internal`. Bản sao đó giữ credential 
 nền khởi động cùng nó: chúng sẽ xử lý các thay đổi đang chờ với nguồn và nhà cung cấp AI của bạn,
 chạy các lần nhập và lần đọc Jira đã tới hạn, đọc các issue được liên kết, dịch bằng DeepL, chạy
 các lần gửi đang chờ, và cho mỗi lịch đã tới hạn lần chạy bù của nó.
+
+**Quay lại 1.4.x** cần bản sao lưu đã tạo trước khi nâng cấp. Dừng 1.5.0, khôi phục bản sao lưu
+vào một cơ sở dữ liệu trống, rồi khởi động 1.4.x với cùng `RELEASEFLOW_CREDENTIAL_MASTER_KEY`.
+Mọi thứ được ghi sau bản sao lưu sẽ mất. Việc khôi phục không thu lại những gì 1.5.0 đã publish
+hay gửi đi, và cơ sở dữ liệu vừa khôi phục không biết về chúng, nên một lần gửi còn đang chờ
+trong bản sao lưu có thể được gửi lần thứ hai.
+
+Đừng khởi động 1.4.x trên cơ sở dữ liệu đã nâng cấp. Nó vẫn khởi động được, chỉ có một cảnh báo
+của Flyway trong log, nhưng các việc sau đều thất bại: review một thay đổi, quyết định một thay
+đổi trong release, gộp thêm cờ vào thay đổi mã, và sửa một note tiếng Việt mà 1.5.0 đã kiểm tra.
+Trang lỗi mời thử lại mà không nói lý do, và thử lại vẫn thất bại như vậy. Không có gì được lưu
+dở dang.
 
 **Cấu hình.** Không có biến nào mới hay đổi tên. Hai biến bao quát rộng hơn một chút:
 

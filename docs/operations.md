@@ -170,8 +170,9 @@ with the older version, never starting the older version against the migrated da
 
 - **`V45`** creates the history of every [review](changes.md#human-review) and copies into it
   one entry for each change reviewed before the upgrade, so it takes longer the more changes
-  have been reviewed. It also adds a trigger that refuses to commit a review without its
-  history entry.
+  have been reviewed. The entry is the change's latest review only: earlier reviews aren't
+  recovered, and the entry holds no release decision. It also adds a trigger that refuses to
+  commit a review without its history entry.
 - **`V46`** and **`V47`** add empty columns: the SHA-256 of each body a GitHub Release action
   sends, and the words a Vietnamese note may have left in another language. Neither is filled
   in for what came before.
@@ -182,6 +183,18 @@ start 1.5.0 against it on a network that reaches nothing else, such as a Docker 
 they would process pending changes with your sources and AI provider, run due imports and Jira
 reads, read linked issues, translate with DeepL, run pending deliveries, and give each schedule
 that came due its catch-up run.
+
+**Going back to 1.4.x** takes the backup from before the upgrade. Stop 1.5.0, restore the
+backup into an empty database, and start 1.4.x with the same
+`RELEASEFLOW_CREDENTIAL_MASTER_KEY`. Everything written since the backup is lost. Restoring
+doesn't take back what 1.5.0 published or sent, and the restored database doesn't know about
+it, so a delivery that was still pending in the backup can be sent a second time.
+
+Don't start 1.4.x on the upgraded database. It starts, with only a Flyway warning in the log,
+but reviewing a change, deciding one inside a release, a fold that adds a flag to the code
+change, and editing a Vietnamese note that 1.5.0 checked all fail. The error page asks the
+person to try again without saying why, and trying again fails the same way. Nothing is saved
+half-way.
 
 **Settings.** No variable is new or renamed. Two cover a little more:
 
