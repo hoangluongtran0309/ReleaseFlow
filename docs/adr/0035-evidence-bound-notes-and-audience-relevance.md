@@ -6,7 +6,9 @@
   and returns, and [ADR-0011](0011-audience-release-notes.md), for narratives, the
   digest, template variables, and presets
 - Amended: 2026-11-19, for an action whose note has nothing for its audience; see
-  [the amendment](#amendment-2026-11-19-an-action-whose-note-has-nothing-for-its-audience)
+  [the amendment](#amendment-2026-11-19-an-action-whose-note-has-nothing-for-its-audience),
+  and 2026-12-23, for a narrative's closing sentence that only says nothing needs doing; see
+  [the amendment](#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing)
 
 ## Context
 
@@ -412,3 +414,85 @@ that was only ever skipped.)
   and a security change that are `none` for the audience, delivered; a change with no
   narrative, delivered; and a breaking change that is `none` for the audience and whose
   breaking flag a review clears after publication, skipped, for the known limit.
+
+## Amendment, 2026-12-23: a narrative's closing sentence that only says nothing needs doing
+
+- Status: Accepted
+- Tracked by: [#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113), which
+  stays open for the rest of its request
+
+The decision above stands, except that an AI narrative no longer keeps a closing sentence
+that only says nothing needs doing. The request does not change.
+
+**What was found.** dbvault v1.4.0's English notes end narratives with sentences that tell
+the reader nothing, and none of the filters above matches them (dbvault acceptance
+finding 32): "No changes are needed in your code." (PR 73, Contributor), "No changes are
+needed unless you want to use or test the new parameter." (PR 74, Contributor), "No action is
+required unless you want to use this feature in your scripts." (PR 74, dba), and "No
+configuration or operational changes are required." (dbvault-cli MR 15, Operator). The
+decision above says that telling a reader a change does not affect them is a narrative's job,
+so this amendment draws the line: a narrative still says what a change means for its reader,
+and only a closing verdict with nothing else in it is left out.
+
+**Decision.**
+
+- **Only the closing sentence, and never the only one.** The filter reads the last sentence of
+  an AI narrative's body, after any list marker (`-`, `*`, `+`, `•`, `1.`, `1)`), and only
+  when the body has at least two sentences. A headline, the neutral summary, and anything a
+  person wrote are never filtered.
+- **Only a verdict with nothing else in it.** The whole sentence must be a verdict that
+  nothing needs doing ("No operational changes are required.", "No action is needed from
+  users.", "Không cần thao tác gì thêm."), with at most whom or where it concerns and a
+  condition every new feature meets ("unless you want to use this feature"). A colon or a
+  semicolon followed by more, a comma, "but", "because", or any other condition keeps it.
+  When unsure, the sentence stays.
+- **When, or by whose hand, is information.** A verdict that says "manual", "manually",
+  "immediate", "immediately", or "at this stage", or "thủ công", "ngay", "lập tức", "tức
+  thì", "giai đoạn này", or "lúc này", is kept: "No manual migration is needed." tells an
+  operator something "No migration is needed." does not.
+- **What changed is not filler.** "No product behavior has changed." describes the change and
+  stays.
+- **Limitations are not filtered.** A limitation that restates the narrative stays; #113
+  keeps that part open.
+- **Nothing is filtered on a breaking change or one with a migration step** (a migration kind
+  other than `none`): there, a sentence about what readers need to do is never left to a
+  pattern.
+- **It is applied where the AI's narratives are stored**: when a change is classified, and
+  when the AI writes the narratives a change lacks
+  ([ADR-0044](0044-retire-an-audience.md)). Narratives stored before this amendment are not
+  rewritten; a release approved after it writes its notes from them as they are.
+- **The sentence is kept for reviewers.** It is stored beside the narrative it was left out
+  of, as `leftOut`, with no migration: a narrative with nothing left out is stored exactly as
+  before. The change page shows it under the narrative, as "Left out of the note:" and "Đã bỏ
+  khỏi note:" in the interface language, with the sentence as the AI wrote it, and the
+  changes API gives it as `audienceNarrativeDetails.<code>.leftOut`, only when set. A person
+  who wants it back writes it with **Edit summary**, which rebuilds each active audience's
+  narrative and so clears the field; a retired audience's narrative is kept as it was.
+- **It is never sent and never published.** The sentence is never sent to the AI (a request
+  for missing narratives is built from the change's evidence, never from stored narratives)
+  or to DeepL (a note's texts are each narrative's headline and body), and no note, revision,
+  public changelog entry, feed, or Action delivery carries it.
+
+**How it was measured.** The rule was measured on gpt-4.1's answers: the recorded answers
+of rf-regression's replays and fixtures and the golden package's inputs, 3,410 distinct
+narrative bodies. Before the "manual", "immediate", and "at this stage" rule it left out 116
+distinct sentences from 315 bodies; that rule keeps 14 of them (21 bodies), such as "No
+manual migration is needed." and "No immediate action is required from contributors.", so
+it leaves out 102 distinct sentences from 294 bodies. No sentence was the body's only one,
+and the guard kept one. The Java rule leaves out exactly the same sentences as the scan. A
+model words its verdicts its own way, so the rule needs measuring again on another model
+before that model is relied on; the recording round with a newer model that follows 1.5.0
+does it.
+
+**Consequences.**
+
+- Notes written from narratives classified after this amendment lose the four v1.4.0
+  sentences above, and their translations lose them with them; "No product behavior has
+  changed." stays.
+- A reviewer sees every sentence that was left out, beside the narrative, and can put it
+  back by hand.
+- A verdict worded another way, or by another model, stays in the note; the filter only ever
+  removes what it is sure of.
+- rf-regression's recordings and the golden package's snapshots do not change: they hold
+  narratives as stored, and the filter applies when a change is classified or given missing
+  narratives.

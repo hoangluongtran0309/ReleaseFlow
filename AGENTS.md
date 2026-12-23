@@ -279,6 +279,12 @@ changing behavior.
   answer and never change the request. Every OpenAI and DeepSeek classification
   request uses the same temperature, set by `RELEASEFLOW_AI_TEMPERATURE`, `0` by default
   (ADR-0038), until a model refuses it (ADR-0039).
+- An AI narrative's closing sentence is left out only when it is the last of at least two and
+  only says nothing needs doing; one that says more, or "manual", "immediate", or "at this
+  stage", stays, and nothing is left out of a breaking change, one with a migration step, a
+  headline, a limitation, or a person's words. The sentence is kept beside the narrative for
+  reviewers and never sent to the AI or DeepL or published. The rule was measured on gpt-4.1;
+  another model is measured before it is relied on (ADR-0035, amended 2026-12-23).
 - Anthropic requests follow the SDK's API version, `2026-10-21`, and carry no
   `temperature`, `top_p`, or `top_k` whatever `RELEASEFLOW_AI_TEMPERATURE` says; the
   setting is still checked at startup, and ReleaseFlow sets no version of its own. A

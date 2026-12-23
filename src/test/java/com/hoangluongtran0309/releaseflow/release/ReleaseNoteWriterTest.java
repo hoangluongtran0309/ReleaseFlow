@@ -44,6 +44,20 @@ class ReleaseNoteWriterTest {
                 .doesNotContainKeys("narrative.support", "headline.support");
     }
 
+    // ADR-0035, amended 2026-12-23: a sentence left out of a narrative is kept for reviewers and
+    // never sent to DeepL, so neither the texts nor a translation hold it.
+    @Test
+    void aSentenceLeftOutOfANarrativeIsNeverTranslated() {
+        ChangeView change = change(new NeutralSummary("Tables export as CSV.", "Users asked.", "", ""), Map.of(
+                "operator", new AudienceNarrative(Relevance.FULL, "", "Watch the queue.",
+                        "No operational changes are required.")));
+
+        Map<String, String> texts = ReleaseNoteWriter.texts(change);
+        assertThat(texts).containsEntry("narrative.operator", "Watch the queue.");
+        assertThat(texts.values()).noneMatch(text -> text.contains("No operational changes"));
+        assertThat(ReleaseNoteWriter.translated(change, texts, "vi").audienceNarrative("operator").leftOut()).isNull();
+    }
+
     @Test
     void translatesTheSummaryAndEveryHeadlineAndNarrative() {
         ChangeView change = change(new NeutralSummary("Tables export as CSV.", "Users asked.", "", ""), Map.of(

@@ -558,6 +558,41 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.notes[2].content", not(containsString("Required step"))));
     }
 
+    // #113, ADR-0035 amended 2026-12-23: a sentence left out of a narrative is never in a note, and a
+    // person's edit writes the narrative anew, with nothing left out.
+    @Test
+    void aSentenceLeftOutOfANarrativeIsNeverInANoteAndAPersonsEditClearsIt() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner);
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add table export", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, change, "Tables export as CSV.", """
+                {"end_user":{"relevance":"FULL","headline":"","body":"Download any table.",
+                             "leftOut":"No action is required from users."},
+                 "operator":"Watch the export queue."}""");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+
+        String approved = approve(owner, projectId, releaseId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.leftOut")
+                        .value("No action is required from users."))
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.operator.leftOut").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(approved, "$.notes[*].content"))
+                .isNotEmpty()
+                .allSatisfy(note -> assertThat(note).doesNotContain("No action is required"))
+                .anySatisfy(note -> assertThat(note).contains("Download any table."));
+
+        editSummary(owner, projectId, releaseId, change, "Tables export as CSV.",
+                Map.of("end_user", "Download any table.", "operator", "Watch the export queue."))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.body").value("Download any table."))
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.leftOut").doesNotExist());
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT jsonb_exists(audience_narratives -> 'end_user', 'leftOut') FROM changes WHERE id = ?",
+                Boolean.class, change)).isFalse();
+    }
+
     private ResultActions summary(Owner owner, UUID projectId, UUID releaseId, UUID changeId, String body) throws Exception {
         return mockMvc.perform(put(releaseApi(projectId, releaseId) + "/changes/{changeId}/summary", changeId)
                 .session(owner.session())
