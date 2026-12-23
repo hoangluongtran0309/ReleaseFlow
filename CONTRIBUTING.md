@@ -376,9 +376,11 @@ them weekly).
 
 The documentation site's npm dependencies are exact in `website/package.json` too. A
 transitive advisory that a release fixes is pinned to that release through `overrides`,
-removed once Docusaurus requires the fix itself. One that no release fixes is listed, with
-the reason it cannot reach a static site, in `scripts/ci/audit-npm.sh` for `website` and in
-the Dependency Review workflow's `allow-ghsas`; the script fails once npm stops reporting it.
+removed once Docusaurus requires the fix itself. One that no release fixes, as the rule at the
+top of `scripts/ci/audit-npm.sh` defines that (a fix no package bringing it in accepts, after
+an override to it failed, counts as none), is listed with the reason it cannot reach a static
+site, in that script for `website` and in the Dependency Review workflow's `allow-ghsas`; the
+script fails once npm stops reporting it.
 The application's own npm dependencies, which build its CSS, are audited by the same script
 for `.`, with the same rule: an exception names its directory and the reason it never reaches
 the JAR or the image.
