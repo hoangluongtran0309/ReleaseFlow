@@ -191,10 +191,10 @@ doesn't take back what 1.5.0 published or sent, and the restored database doesn'
 it, so a delivery that was still pending in the backup can be sent a second time.
 
 Don't start 1.4.x on the upgraded database. It starts, with only a Flyway warning in the log,
-but reviewing a change, deciding one inside a release, a fold that adds a flag to the code
-change, and editing a Vietnamese note that 1.5.0 checked all fail. The error page asks the
-person to try again without saying why, and trying again fails the same way. Nothing is saved
-half-way.
+but reviewing a change, deciding one inside a release, folding a tracker change that adds a
+flag to the code change, and editing a Vietnamese note that 1.5.0 checked all fail. The error
+page asks the person to try again without saying why, and trying again fails the same way.
+Nothing is saved half-way.
 
 **Settings.** No variable is new or renamed. Two cover a little more:
 

@@ -185,9 +185,9 @@ trong bản sao lưu có thể được gửi lần thứ hai.
 
 Đừng khởi động 1.4.x trên cơ sở dữ liệu đã nâng cấp. Nó vẫn khởi động được, chỉ có một cảnh báo
 của Flyway trong log, nhưng các việc sau đều thất bại: review một thay đổi, quyết định một thay
-đổi trong release, gộp thêm cờ vào thay đổi mã, và sửa một note tiếng Việt mà 1.5.0 đã kiểm tra.
-Trang lỗi mời thử lại mà không nói lý do, và thử lại vẫn thất bại như vậy. Không có gì được lưu
-dở dang.
+đổi trong release, gộp một thay đổi tracker làm thay đổi mã nhận thêm cờ, và sửa một note tiếng
+Việt mà 1.5.0 đã kiểm tra. Trang lỗi mời thử lại mà không nói lý do, và thử lại vẫn thất bại như
+vậy. Không có gì được lưu dở dang.
 
 **Cấu hình.** Không có biến nào mới hay đổi tên. Hai biến bao quát rộng hơn một chút:
 
