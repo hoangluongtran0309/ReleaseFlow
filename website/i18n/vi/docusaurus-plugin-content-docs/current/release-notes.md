@@ -545,7 +545,9 @@ release.
 **Hướng dẫn nâng cấp** là một địa chỉ `http://` hoặc `https://` đầy đủ, tối đa 2.000 ký tự, không
 có tên người dùng hay mật khẩu; query và fragment đều được phép. Khi release có thay đổi phá vỡ
 tương thích, cảnh báo trong mọi note sẽ liên kết **đọc hướng dẫn nâng cấp** tới địa chỉ này, và
-[phần cuối](#footer) cũng có thể liên kết tới nó. **Release trước** là một release đã publish của
+nếu [phần cuối](#footer) của một audience có hướng dẫn này thì note của audience đó dẫn tới nó ở mọi
+release, dù có thay đổi phá vỡ tương thích hay không; các preset operator, contributor và dba đều như
+vậy. **Release trước** là một release đã publish của
 cùng Project mà các note so sánh release này với nó. Release mới theo release được publish gần
 nhất của Project, trừ khi một người chọn release khác hoặc không chọn release nào; lựa chọn đó
 giữ nguyên khi có release khác được publish sau. Release trước chỉ sửa được khi release còn là
@@ -810,7 +812,10 @@ thời điểm `at` của lần đổi gần nhất sau khi duyệt), và `notes
 kiểm tra), và `glossaries`: mỗi
 ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm `language`, `status`, `reason`, `texts`
 và `textsWithoutGlossary`. Hai số đếm là số đoạn văn bản sau note và số đoạn được dịch không dùng
-bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. Tệp tải về có kiểu `text/markdown`, tên là
+bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. `NONE` nghĩa là ReleaseFlow không ghi nhận văn bản
+đó có dùng bảng thuật ngữ: cặp ngôn ngữ của nó không có bảng thuật ngữ, hoặc văn bản do người viết.
+Một note sửa tay hay một bản sửa đổi viết tay luôn là `NONE`, kể cả khi văn bản ban đầu được dịch
+với bảng thuật ngữ. Trạng thái này không nói gì về bản dịch ban đầu đó. Tệp tải về có kiểu `text/markdown`, tên là
 `<version>-<audience code>-<language>.md`. `release-assignments` liệt kê release (theo ID,
 phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về. Các lỗi:
 
