@@ -185,6 +185,18 @@ public class GlossaryService {
         return List.copyOf(dictionary(organizationId, sourceLanguage, targetLanguage).entries().values());
     }
 
+    /**
+     * Every term of the pair's glossary, sources and targets, which a translation may hold as
+     * written: what {@link ForeignWords} never lists (ADR-0036, amended 2026-12-22).
+     */
+    @Transactional(readOnly = true)
+    List<String> glossaryTerms(UUID organizationId, String sourceLanguage, String targetLanguage) {
+        Map<String, String> entries = dictionary(organizationId, sourceLanguage, targetLanguage).entries();
+        List<String> terms = new ArrayList<>(entries.keySet());
+        terms.addAll(entries.values());
+        return List.copyOf(terms);
+    }
+
     private void requireRoom(UUID organizationId, int adding) {
         long entries = keptTermRepository.countByOrganizationId(organizationId)
                 + translationRepository.countByOrganizationId(organizationId);

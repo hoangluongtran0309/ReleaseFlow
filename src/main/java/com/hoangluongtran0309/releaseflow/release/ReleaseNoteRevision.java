@@ -8,8 +8,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -72,6 +75,12 @@ class ReleaseNoteRevision {
     @Column(name = "glossary_texts_without", updatable = false)
     private Integer glossaryTextsWithout;
 
+    // The words its translations may have left in another language (V47; ADR-0036, amended
+    // 2026-12-22): null when not checked, as on a revision a person wrote.
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "foreign_words", columnDefinition = "text[]", updatable = false)
+    private String[] foreignWords;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -89,6 +98,7 @@ class ReleaseNoteRevision {
             String content,
             String reason,
             GlossaryUse glossary,
+            List<String> foreignWords,
             UUID authorId,
             String authorName,
             Instant createdAt
@@ -100,6 +110,7 @@ class ReleaseNoteRevision {
         written.glossaryReason = glossary.reason();
         written.glossaryTexts = glossary.texts();
         written.glossaryTextsWithout = glossary.textsWithout();
+        written.foreignWords = AudienceReleaseNote.array(foreignWords);
         return written;
     }
 
@@ -114,17 +125,18 @@ class ReleaseNoteRevision {
             String content,
             String reason,
             GlossaryUse glossary,
+            List<String> foreignWords,
             UUID authorId,
             String authorName,
             Instant createdAt
     ) {
-        ReleaseNoteRevision written = rendered(noteId, release, revision, content, reason, glossary, authorId,
-                authorName, createdAt);
+        ReleaseNoteRevision written = rendered(noteId, release, revision, content, reason, glossary, foreignWords,
+                authorId, authorName, createdAt);
         written.origin = ReleaseNoteRevisionView.Origin.TRANSLATED;
         return written;
     }
 
-    /** A correction a person wrote by hand: it claims no glossary, as an edit does not. */
+    /** A correction a person wrote by hand: it claims no glossary and checks no words, as an edit does not. */
     static ReleaseNoteRevision manual(
             UUID noteId,
             Release release,
@@ -181,8 +193,12 @@ class ReleaseNoteRevision {
         return new GlossaryUse(glossaryStatus, glossaryReason, glossaryTexts, glossaryTextsWithout);
     }
 
+    List<String> foreignWords() {
+        return foreignWords == null ? null : List.of(foreignWords);
+    }
+
     ReleaseNoteRevisionView view() {
         return new ReleaseNoteRevisionView(revision, origin, content, reason, authorName, createdAt, glossaryStatus,
-                glossaryReason, glossaryTexts, glossaryTextsWithout);
+                glossaryReason, glossaryTexts, glossaryTextsWithout, foreignWords());
     }
 }

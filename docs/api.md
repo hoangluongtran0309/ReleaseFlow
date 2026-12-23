@@ -101,7 +101,9 @@ already read rather than changing its shape. A change, for example, keeps
 `body` ([What each audience reads](release-notes.md#what-each-audience-reads)); Edit
 summary accepts either shape in `narratives`. Likewise a release gained `glossaries`, and
 each note `glossaryStatus` and `glossaryReason`, beside the fields it already had
-([Glossary](release-notes.md#glossary)). A change gained `security`, a release
+([Glossary](release-notes.md#glossary)), and each note, revision, and correction preview
+`foreignWords`, `null` when not checked
+([Words that may not be Vietnamese](release-notes.md#words-that-may-not-be-vietnamese)). A change gained `security`, a release
 `upgradeGuideUrl`, `previousReleaseId`, and `previousVersion`, and an audience
 `footerTemplateBody` and `footerTemplateVariants`; a request that leaves one of their
 fields out keeps working as before ([Footer](release-notes.md#footer)). The API has no version prefix and no

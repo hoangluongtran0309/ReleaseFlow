@@ -2,7 +2,6 @@ package com.hoangluongtran0309.releaseflow.translation;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,14 +41,10 @@ final class UntranslatedGuard {
             Map.entry("ko", Set.of(Character.UnicodeScript.HANGUL))
     );
     private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?;:])\\s+|(?<=[。！？])|\\R+");
-    private static final Pattern CODE_SPAN = Pattern.compile("`[^`]*`");
-    private static final Pattern URL = Pattern.compile("\\bhttps?://\\S+");
-    // A path, a file name, a flag, or an identifier: anything a translation keeps as written.
-    private static final Pattern VERBATIM_TOKEN = Pattern.compile("\\S*[/\\\\_=~]\\S*|\\S+\\.\\p{Alnum}\\S*|(?<!\\S)--?\\S+");
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
 
     private final String language;
-    private final List<Pattern> verbatimTerms;
+    private final VerbatimText verbatim;
 
     /**
      * @param targetLanguage the language the answer should be in
@@ -57,13 +52,7 @@ final class UntranslatedGuard {
      */
     UntranslatedGuard(String targetLanguage, Collection<String> verbatimTerms) {
         this.language = Locale.forLanguageTag(targetLanguage).getLanguage();
-        this.verbatimTerms = verbatimTerms.stream()
-                .filter(term -> !term.isBlank())
-                .distinct()
-                .sorted(Comparator.comparingInt(String::length).reversed())
-                .map(term -> Pattern.compile("(?<![\\p{L}\\p{N}-])" + Pattern.quote(term) + "(?![\\p{L}\\p{N}-])",
-                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE))
-                .toList();
+        this.verbatim = new VerbatimText(verbatimTerms);
     }
 
     /** Whether this target language has a rule at all. */
@@ -96,30 +85,16 @@ final class UntranslatedGuard {
 
     // Latin words a translation would have rewritten.
     private List<String> wordsToTranslate(String sentence) {
-        String rest = CODE_SPAN.matcher(sentence).replaceAll(" ");
-        rest = URL.matcher(rest).replaceAll(" ");
-        rest = VERBATIM_TOKEN.matcher(rest).replaceAll(" ");
-        for (Pattern term : verbatimTerms) {
-            rest = term.matcher(rest).replaceAll(" ");
-        }
+        String rest = verbatim.strip(sentence);
         List<String> words = new ArrayList<>();
         var matcher = WORD.matcher(rest);
         while (matcher.find()) {
             String word = matcher.group();
-            if (latin(word) && !verbatimWord(word)) {
+            if (VerbatimText.latin(word) && !VerbatimText.verbatimWord(word)) {
                 words.add(word);
             }
         }
         return words;
-    }
-
-    // CLI, HTTP, MongoDB, dbVault: written in capitals, or with a capital after the first letter.
-    private static boolean verbatimWord(String word) {
-        return word.length() > 1 && word.substring(1).chars().anyMatch(Character::isUpperCase);
-    }
-
-    private static boolean latin(String word) {
-        return word.codePoints().allMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.LATIN);
     }
 
     private static boolean vietnamese(String word) {

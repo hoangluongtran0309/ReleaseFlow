@@ -60,6 +60,21 @@ public class TranslationService {
     }
 
     /**
+     * What finds the words translations from {@code sourceLanguage} into {@code targetLanguage}
+     * may have left in another language (#112; ADR-0036, amended 2026-12-22), with the pair's
+     * glossary as it is now; empty when such translations are not checked: no provider, the same
+     * language, or a target other than Vietnamese. Only the database is read.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ForeignWords> foreignWords(UUID organizationId, String sourceLanguage, String targetLanguage) {
+        if (!isEnabled() || !ForeignWords.checks(targetLanguage)
+                || TranslationTexts.sameLanguage(sourceLanguage, targetLanguage)) {
+            return Optional.empty();
+        }
+        return Optional.of(new ForeignWords(glossaryService.glossaryTerms(organizationId, sourceLanguage, targetLanguage)));
+    }
+
+    /**
      * The change's texts in the target language, creating the job that translates them
      * when there is none yet. Texts already in the target language, or all blank, are
      * ready at once; texts all found in the cache make a job that has already succeeded.

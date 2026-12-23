@@ -839,6 +839,7 @@
                                     <a class="btn btn-outline btn-xs"
                                        th:href="@{/api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/download(projectId=${projectId},releaseId=${release.id},noteId=${note.id})}" th:text="#{ui.release.download}">Download</a>
                                 </div>
+                                <div th:replace="~{fragments/foreign-words :: foreignWords(${note.foreignWords}, |foreign-words-${note.id}|, ${note.language})}"></div>
                                 <div class="release-note-body mt-4" th:lang="${note.language}" th:utext="${note.html()}"></div>
                                 <details class="mt-4" th:with="noteFailing=${failingNoteId == note.id}" th:open="${noteFailing}">
                                     <summary class="cursor-pointer text-sm font-semibold text-indigo-700" th:text="#{ui.release.editMarkdown}">Edit Markdown</summary>

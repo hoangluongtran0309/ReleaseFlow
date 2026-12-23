@@ -63,6 +63,15 @@ section into the version's entry, and the GitHub release is written from it.
   translated again. The API adds `?origin=TRANSLATED` to the correction preview, with
   `characters` and `translation`, and `POST …/notes/{noteId}/translations`
   ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- Under each Vietnamese note, the release page lists the words that may not be Vietnamese: the
+  words of DeepL's answers that are written in Latin letters, are not spelled as a Vietnamese
+  syllable, and are neither in the text DeepL was sent nor in the glossary, such as "skript"
+  where the rest of a note says "tập lệnh". Code spans, URLs, paths, identifiers, words in
+  capitals, versions, and words the source holds in another form ("proxy" for "proxies") are
+  left out. A published release's page lists the words of the revision each note shows. A
+  listed word can be right, and nothing is changed or blocked; the list is shown to reviewers
+  only, on the release page, a correction's preview, and as `foreignWords` in the API, and never
+  on the public changelog or in a delivery ([#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)).
 
 ### Changed
 

@@ -5,6 +5,7 @@ import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
 import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -17,7 +18,9 @@ import java.util.UUID;
  * corrected, and then the content, glossary, and update time are that revision's.
  * {@code updatedAt} is when the text last changed, and {@code lastEditedAt} when a person last
  * edited it (ADR-0047): null when nobody did, and on a note edited before V42 whose release was
- * already published.
+ * already published. {@code foreignWords} lists the words its translations may have left in
+ * another language, for reviewers only and never sent anywhere (ADR-0036, amended 2026-12-22):
+ * null when not checked, as in a language other than Vietnamese or on a note a person wrote.
  */
 public record AudienceNoteView(
         UUID id,
@@ -37,6 +40,7 @@ public record AudienceNoteView(
         // amended 2026-11-30); null when not counted.
         Integer glossaryTexts,
         Integer glossaryTextsWithoutGlossary,
+        List<String> foreignWords,
         int revision
 ) {
 

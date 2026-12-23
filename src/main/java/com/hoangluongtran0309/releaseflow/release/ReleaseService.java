@@ -1168,7 +1168,8 @@ public class ReleaseService {
                 note.getAudienceName(), statuses(release));
         AudienceNoteView latest = noteRevisions.latest(organizationId, note);
         return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
-                localized.missingCharacters(), null, null, localized.glossary());
+                localized.missingCharacters(), null, null, localized.glossary(),
+                localized.foreignWords().forNote(note.getAudienceCode(), content));
     }
 
     /**
@@ -1188,7 +1189,8 @@ public class ReleaseService {
                 note.getAudienceName(), statuses(release));
         AudienceNoteView latest = noteRevisions.latest(organizationId, note);
         return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
-                localized.missingCharacters(), localized.characters(), localized.translation(), localized.glossary());
+                localized.missingCharacters(), localized.characters(), localized.translation(), localized.glossary(),
+                localized.foreignWords().forNote(note.getAudienceCode(), content));
     }
 
     /**
@@ -1342,6 +1344,8 @@ public class ReleaseService {
             for (AudienceView audience : audiences) {
                 String template = audience.templateFor(language);
                 String footer = audience.footerFor(language);
+                String content = render(localized.summary(), localized.changes(), template, footer, links, audience.code(),
+                        language, audience.displayName(), statuses);
                 notes.add(new AudienceReleaseNote(
                         UUID.randomUUID(),
                         release,
@@ -1351,10 +1355,10 @@ public class ReleaseService {
                         language,
                         template,
                         footer,
-                        render(localized.summary(), localized.changes(), template, footer, links, audience.code(), language,
-                                audience.displayName(), statuses),
+                        content,
                         localized.status(),
                         localized.glossary(),
+                        localized.foreignWords().forNote(audience.code(), content),
                         now
                 ));
             }
@@ -1378,9 +1382,11 @@ public class ReleaseService {
             }
             ReleaseNoteWriter.Localized localized = byLanguage.computeIfAbsent(note.getLanguage(),
                     language -> noteWriter.localize(release, changes, language, retry, untranslated));
-            note.rerender(render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
+            String content = render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
                     note.getFooterTemplateSnapshot(), links, note.getAudienceCode(), note.getLanguage(),
-                    note.getAudienceName(), statuses), localized.status(), localized.glossary(), now);
+                    note.getAudienceName(), statuses);
+            note.rerender(content, localized.status(), localized.glossary(),
+                    localized.foreignWords().forNote(note.getAudienceCode(), content), now);
         }
         noteRepository.flush();
     }

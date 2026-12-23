@@ -493,6 +493,49 @@ other Organization's sync fails at once with `quota_exceeded` (DeepL's `456`, wh
 never retried), its release page says the glossary was not applied, and its notes are
 translated without one. ReleaseFlow never deletes a glossary in DeepL.
 
+### Words that may not be Vietnamese
+
+DeepL translates each text on its own, and now and then leaves a word in another language:
+in the notes ReleaseFlow is tested with, it wrote the German "skript" where the rest of the
+notes say "tập lệnh". Under each Vietnamese note, the release page lists **Words that may not
+be Vietnamese**: the words of DeepL's answers that are written in Latin letters, are not spelled
+as a Vietnamese syllable, and are neither in the text DeepL was sent nor in the glossary. A
+listed word can be right, such as a loanword or a name; the list only points at what to read.
+
+These are never listed:
+
+- anything in a code span, a URL, a path, a file name, a flag (`--target-id`), or an
+  identifier (`retention_days`, `cli.properties`);
+- a word with a capital after its first letter (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`); a
+  word that only begins with a capital, such as "Skript" at the start of a sentence, is checked
+  like any other;
+- letters touching a digit, as in `V14` or `S3`, a version such as `v1.4.0`, and single
+  letters;
+- a word that a word of its source text begins with, ignoring case, since Vietnamese does not
+  inflect: "client" for "clients", "logic" for "logical"; a word ending in a consonant and "y"
+  also when its source has the "ies" form, as "proxy" for "proxies";
+- the glossary's terms, kept or fixed.
+
+A word is judged in its composed form and without its tone, so "hoà" and "hòa", however they
+are encoded, are the same syllable; the list shows each word as DeepL wrote it. The check
+prefers silence to noise: an English word spelled like a Vietnamese syllable, such as "can",
+is missed rather than listed.
+
+The list is evidence for the people who review a release, and nothing else. Nothing is
+changed, blocked, retried, or added to the glossary because of it, and approval and publication
+never wait for it. It calls neither DeepL nor the AI: it reads the answers ReleaseFlow already
+has. It is on the release page, on a correction's preview, and in the API as `foreignWords`,
+and never on the public changelog, in its feed, or in anything an Action delivers. Once a
+release is published, its page lists the words of the revision each note shows, so a revision
+a person wrote shows none.
+
+Only Vietnamese notes are checked. A note in another language, a note a person edited, a
+revision a person wrote, and a note written before this check existed list nothing, and their `foreignWords`
+is `null`. The list is written with the note and frozen with it at publication, and a revision
+that is rendered or translated again keeps its own, so its preview shows whether the word is
+gone before you save. To change the word, correct the note, or give its source term a fixed
+translation in the [glossary](#glossary) for the next release.
+
 ## Releases
 
 Open **Releases** to prepare a Project's releases. The page creates a release
@@ -786,7 +829,9 @@ approval), and its
 `notes` (`id`, `audienceCode`, `audienceName`, `language`, `content`,
 `autoRerender`, `lastEditorName`, `lastEditedAt`, `updatedAt`, `translationStatus`:
 `READY`, `PENDING`, or `FAILED`, and `glossaryStatus`: `NONE`, `PENDING`, `APPLIED`, or
-`NOT_APPLIED` with a `glossaryReason`, and `glossaryTexts` and `glossaryTextsWithoutGlossary`), and
+`NOT_APPLIED` with a `glossaryReason`, `glossaryTexts` and `glossaryTextsWithoutGlossary`, and
+`foreignWords`, the [words that may not be Vietnamese](#words-that-may-not-be-vietnamese), or
+`null` when not checked), and
 `glossaries`: one entry per note language whose pair has a [glossary](#glossary), with its
 `language`, `status`, `reason`, `texts`, and `textsWithoutGlossary`. The two counts are the texts
 behind the note and those translated without the glossary, and null when not counted, before
@@ -981,7 +1026,8 @@ REST clients call `POST /api/projects/{projectId}/releases/{releaseId}/notes/{no
 with `{"corrects", "content", "reason"}`, where `corrects` is the number of the revision being
 corrected, and get `201` with the new revision. To render again, they read
 `GET …/notes/{noteId}/correction-preview?origin=RENDERED`, which answers `content`,
-`previewHash`, `changed`, `missingTexts`, and `missingCharacters`, and save it with
+`previewHash`, `changed`, `missingTexts`, `missingCharacters`, and the preview's own
+`foreignWords`, which the revision keeps, and save it with
 `{"origin": "RENDERED", "corrects", "previewHash", "reason"}`. Rendering again is refused for
 a note a person wrote with `409 release_note_manual` and for a retired audience with
 `409 audience_retired`; saving a preview that rendering no longer gives with

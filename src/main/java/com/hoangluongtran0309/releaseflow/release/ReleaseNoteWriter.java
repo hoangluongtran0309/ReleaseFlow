@@ -5,6 +5,7 @@ import com.hoangluongtran0309.releaseflow.change.AudienceNarrative;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.NeutralSummary;
 import com.hoangluongtran0309.releaseflow.translation.CurrentTranslation;
+import com.hoangluongtran0309.releaseflow.translation.ForeignWords;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryUse;
 import com.hoangluongtran0309.releaseflow.translation.MissingTranslation;
 import com.hoangluongtran0309.releaseflow.translation.PublishedTranslation;
@@ -13,11 +14,14 @@ import com.hoangluongtran0309.releaseflow.translation.TranslationState;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Puts a release's changes, and its own summary, into one note language. A change whose
@@ -110,6 +114,7 @@ class ReleaseNoteWriter {
         List<ChangeView> localized = new ArrayList<>(changes.size());
         TranslationState.Status status = TranslationState.Status.READY;
         List<GlossaryUse> glossary = new ArrayList<>();
+        ForeignWordFinder foreignWords = new ForeignWordFinder(release.getOrganizationId(), language);
         for (ChangeView change : changes) {
             NeutralSummary summary = change.neutralSummary();
             if (summary == null || change.contentLanguage() == null) {
@@ -124,6 +129,8 @@ class ReleaseNoteWriter {
                     : translationService.ensure(release.getOrganizationId(), release.getProjectId(), change.id(),
                     change.contentLanguage(), language, texts);
             glossary.add(state.glossary());
+            // A text still waiting for its translation is shown in its own language, which lists nothing.
+            foreignWords.add(change.contentLanguage(), texts, state.ready() ? state.texts() : Map.of());
             if (state.ready()) {
                 localized.add(translated(change, state.texts(), language));
             } else {
@@ -141,13 +148,14 @@ class ReleaseNoteWriter {
                     : translationService.ensureForRelease(release.getOrganizationId(), release.getProjectId(),
                     release.getId(), sourceLanguage, language, texts);
             glossary.add(state.glossary());
+            foreignWords.add(sourceLanguage, texts, state.ready() ? state.texts() : Map.of());
             if (state.ready()) {
                 summary = state.texts().get(RELEASE_SUMMARY);
             } else {
                 status = worse(status, state.status());
             }
         }
-        return new Localized(localized, summary, status, GlossaryUse.combine(glossary));
+        return new Localized(localized, summary, status, GlossaryUse.combine(glossary), foreignWords.found());
     }
 
     /**
@@ -162,14 +170,17 @@ class ReleaseNoteWriter {
         List<GlossaryUse> glossary = new ArrayList<>();
         int missingTexts = 0;
         Set<MissingTranslation> missing = new HashSet<>();
+        ForeignWordFinder foreignWords = new ForeignWordFinder(release.getOrganizationId(), language);
         for (ChangeView change : changes) {
             NeutralSummary summary = change.neutralSummary();
             if (summary == null || change.contentLanguage() == null) {
                 localized.add(change);
                 continue;
             }
+            Map<String, String> texts = textsFor(change, audienceCode);
             PublishedTranslation found = translationService.published(release.getOrganizationId(), change.id(),
-                    change.contentLanguage(), language, textsFor(change, audienceCode), release.getPublishedAt());
+                    change.contentLanguage(), language, texts, release.getPublishedAt());
+            foreignWords.add(change.contentLanguage(), texts, found.texts());
             glossary.add(found.glossary());
             missingTexts += found.missing().size();
             missing.addAll(found.missingTranslations());
@@ -178,14 +189,17 @@ class ReleaseNoteWriter {
         String summary = release.getSummary();
         if (summary != null && !summary.isBlank()) {
             String sourceLanguage = outputLanguageService.outputLanguage(release.getOrganizationId()).tag();
+            Map<String, String> texts = Map.of(RELEASE_SUMMARY, summary);
             PublishedTranslation found = translationService.publishedForRelease(release.getOrganizationId(),
-                    release.getId(), sourceLanguage, language, Map.of(RELEASE_SUMMARY, summary), release.getPublishedAt());
+                    release.getId(), sourceLanguage, language, texts, release.getPublishedAt());
+            foreignWords.add(sourceLanguage, texts, found.texts());
             glossary.add(found.glossary());
             missingTexts += found.missing().size();
             missing.addAll(found.missingTranslations());
             summary = found.texts().get(RELEASE_SUMMARY);
         }
-        return new Published(localized, summary, missingTexts, MissingTranslation.characters(missing), GlossaryUse.combine(glossary));
+        return new Published(localized, summary, missingTexts, MissingTranslation.characters(missing),
+                GlossaryUse.combine(glossary), foreignWords.found());
     }
 
     /**
@@ -199,23 +213,26 @@ class ReleaseNoteWriter {
         List<ChangeView> localized = new ArrayList<>(changes.size());
         List<GlossaryUse> glossary = new ArrayList<>();
         List<CurrentTranslation> found = new ArrayList<>();
+        ForeignWordFinder foreignWords = new ForeignWordFinder(release.getOrganizationId(), language);
         for (ChangeView change : changes) {
             if (change.neutralSummary() == null || change.contentLanguage() == null) {
                 localized.add(change);
                 continue;
             }
+            Map<String, String> texts = textsFor(change, audienceCode);
             CurrentTranslation current = translationService.current(release.getOrganizationId(),
-                    release.getProjectId(), change.id(), change.contentLanguage(), language,
-                    textsFor(change, audienceCode));
+                    release.getProjectId(), change.id(), change.contentLanguage(), language, texts);
+            foreignWords.add(change.contentLanguage(), texts, current.texts());
             found.add(current);
             glossary.add(current.glossary());
             localized.add(translated(change, current.texts(), language));
         }
         String summary = release.getSummary();
         if (summary != null && !summary.isBlank()) {
+            Map<String, String> texts = Map.of(RELEASE_SUMMARY, summary);
             CurrentTranslation current = translationService.currentForRelease(release.getOrganizationId(),
-                    release.getProjectId(), release.getId(), summaryLanguage(release), language,
-                    Map.of(RELEASE_SUMMARY, summary));
+                    release.getProjectId(), release.getId(), summaryLanguage(release), language, texts);
+            foreignWords.add(summaryLanguage(release), texts, current.texts());
             found.add(current);
             glossary.add(current.glossary());
             summary = current.texts().get(RELEASE_SUMMARY);
@@ -238,7 +255,7 @@ class ReleaseNoteWriter {
         NoteTranslation translation = missingTexts == 0 ? NoteTranslation.READY
                 : failed ? NoteTranslation.FAILED : pending ? NoteTranslation.PENDING : NoteTranslation.NONE;
         return new Current(localized, summary, missingTexts, MissingTranslation.characters(missing),
-                MissingTranslation.characters(toSend), translation, GlossaryUse.combine(glossary));
+                MissingTranslation.characters(toSend), translation, GlossaryUse.combine(glossary), foreignWords.found());
     }
 
     /**
@@ -349,7 +366,8 @@ class ReleaseNoteWriter {
      * A release's changes and summary in one note language, how ready that language is,
      * and what its translations did with the glossary.
      */
-    record Localized(List<ChangeView> changes, String summary, TranslationState.Status status, GlossaryUse glossary) {
+    record Localized(List<ChangeView> changes, String summary, TranslationState.Status status, GlossaryUse glossary,
+                     NoteForeignWords foreignWords) {
     }
 
     /**
@@ -358,7 +376,7 @@ class ReleaseNoteWriter {
      * the glossary.
      */
     record Published(List<ChangeView> changes, String summary, int missingTexts, int missingCharacters,
-                     GlossaryUse glossary) {
+                     GlossaryUse glossary, NoteForeignWords foreignWords) {
     }
 
     /**
@@ -367,6 +385,44 @@ class ReleaseNoteWriter {
      * again would send now, where its jobs stand, and what the answers did with the glossary.
      */
     record Current(List<ChangeView> changes, String summary, int missingTexts, int missingCharacters, int characters,
-                   NoteTranslation translation, GlossaryUse glossary) {
+                   NoteTranslation translation, GlossaryUse glossary, NoteForeignWords foreignWords) {
+    }
+
+    /**
+     * Collects, text by text, the words each answer may have left in another language (#112;
+     * ADR-0036, amended 2026-12-22): a text with no answer is still in its own language and adds
+     * nothing. The glossary is read once per source language, from the database alone.
+     */
+    private final class ForeignWordFinder {
+
+        private final UUID organizationId;
+        private final String language;
+        private final Map<String, Optional<ForeignWords>> bySourceLanguage = new HashMap<>();
+        private final List<NoteForeignWords.Found> found = new ArrayList<>();
+        private boolean checked;
+
+        ForeignWordFinder(UUID organizationId, String language) {
+            this.organizationId = organizationId;
+            this.language = language;
+        }
+
+        void add(String sourceLanguage, Map<String, String> sources, Map<String, String> answers) {
+            Optional<ForeignWords> finder = bySourceLanguage.computeIfAbsent(sourceLanguage,
+                    source -> translationService.foreignWords(organizationId, source, language));
+            if (finder.isEmpty()) {
+                return;
+            }
+            checked = true;
+            sources.forEach((key, source) -> {
+                String answer = answers.get(key);
+                if (source != null && answer != null && !answer.equals(source)) {
+                    finder.get().find(source, answer).forEach(word -> found.add(new NoteForeignWords.Found(key, word)));
+                }
+            });
+        }
+
+        NoteForeignWords found() {
+            return checked ? new NoteForeignWords(true, found) : NoteForeignWords.NOT_CHECKED;
+        }
     }
 }

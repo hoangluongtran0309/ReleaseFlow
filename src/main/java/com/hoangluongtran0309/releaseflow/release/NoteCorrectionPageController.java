@@ -81,6 +81,7 @@ class NoteCorrectionPageController {
             @RequestParam(required = false) Integer characters,
             @RequestParam(required = false) Integer missingTexts,
             @RequestParam(required = false) NoteTranslation translation,
+            @RequestParam(required = false) List<String> foreignWords,
             Model model,
             HttpServletResponse response,
             RedirectAttributes redirect
@@ -116,6 +117,7 @@ class NoteCorrectionPageController {
             model.addAttribute("missingTexts", missingTexts);
             model.addAttribute("translation", translation);
             model.addAttribute("characters", characters);
+            model.addAttribute("foreignWords", foreignWords);
         }
         if (!"save".equals(intent)) {
             return preview(projectId, releaseId, draft, request, model);
@@ -248,6 +250,7 @@ class NoteCorrectionPageController {
         model.addAttribute("renderedForm", hash(request.getContent()));
         model.addAttribute("renderedOrigin", made.origin().name());
         model.addAttribute("missingTexts", made.missingTexts());
+        model.addAttribute("foreignWords", made.foreignWords());
         return preview(projectId, releaseId, draft, request, model);
     }
 
