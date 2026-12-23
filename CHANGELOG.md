@@ -95,7 +95,8 @@ section into the version's entry, and the GitHub release is written from it.
 - The correction offer's items and the actions of a correction run have `kind`, `CORRECTION` or
   `FIRST_DELIVERY`. The offer no longer gives `ONLY_SKIPPED`: an action only skipped is offered a
   first delivery, or is `NOTHING_FOR_AUDIENCE`, new, when nothing in the release concerns its
-  audience, so it would be skipped again.
+  audience, so it would be skipped again ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88),
+  [#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135)).
 - A connection must now open within half of the timeout that bounds its call:
   `RELEASEFLOW_AUTOMATION_TIMEOUT` for a delivery and `RELEASEFLOW_GITHUB_TIMEOUT` for GitHub.
   Email deliveries are bounded by `RELEASEFLOW_AUTOMATION_TIMEOUT` too: a mail server that
@@ -131,12 +132,14 @@ section into the version's entry, and the GitHub release is written from it.
   stylesheet link), a browser or cache that revalidated was told `304` and kept the old page, and
   one strong tag named two different bodies. Each deployment now changes every tag once. The commit
   is recorded in the JAR's build information by the image build and the `Release` workflow, and is
-  `unknown` for a build given none.
+  `unknown` for a build given none
+  ([#204](https://github.com/hoangluongtran0309/ReleaseFlow/issues/204)).
 - A translation that finishes while a person works on the same approved release no longer
   deadlocks with them. Rendering the notes again could want the language pair's glossary sync and
   then wait for the release, while the person held the release and waited for the sync; Postgres
   aborted one side, and an aborted worker sent the translation to DeepL again later. The worker
-  now takes the release first, as every person's path does.
+  now takes the release first, as every person's path does
+  ([#201](https://github.com/hoangluongtran0309/ReleaseFlow/issues/201)).
 - The note correction page no longer offers **Save as revision** for a note rendered or translated
   again while some of its texts are still missing, for example after a failed translation. The
   save was refused (`release_note_render_incomplete`); the page now says why instead, and offers

@@ -149,6 +149,57 @@ với mọi release đã qua bước nháp.
 thể hoàn tác. Sao lưu trước; quay lại nghĩa là khôi phục bản sao lưu đó với phiên bản cũ, không
 bao giờ chạy phiên bản cũ trên cơ sở dữ liệu đã được migrate.
 
+### Nâng cấp lên 1.5.0 {#upgrading-to-150}
+
+1. Sao lưu cơ sở dữ liệu cùng với `RELEASEFLOW_CREDENTIAL_MASTER_KEY`, như phần
+   [Sao lưu](#deploying-to-production) hướng dẫn.
+2. Dừng 1.4.x. Không bao giờ chạy 1.4.x và 1.5.0 trên cùng một cơ sở dữ liệu.
+3. Khởi động 1.5.0, theo cách [Quickstart](getting-started.md#quickstart) nâng cấp hoặc bằng image
+   của bản triển khai của bạn; nó migrate cơ sở dữ liệu trước khi phục vụ bất cứ thứ gì.
+4. Kiểm tra `/actuator/health` trên cổng quản lý trả về `UP`
+   ([Health và số liệu](#health-and-metrics)).
+
+1.5.0 thêm ba migration, từ `V45` đến `V47`:
+
+- **`V45`** tạo lịch sử của mọi lần [review](changes.md#human-review) và chép vào đó một mục cho
+  mỗi thay đổi đã được review trước khi nâng cấp, nên càng nhiều thay đổi đã được review thì nó
+  chạy càng lâu. Nó cũng thêm một trigger từ chối commit một lần review không có mục lịch sử
+  của nó.
+- **`V46`** và **`V47`** thêm các cột trống: SHA-256 của mỗi nội dung mà một action GitHub Release
+  gửi đi, và những từ mà một note tiếng Việt có thể đã để ở ngôn ngữ khác. Không cột nào được điền
+  cho dữ liệu có từ trước.
+
+Để đo trước thời gian các migration chạy trên dữ liệu của bạn, hãy khôi phục bản sao lưu vào một cơ
+sở dữ liệu riêng và chạy 1.5.0 trên đó, trong một mạng không tới được nơi nào khác, chẳng hạn một
+mạng Docker được đánh dấu `internal`. Bản sao đó giữ credential thật của bạn, và các worker chạy
+nền khởi động cùng nó: chúng sẽ xử lý các thay đổi đang chờ với nguồn và nhà cung cấp AI của bạn,
+chạy các lần nhập và lần đọc Jira đã tới hạn, đọc các issue được liên kết, dịch bằng DeepL, chạy
+các lần gửi đang chờ, và cho mỗi lịch đã tới hạn lần chạy bù của nó.
+
+**Cấu hình.** Không có biến nào mới hay đổi tên. Hai biến bao quát rộng hơn một chút:
+
+- `RELEASEFLOW_AUTOMATION_TIMEOUT` giờ giới hạn cả việc gửi email, và một kết nối phải mở được
+  trong một nửa thời gian đó. Trước đây, một mail server ngừng trả lời giữ worker lại cho tới khi
+  chính server bỏ cuộc.
+- `RELEASEFLOW_GITHUB_TIMEOUT` cũng chỉ cho một kết nối tới GitHub một nửa thời gian của nó để mở.
+
+**Những gì người dùng và bên gọi API thấy thay đổi.**
+
+- Một action có request chưa bao giờ tới được đích kết thúc ở `FAILED` với
+  `destination_unreachable` thay vì `UNKNOWN`, và chạy lại được mà không cần xác nhận gửi trùng.
+- Đề xuất gửi bản sửa không còn trả `LATER` hay `ONLY_SKIPPED`. Mỗi mục của nó có `kind`, là
+  `CORRECTION` hoặc `FIRST_DELIVERY`, và một action mà không gì trong release liên quan tới là
+  `NOTHING_FOR_AUDIENCE`. Hãy sửa bên gọi nào so khớp một trong hai giá trị cũ trước khi nâng cấp.
+- Mọi `ETag` của changelog công khai giờ phụ thuộc vào bản build, nên nó đổi một lần mỗi khi một
+  bản build mới được triển khai, bắt đầu từ 1.5.0, và cache phía trước xác thực lại mỗi trang một
+  lần.
+- [Gửi một bản sửa](automation.md#delivering-a-correction) cần nhiều quyền hơn publish: API token
+  có scope của Confluence cần thêm `read:page:confluence`, và integration của Notion cần thêm
+  capability **Read content** và **Update content**. Bật một rule không kiểm tra quyền nào trong số
+  đó. Thiếu chúng, bản sửa thất bại với `confluence_rejected` hoặc `notion_rejected` trước khi ghi
+  bất cứ thứ gì, nên trang đã publish vẫn giữ nguyên; hãy cấp quyền rồi chạy lại run đó. Việc gửi
+  khi publish không cần quyền gì mới.
+
 ### Nâng cấp khi dùng model suy luận {#upgrading-with-a-reasoning-model}
 
 Từ 1.1.0, mọi request phân loại dùng cùng một temperature, là `0` trừ khi
