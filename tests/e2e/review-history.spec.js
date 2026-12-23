@@ -1,7 +1,8 @@
 // ADR-0048 through the pages: a change reviewed in the Change Inbox and again by a release's
 // decision lists every review under "Reviews (n)", on the Inbox and on the Review tab, with the
 // entry V45 wrote for a change reviewed before ReleaseFlow kept every review. Run in both
-// interface languages; the projects run it at both sizes, in both themes.
+// interface languages; the projects run it at both sizes, in both themes. On the way, the Review
+// tab's narratives beside the evidence (#111) are opened and checked the same way.
 import { createHmac, randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { createProject, expectNoAccessibilityViolations, registerAndSignIn, runSql, unique } from './support.js';
@@ -9,6 +10,7 @@ import { createProject, expectNoAccessibilityViolations, registerAndSignIn, runS
 const WORDS = {
   en: {
     reviews: 'Reviews (3)',
+    narratives: 'Narratives (4)',
     beforeHistory: /^Recorded when ReleaseFlow began keeping every review: the change as it stood then, last reviewed by Owner on .+ UTC\. Earlier reviews were not kept\.$/,
     inbox: 'in the Inbox',
     decision: 'deciding release v1.0.0: approved',
@@ -17,6 +19,7 @@ const WORDS = {
   },
   vi: {
     reviews: 'Các lần review (3)',
+    narratives: 'Narrative (4)',
     beforeHistory: /^Ghi lại khi ReleaseFlow bắt đầu lưu mọi lần review: thay đổi như lúc đó, lần review gần nhất bởi Owner vào .+ UTC\. Các lần review trước đó không được lưu\.$/,
     inbox: 'trong Hộp thay đổi',
     decision: 'khi quyết định release v1.0.0: đã duyệt',
@@ -61,6 +64,17 @@ for (const language of ['en', 'vi']) {
       await page.getByRole('button', { name: /^(add all available|thêm tất cả)$/i }).click();
       await page.getByRole('button', { name: /^(request review|yêu cầu review)$/i }).click();
       const review = page.locator(`#review-${changeId}`);
+
+      // #111, part (a): a narrative a person wrote stands beside the evidence, as plain text.
+      await review.locator(`#summary-${changeId} > summary`).click();
+      await review.locator('textarea[name="narratives[operator].body"]').fill('Reads <b>backups</b> **faster**.');
+      await review.getByRole('button', { name: /^(save summary|lưu tóm tắt)$/i }).click();
+      const narratives = page.locator(`#narratives-${changeId}`);
+      await expect(narratives.locator(':scope > summary')).toHaveText(words.narratives);
+      await narratives.locator(':scope > summary').click();
+      await expect(narratives.locator(`#narrative-${changeId}-operator`)).toContainText('Reads <b>backups</b> **faster**.');
+      await expectNoAccessibilityViolations(page, `narratives beside the evidence (${language})`);
+
       await review.getByRole('button', { name: /^(approve as shown|duyệt đúng như hiển thị)$/i }).click();
 
       await expectHistory(page, changeId, words);

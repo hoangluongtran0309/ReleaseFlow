@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.release;
 
+import com.hoangluongtran0309.releaseflow.audience.AudienceView;
 import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.change.MissingNarrative;
@@ -191,6 +192,14 @@ public record ReleaseView(
             }
         }
         return List.copyOf(byLanguage.values());
+    }
+
+    /**
+     * Each active audience's narrative of a change, in the given order, as its note will read it:
+     * review evidence only (#111), computed from what the page already holds.
+     */
+    public List<ReleaseNarrativeRow> narrativeRows(ChangeView change, List<AudienceView> audiences) {
+        return audiences.stream().map(audience -> ReleaseNarrativeRow.of(change, audience)).toList();
     }
 
     /** The decision on a change of this release, or {@code null} if it has none yet. */

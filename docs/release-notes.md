@@ -591,7 +591,18 @@ A release moves through four steps, shown at the top of its page:
    first, from the Inbox, from a release's decisions with that release's version,
    and from a fold, the way the Change Inbox does (see
    [Human review](changes.md#human-review)). Rejecting, returning to draft, and
-   discarding the release leave that list as it is. An Unknown
+   discarding the release leave that list as it is. **Narratives (n)**, under each change
+   while the release is in review or approved, shows every active audience's narrative of
+   the change side by side, beside its evidence: what changed, its limitations and
+   migration step, and its changed files: the heading counts them all, the first ten are
+   listed and up to ninety more under **Show n more**, and a longer list says first that it is
+   cut and that the Change Inbox lists every file. Each
+   audience's line says what its note will do: the relevance the note reads the change with,
+   the sentence left out of the narrative, "Not in this audience's note" for a change that is
+   not for that audience, or, when there is no narrative, that the note shows the change with
+   its neutral summary, or under its title. A claim that only one narrative makes, or that no
+   changed file supports, deserves a second look. It is evidence only: it flags, decides, and
+   blocks nothing. An Unknown
    change must be edited. **Approve release** becomes available once every
    change has a decision. A change whose title is fewer than three words, once
    its Conventional Commit prefix and issue keys are removed (`fix`,

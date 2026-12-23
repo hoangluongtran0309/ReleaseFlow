@@ -14,6 +14,14 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Added
 
+- A release's Review tab shows, under each change, **Narratives (n)**: every active audience's
+  narrative side by side, beside the change's evidence: its summary and its changed files, all
+  counted and up to a hundred listed; a longer list says it is cut and that the Change Inbox
+  lists every file. Each line says what that audience's note will do with the change, so a
+  claim that only one
+  narrative makes, or that no changed file supports, stands out
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+
 - Every review of a change is kept: who reviewed it and when, where (the Change Inbox, a
   release's decision with its note, or a fold), the category and flags it recorded, and whether
   it corrected or confirmed the classification. The Change Inbox and a release's Review tab list
@@ -105,6 +113,10 @@ section into the version's entry, and the GitHub release is written from it.
   what a note's glossary status `NONE` means: a note or revision a person wrote claims no
   glossary, whatever its text started from
   ([#230](https://github.com/hoangluongtran0309/ReleaseFlow/issues/230)).
+- In the Change Inbox, the "Written by" line under a summary a person edited sits below the
+  summary rather than inside its list of terms, where a screen reader met a broken list, and is
+  dark enough to read on the panel's background
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
 - Cancelling a run with nothing left to cancel, a run that ended `FAILED` or `UNKNOWN` with no
   action pending or on its way, changes nothing. It used to set `cancellationRequested` and move
   `completedAt` to the time of the call, so the run seemed to end when someone pressed **Cancel**.
