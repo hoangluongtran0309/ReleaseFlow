@@ -562,7 +562,8 @@ change belongs to at most one release.
 The **upgrade guide** is an absolute `http://` or `https://` address of at most 2,000
 characters, without a user name or password; a query and a fragment are allowed. When the
 release has breaking changes, the warning in every note links **read the upgrade guide**
-to it, and the [footer](#footer) may link it too. The **previous release** is a published
+to it, and an audience's [footer](#footer) that includes it links it on every release, with or
+without breaking changes; the operator and contributor presets do. The **previous release** is a published
 release of the same Project that the notes compare this one with. A new release follows
 the Project's most recently published release unless a person chooses another or none;
 the choice stays when another release is published later. The previous release can be
@@ -847,7 +848,10 @@ approval), and its
 `glossaries`: one entry per note language whose pair has a [glossary](#glossary), with its
 `language`, `status`, `reason`, `texts`, and `textsWithoutGlossary`. The two counts are the texts
 behind the note and those translated without the glossary, and null when not counted, before
-V44 or while a translation waits. The
+V44 or while a translation waits. `NONE` means the text claims no glossary: its language pair has
+none, or a person wrote it. A note edited by hand, or a revision written by hand, is `NONE` even
+when the text it started from was translated with the glossary. That status says nothing about
+those translations. The
 download is `text/markdown`, named
 `<version>-<audience code>-<language>.md`.
 `release-assignments` lists which release, by ID, version, and status, each

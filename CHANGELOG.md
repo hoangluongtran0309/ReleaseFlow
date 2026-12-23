@@ -100,6 +100,11 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- The help under **Upgrade guide** now says that an audience whose footer includes the guide
+  links it on every release, not only when something breaks, and the release-notes guide says
+  what a note's glossary status `NONE` means: a note or revision a person wrote claims no
+  glossary, whatever its text started from
+  ([#230](https://github.com/hoangluongtran0309/ReleaseFlow/issues/230)).
 - Cancelling a run with nothing left to cancel, a run that ended `FAILED` or `UNKNOWN` with no
   action pending or on its way, changes nothing. It used to set `cancellationRequested` and move
   `completedAt` to the time of the call, so the run seemed to end when someone pressed **Cancel**.
