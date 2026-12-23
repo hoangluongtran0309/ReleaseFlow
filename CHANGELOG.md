@@ -75,6 +75,13 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Changed
 
+- An AI narrative no longer ends with a sentence that only says nothing needs doing, such as
+  "No configuration or operational changes are required." The sentence is left out of the note
+  and its translations and shown to reviewers under the narrative on the change page, after
+  "Left out of the note:", and in the changes API as `leftOut`. A sentence that says more, says
+  "manual", "immediate", or "at this stage", or belongs to a breaking change or one with a
+  migration step stays; narratives written before this version are unchanged
+  ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
 - The correction offer no longer gives `LATER`: every destination but Zendesk now takes a
   correction ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
 - The correction offer's items and the actions of a correction run have `kind`, `CORRECTION` or

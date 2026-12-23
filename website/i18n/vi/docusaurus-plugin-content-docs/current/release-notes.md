@@ -76,6 +76,18 @@ qua nhiều dòng, hoặc nhận xét về bằng chứng còn thiếu sẽ bị
 xét như vậy ("not provided", "not specified") cũng bị bỏ. Mức liên quan không xác định được coi là
 `full`.
 
+Câu cuối của một narrative mà chỉ nói rằng không cần làm gì, như "No operational changes are
+required." hay "No action is required unless you want to use this feature in your scripts.", bị
+bỏ khỏi narrative. Chỉ câu cuối được xét, không bao giờ là câu duy nhất của narrative, và chỉ khi
+nó không nói gì thêm: một lý do, một điều kiện, một chữ "but", hoặc "manual", "immediate" hay "at
+this stage" giữ nó lại, câu nói về điều đã thay đổi như "No product behavior has changed." cũng
+vậy. Không có gì bị bỏ khỏi một thay đổi phá vỡ tương thích hay có bước chuyển đổi, khỏi dòng
+tiêu đề, hay khỏi bất cứ điều gì do người viết. Trang thay đổi hiện câu đó dưới narrative của
+nó, sau **Đã bỏ khỏi note:**, và API thay đổi trả nó là `leftOut`; câu đó không bao giờ tới một
+note, một bản dịch, hay AI. Muốn giữ nó, hãy viết lại bằng **Sửa tóm tắt**, thao tác này xoá
+`leftOut`. Narrative viết trước 1.5.0 không bị lọc. Xem
+[bản sửa đổi của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing).
+
 Release note bỏ qua một thay đổi có mức `none` với audience của nó, trừ khi thay đổi đó phá vỡ
 tương thích: thay đổi phá vỡ tương thích có mặt trong mọi note, và `none` trên nó được coi là
 `brief`. Thay đổi không có narrative cho audience (không có AI, AI lỗi, hoặc audience được thêm

@@ -78,6 +78,18 @@ longer, runs over several lines, or remarks on missing evidence is dropped, and 
 sentence of a narrative that remarks on it ("not provided", "not specified"). An unknown
 relevance reads as `full`.
 
+A narrative's closing sentence that only says nothing needs doing, such as "No operational
+changes are required." or "No action is required unless you want to use this feature in your
+scripts.", is left out of the narrative. Only the last sentence is read, never a narrative's
+only one, and only when it says nothing more: a reason, a condition, a "but", or "manual",
+"immediate", or "at this stage" keeps it, and so does a sentence about what changed, such as
+"No product behavior has changed." Nothing is left out of a breaking change or one with a
+migration step, of a headline, or of anything a person wrote. The change page shows the
+sentence under its narrative, after **Left out of the note:**, and the changes API gives it as
+`leftOut`; it never reaches a note, a translation, or the AI. To keep it, write it back with
+**Edit summary**, which clears `leftOut`. Narratives written before 1.5.0 are not filtered. See
+[ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing).
+
 A note leaves out a change that is `none` for its audience, unless the change is
 breaking: a breaking change is in every note, and `none` on it reads as `brief`. A change
 with no narrative for the audience (no AI, a failure, or an audience added later) is

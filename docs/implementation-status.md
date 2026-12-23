@@ -1001,6 +1001,23 @@ where it first appears; ADRs are linked from the slice they record.
     blocked, and no provider is called;
   - the golden replay lists "skript" on exactly the six Vietnamese notes whose snapshots hold it.
 
+### A narrative's closing filler
+
+- The first part of
+  [ADR-0035's 2026-12-23 amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing)
+  (#113), with no migration:
+  - an AI narrative's closing sentence that only says nothing needs doing is left out of the
+    narrative when the AI classifies a change or writes its missing narratives; never the only
+    sentence, never one that says more, "manual", "immediate", or "at this stage", never on a
+    breaking change or one with a migration step, and never a headline, a limitation, or a
+    person's words;
+  - the sentence is kept beside the narrative as `leftOut`, shown on the change page in both
+    interface languages and in the changes API, and cleared by Edit summary; it never reaches a
+    note, DeepL, or the AI;
+  - measured on gpt-4.1's recorded answers: 102 distinct sentences from 294 of 3,410 bodies,
+    the same in the Java rule as in the scan, and to be measured again on another model.
+- #113's limitation that restates a narrative, and code spans, are not done.
+
 ## In progress
 
 - ADR-0046's Slice B for 1.5.0, as

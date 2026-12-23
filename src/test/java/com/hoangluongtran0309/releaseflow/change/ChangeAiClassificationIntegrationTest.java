@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -20,6 +21,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.List;
@@ -41,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ChangeAiClassificationIntegrationTest extends PostgreSqlIntegrationTest {
 
     private static final OpenAiStub OPENAI = OpenAiStub.start();
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
     private MockMvc mockMvc;
@@ -272,6 +275,113 @@ class ChangeAiClassificationIntegrationTest extends PostgreSqlIntegrationTest {
                         .session(owner.session()).with(csrf()))
                 .andExpect(status().isOk());
         assertThat(OPENAI.requests()).hasSize(1);
+    }
+
+    // #113, ADR-0035 amended 2026-12-23: a closing sentence that only says nothing needs doing is
+    // left out of the narrative and kept beside it, where only a reviewer reads it.
+    @Test
+    void aClosingSentenceThatOnlySaysNothingNeedsDoingIsKeptForReviewers() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session());
+        UUID changeId = seedChange(owner, projectId, 1, "Tidy the uploader", List.of());
+        OPENAI.respond(200, answer(false, "", "none", Map.of(
+                "operator", "Backups retry once. No operational changes are required.",
+                "contributor", "Use RetryPolicy. No action is needed: existing configurations keep working.",
+                "support", "Fewer uploads fail. No product behavior has changed.",
+                "end_user", "Uploads finish. No manual steps are needed for this update.")));
+
+        classify(owner, projectId, changeId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.body").value("Backups retry once."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.leftOut")
+                        .value("No operational changes are required."))
+                .andExpect(jsonPath("$.audienceNarratives.operator").value("Backups retry once."))
+                // Each of these tells the reader something, so it stays where it was.
+                .andExpect(jsonPath("$.audienceNarrativeDetails.contributor.body")
+                        .value("Use RetryPolicy. No action is needed: existing configurations keep working."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.contributor.leftOut").doesNotExist())
+                .andExpect(jsonPath("$.audienceNarrativeDetails.support.body")
+                        .value("Fewer uploads fail. No product behavior has changed."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.end_user.body")
+                        .value("Uploads finish. No manual steps are needed for this update."));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT audience_narratives -> 'operator' ->> 'leftOut' FROM changes WHERE id = ?", String.class, changeId))
+                .isEqualTo("No operational changes are required.");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT jsonb_exists(audience_narratives -> 'support', 'leftOut') FROM changes WHERE id = ?", Boolean.class, changeId))
+                .as("a narrative with nothing left out stores what it always did").isFalse();
+        assertThat(OPENAI.requests()).hasSize(1);
+
+        String page = mockMvc.perform(get("/changes").param("project", projectId.toString()).session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Left out of the note:")))
+                .andExpect(content().string(containsString("<q>No operational changes are required.</q>")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page.split("narrative-left-out", -1)).as("only the operator's narrative left something out").hasSize(2);
+        mockMvc.perform(get("/changes").param("project", projectId.toString()).session(owner.session())
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(content().string(containsString("Đã bỏ khỏi note:")))
+                .andExpect(content().string(containsString("<q>No operational changes are required.</q>")));
+    }
+
+    // "Nothing to do" may contradict a breaking change or a migration step, so a reviewer reads it there.
+    @Test
+    void aBreakingChangeOrOneWithAMigrationStepKeepsItsClosingSentence() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session());
+        String body = "Backups retry once. No operational changes are required.";
+        UUID breaking = seedChange(owner, projectId, 1, "Tidy the uploader", List.of());
+        OPENAI.respond(200, answer(true, "", "none", Map.of("operator", body)));
+        classify(owner, projectId, breaking)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.body").value(body))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.leftOut").doesNotExist());
+
+        UUID migrated = seedChange(owner, projectId, 2, "Tidy the scheduler", List.of());
+        OPENAI.respond(200, answer(false, "Restart the scheduler after upgrading.", "required", Map.of("operator", body)));
+        classify(owner, projectId, migrated)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.body").value(body))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.leftOut").doesNotExist());
+    }
+
+    @Test
+    void aMissingNarrativeTheAiWritesIsFilteredTheSameWay() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session());
+        UUID changeId = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add table export", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, changeId, "Tables export as CSV.", """
+                {"operator":"Watch the export queue.","contributor":"Use ExportJob.","end_user":"Download any table."}""");
+        OPENAI.respondWithNarratives("feature", "Tables export as CSV.",
+                Map.of("support", "Tell customers where the button is. No action is required from support."));
+
+        mockMvc.perform(post("/api/projects/{projectId}/changes/{changeId}/missing-narratives", projectId, changeId)
+                        .session(owner.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.audienceNarrativeDetails.support.body").value("Tell customers where the button is."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.support.leftOut").value("No action is required from support."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.leftOut").doesNotExist());
+    }
+
+    private static String answer(boolean breaking, String migrationStep, String migrationKind,
+                                 Map<String, String> narratives) {
+        Map<String, Object> bodies = new java.util.LinkedHashMap<>();
+        narratives.forEach((code, body) -> bodies.put(code, Map.of("relevance", "full", "headline", "", "body", body)));
+        return OpenAiStub.completionWithContent(JSON.writeValueAsString(Map.of(
+                "category", "fix",
+                "breaking_change", breaking,
+                "security_change", false,
+                "needs_human_review", false,
+                "neutral_core", Map.of(
+                        "what_changed", "Retries a failed upload once.",
+                        "why_changed", "Uploads failed on flaky networks.",
+                        "technical_detail", "",
+                        "migration_step", migrationStep,
+                        "migration_kind", migrationKind,
+                        "limitations", ""),
+                "context_sufficiency", Map.of("score", 90, "reasons", List.of()),
+                "narratives", bodies)));
     }
 
     private ResultActions classify(Owner owner, UUID projectId, UUID changeId) throws Exception {

@@ -1001,7 +1001,14 @@ narrative is left out without failing the answer, an unknown relevance reads as
 `full`, a headline over 20 words or several lines is dropped, `Limitations`
 drops a headline, or a sentence of a body, that remarks on the input, and a
 plain string is a full body. A narrative that says no more than having none
-(`AudienceNarrative.saysNothing`: full, with neither headline nor body) is left out. Every provider refuses to run inside a transaction
+(`AudienceNarrative.saysNothing`: full, with neither headline nor body) is left out.
+`NarrativeFiller` then leaves out a body's closing sentence when it is the body's last but not
+its only one and only says nothing needs doing, unless it says "manual", "immediate", or "at
+this stage" or the change is breaking or has a migration kind other than `none`; the sentence is
+stored beside the narrative as `leftOut` (in the same JSONB, omitted when null), shown on the
+change page and in the API, and never read by `ReleaseNoteWriter`, DeepL, or the AI. `Change`
+applies it when the AI classifies a change and when it adds missing narratives (ADR-0035, amended
+2026-12-23). Every provider refuses to run inside a transaction
 and turns timeouts, HTTP errors, refusals, truncation, and invalid JSON into a
 fixed message that never contains a key or a response body. See
 [ADR-0009](adr/0009-automatic-ai-classification.md), which supersedes
