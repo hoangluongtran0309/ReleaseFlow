@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 /**
  * A local HTTP server standing in for the GitHub REST API: the pull request access
  * check, the paginated pull request file list, a pull request's commits, and the
- * releases automation publishes.
+ * releases automation publishes and corrects.
  */
 public final class GitHubStub implements AutoCloseable {
 
@@ -36,6 +36,7 @@ public final class GitHubStub implements AutoCloseable {
     private static final Pattern PULLS = Pattern.compile("/repos/[^/]+/[^/]+/pulls");
     private static final Pattern RELEASE_BY_TAG = Pattern.compile("/repos/[^/]+/[^/]+/releases/tags/(.+)");
     private static final Pattern RELEASES = Pattern.compile("/repos/[^/]+/[^/]+/releases");
+    private static final Pattern RELEASE_BY_ID = Pattern.compile("/repos/[^/]+/[^/]+/releases/(\\d+)");
     private static final Pattern PAGE = Pattern.compile("(?:^|&)page=(\\d+)");
     private static final int PAGE_SIZE = 100;
 
@@ -53,6 +54,9 @@ public final class GitHubStub implements AutoCloseable {
     private final Map<String, String> releases = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile Failure releaseLookupFailure;
     private volatile Failure releaseCreationFailure;
+    private volatile Failure releaseUpdateFailure;
+    private final java.util.Set<String> draftReleases = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final List<String> sentBodies = new CopyOnWriteArrayList<>();
     private volatile Duration delay = Duration.ZERO;
 
     private GitHubStub() {
@@ -179,6 +183,26 @@ public final class GitHubStub implements AutoCloseable {
         releaseCreationFailure = new Failure(status, Map.of());
     }
 
+    /** Answers every edit of a release with this status, after applying it when {@code applied}. */
+    public void failReleaseUpdate(int status, boolean applied) {
+        releaseUpdateFailure = new Failure(status, Map.of(), applied);
+    }
+
+    /** Lets edits of a release through again. */
+    public void allowReleaseUpdates() {
+        releaseUpdateFailure = null;
+    }
+
+    /** Turns the release of a tag into a draft, which GitHub still answers for here. */
+    public void draftRelease(String tag) {
+        draftReleases.add(tag);
+    }
+
+    /** Every body a create or an edit carried, in order, applied or not. */
+    public List<String> sentBodies() {
+        return List.copyOf(sentBodies);
+    }
+
     public List<RecordedRequest> releaseRequests() {
         return requests.stream().filter(request -> request.path().contains("/releases")).toList();
     }
@@ -203,6 +227,9 @@ public final class GitHubStub implements AutoCloseable {
         releases.clear();
         releaseLookupFailure = null;
         releaseCreationFailure = null;
+        releaseUpdateFailure = null;
+        draftReleases.clear();
+        sentBodies.clear();
         commits = List.of();
         commitsFailure = null;
         pullRequests = List.of();
@@ -251,6 +278,29 @@ public final class GitHubStub implements AutoCloseable {
             send(exchange, 200, Map.of(), OBJECT_MAPPER.writeValueAsString(release(tag, body)));
             return;
         }
+        Matcher releaseId = RELEASE_BY_ID.matcher(path);
+        if (releaseId.matches() && "PATCH".equals(exchange.getRequestMethod())) {
+            Map<String, Object> request = OBJECT_MAPPER.readValue(
+                    new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), Map.class);
+            String body = String.valueOf(request.get("body"));
+            sentBodies.add(body);
+            String tag = releases.keySet().stream().filter(candidate -> releaseId(candidate) == Long.parseLong(
+                    releaseId.group(1))).findFirst().orElse(null);
+            Failure failure = releaseUpdateFailure;
+            if (tag != null && (failure == null || failure.applied())) {
+                releases.put(tag, body);
+            }
+            if (failure != null) {
+                send(exchange, failure.status(), failure.headers(), "{\"message\":\"stubbed failure\"}");
+                return;
+            }
+            if (tag == null) {
+                send(exchange, 404, Map.of(), "{\"message\":\"Not Found\"}");
+                return;
+            }
+            send(exchange, 200, Map.of(), OBJECT_MAPPER.writeValueAsString(release(tag, body)));
+            return;
+        }
         if (RELEASES.matcher(path).matches() && "POST".equals(exchange.getRequestMethod())) {
             Failure failure = releaseCreationFailure;
             if (failure != null) {
@@ -261,6 +311,7 @@ public final class GitHubStub implements AutoCloseable {
                     new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), Map.class);
             String tag = String.valueOf(request.get("tag_name"));
             String body = String.valueOf(request.get("body"));
+            sentBodies.add(body);
             if (releases.putIfAbsent(tag, body) != null) {
                 send(exchange, 422, Map.of(), "{\"message\":\"already_exists\"}");
                 return;
@@ -312,13 +363,20 @@ public final class GitHubStub implements AutoCloseable {
         }
     }
 
-    private static Map<String, Object> release(String tag, String body) {
+    private Map<String, Object> release(String tag, String body) {
         return Map.of(
+                "id", releaseId(tag),
                 "tag_name", tag,
                 "name", tag,
                 "body", body,
+                "draft", draftReleases.contains(tag),
                 "html_url", "https://github.com/acme/releaseflow/releases/tag/" + tag
         );
+    }
+
+    // A release's ID follows from its tag, so a test can name it without asking.
+    private static long releaseId(String tag) {
+        return Integer.toUnsignedLong(tag.hashCode()) + 1;
     }
 
     private List<Map<String, Object>> page(String query) {
@@ -350,6 +408,10 @@ public final class GitHubStub implements AutoCloseable {
     ) {
     }
 
-    private record Failure(int status, Map<String, String> headers) {
+    private record Failure(int status, Map<String, String> headers, boolean applied) {
+
+        Failure(int status, Map<String, String> headers) {
+            this(status, headers, false);
+        }
     }
 }

@@ -53,8 +53,9 @@ export function DocBreadcrumbs() {
 // provides what the row shows, and MDXComponents places it after the heading.
 const DocMetaContext = createContext(null);
 
-export function DocMetaProvider({editUrl, lastUpdatedAt, children}) {
-  return <DocMetaContext.Provider value={{editUrl, lastUpdatedAt}}>{children}</DocMetaContext.Provider>;
+// lang is set only on a page shown in English in another locale, whose row stays in that locale.
+export function DocMetaProvider({editUrl, lastUpdatedAt, lang, children}) {
+  return <DocMetaContext.Provider value={{editUrl, lastUpdatedAt, lang}}>{children}</DocMetaContext.Provider>;
 }
 
 export function DocMeta() {
@@ -69,7 +70,7 @@ export function DocMeta() {
     ? new Intl.DateTimeFormat(currentLocale, {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(meta.lastUpdatedAt))
     : null;
   return (
-    <div className={styles.docMeta}>
+    <div className={styles.docMeta} lang={meta.lang}>
       {updated && (
         <span>
           <Translate id="docs.meta.updated" values={{date: <time dateTime={new Date(meta.lastUpdatedAt).toISOString()}>{updated}</time>}}>
@@ -88,7 +89,7 @@ export function DocMeta() {
   );
 }
 
-export function DocToc({toc, editUrl}) {
+export function DocToc({toc, editUrl, lang}) {
   const titleId = useId();
   useTOCHighlight({
     linkClassName: styles.tocLink,
@@ -112,7 +113,7 @@ export function DocToc({toc, editUrl}) {
         <p id={titleId} className={styles.tocTitle}>
           {translate({id: 'theme.TOCCollapsible.toggleButtonLabel', message: 'On this page'})}
         </p>
-        <ul className={styles.tocList}>
+        <ul className={styles.tocList} lang={lang}>
           {toc
             .filter((item) => item.level <= 3)
             .map((item) => (

@@ -8,6 +8,8 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.List;
@@ -84,6 +86,12 @@ class AudienceReleaseNote {
     @Column(name = "glossary_texts_without")
     private Integer glossaryTextsWithout;
 
+    // The words its translations may have left in another language (V47; ADR-0036, amended
+    // 2026-12-22): null when not checked, as on a note a person wrote.
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "foreign_words", columnDefinition = "text[]")
+    private String[] foreignWords;
+
     @Column(name = "last_edited_by")
     private UUID lastEditedBy;
 
@@ -120,6 +128,7 @@ class AudienceReleaseNote {
             String content,
             TranslationState.Status translationStatus,
             GlossaryUse glossary,
+            List<String> foreignWords,
             Instant createdAt
     ) {
         this.id = id;
@@ -139,6 +148,7 @@ class AudienceReleaseNote {
         this.glossaryReason = glossary.reason();
         this.glossaryTexts = glossary.texts();
         this.glossaryTextsWithout = glossary.textsWithout();
+        this.foreignWords = array(foreignWords);
         this.createdAt = createdAt;
         this.updatedAt = createdAt;
         if (translationStatus == TranslationState.Status.READY) {
@@ -153,7 +163,8 @@ class AudienceReleaseNote {
      * text untranslated and keeps the time, and once ready it moves only if the text differs
      * from the text it had when it was last ready.
      */
-    void rerender(String content, TranslationState.Status translationStatus, GlossaryUse glossary, Instant at) {
+    void rerender(String content, TranslationState.Status translationStatus, GlossaryUse glossary,
+                  List<String> foreignWords, Instant at) {
         if (!autoRerender) {
             return;
         }
@@ -163,6 +174,7 @@ class AudienceReleaseNote {
         this.glossaryReason = glossary.reason();
         this.glossaryTexts = glossary.texts();
         this.glossaryTextsWithout = glossary.textsWithout();
+        this.foreignWords = array(foreignWords);
         if (translationStatus == TranslationState.Status.READY) {
             String ready = RenderedNote.hash(content);
             if (!ready.equals(readyContentSha256)) {
@@ -185,6 +197,8 @@ class AudienceReleaseNote {
         this.glossaryReason = null;
         this.glossaryTexts = null;
         this.glossaryTextsWithout = null;
+        // Nor is what a person wrote a translation to check.
+        this.foreignWords = null;
         this.autoRerender = false;
         this.lastEditedBy = editor;
         this.lastEditorName = editorName;
@@ -203,12 +217,12 @@ class AudienceReleaseNote {
         if (latest == null) {
             return new AudienceNoteView(id, audienceId, audienceCode, audienceName, language, content, autoRerender,
                     lastEditorName, lastEditedAt, updatedAt, translationStatus, glossaryStatus, glossaryReason,
-                    glossaryTexts, glossaryTextsWithout, 1);
+                    glossaryTexts, glossaryTextsWithout, foreignWords(), 1);
         }
         GlossaryUse glossary = latest.glossary();
         return new AudienceNoteView(id, audienceId, audienceCode, audienceName, language, latest.getContent(),
                 autoRerender, lastEditorName, lastEditedAt, latest.getCreatedAt(), translationStatus, glossary.status(),
-                glossary.reason(), glossary.texts(), glossary.textsWithout(), latest.getRevision());
+                glossary.reason(), glossary.texts(), glossary.textsWithout(), latest.foreignWords(), latest.getRevision());
     }
 
     /** Each note as its latest revision reads, from the release's latest revisions. */
@@ -222,7 +236,15 @@ class AudienceReleaseNote {
     ReleaseNoteRevisionView publishedRevision(Release release) {
         return new ReleaseNoteRevisionView(1, ReleaseNoteRevisionView.Origin.PUBLISHED, content, null,
                 release.getPublisherName(), release.getPublishedAt(), glossaryStatus, glossaryReason, glossaryTexts,
-                glossaryTextsWithout);
+                glossaryTextsWithout, foreignWords());
+    }
+
+    List<String> foreignWords() {
+        return foreignWords == null ? null : List.of(foreignWords);
+    }
+
+    static String[] array(List<String> words) {
+        return words == null ? null : words.toArray(String[]::new);
     }
 
     UUID getId() {

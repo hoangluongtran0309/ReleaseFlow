@@ -230,14 +230,7 @@ class AutomationWorker {
             ActionCommand.Correction correction = run.getTriggerType() != TriggerType.CORRECTION
                     || action.getCorrectsActionRunId() == null
                     ? null
-                    : new ActionCommand.Correction(
-                            action.getCorrectsActionRunId(),
-                            actionRunRepository.findById(action.getCorrectsActionRunId())
-                                    .map(AutomationActionRun::getAudienceNameSnapshot)
-                                    .orElse(action.getAudienceNameSnapshot()),
-                            action.getNoteRevision(),
-                            run.getReason()
-                    );
+                    : correction(action, run);
             return new Claim(
                     action.getId(),
                     action.getOrganizationId(),
@@ -264,15 +257,44 @@ class AutomationWorker {
         });
     }
 
+    /**
+     * What a correction carries beyond its note. The corrected delivery is the last success of
+     * the same rule action, and following what each correction corrected ends at the delivery
+     * that first wrote there, whose marker a GitHub Release keeps (ADR-0046, amended
+     * 2026-12-13, part 1). Every link was written before the run that names it, so the chain
+     * ends.
+     */
+    private ActionCommand.Correction correction(AutomationActionRun action, AutomationRun run) {
+        Optional<AutomationActionRun> corrected = actionRunRepository.findById(action.getCorrectsActionRunId());
+        AutomationActionRun first = corrected.orElse(null);
+        while (first != null && first.getCorrectsActionRunId() != null) {
+            first = actionRunRepository.findById(first.getCorrectsActionRunId()).orElse(null);
+        }
+        return new ActionCommand.Correction(
+                action.getCorrectsActionRunId(),
+                corrected.map(AutomationActionRun::getAudienceNameSnapshot).orElse(action.getAudienceNameSnapshot()),
+                action.getNoteRevision(),
+                run.getReason(),
+                run.getCreatedAt(),
+                first == null ? null : first.getId(),
+                corrected.map(AutomationActionRun::getNoteContentSnapshot).orElse(null),
+                corrected.map(AutomationActionRun::getSentBodySha256).orElse(null),
+                action.getSentBodySha256(),
+                corrected.map(AutomationActionRun::getExternalReference).orElse(null)
+        );
+    }
+
     private ActionResult execute(Claim claim) {
         Optional<ActionResult> result = noteDelivery.check(claim.organizationId(), claim.releaseId(),
                 new NoteDelivery.Target(claim.audienceId(), claim.language()), claim.noteContent() != null,
-                claim.triggerType());
+                claim.correction() != null);
         if (result.isPresent()) {
             return result.get();
         }
-        if (claim.triggerType() == TriggerType.CORRECTION
-                && (claim.actionType() != ActionType.PUBLIC_CHANGELOG || claim.correction() == null)) {
+        // A first delivery in a correction run is an ordinary delivery. A correction reaches every
+        // destination but Zendesk, which the offer never offers; a run that names one anyway
+        // fails without a call.
+        if (claim.correction() != null && !AutomationCorrectionService.CORRECTABLE.contains(claim.actionType())) {
             return ActionResult.failed(ActionResult.CORRECTION_NOT_SUPPORTED);
         }
         RuleActionExecutor executor = executors.get(claim.actionType());
@@ -311,6 +333,9 @@ class AutomationWorker {
         Boolean applied = transactionTemplate.execute(status -> actionRunRepository.findById(claim.actionRunId())
                 .filter(action -> action.isClaimedAt(claim.claimedAt()))
                 .map(action -> {
+                    if (result.sentBodySha256() != null) {
+                        action.recordSentBody(result.sentBodySha256());
+                    }
                     switch (result.outcome()) {
                         case SUCCEEDED -> action.succeed(result.externalReference(), now);
                         case FAILED -> action.fail(result.errorCode(), now);

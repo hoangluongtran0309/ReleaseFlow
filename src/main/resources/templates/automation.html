@@ -407,7 +407,9 @@
                             <li th:each="action : ${run.actions}" th:id="|action-run-${action.id}|">
                                 <span th:text="#{ui.automation.runActionLine(${action.position + 1},#{${action.actionType.labelKey}},#{${action.status.labelKey}})}">1. Slack — Succeeded</span>
                                 <span class="text-xs text-slate-600" th:if="${action.correctsRevision != null}"
-                                      th:text="#{ui.automation.correctsRevision(${action.noteRevision}, ${action.correctsRevision})}">revision 3, replaces revision 1</span>
+                                      th:text="#{ui.automation.correctsRevision(${action.noteRevision}, ${action.correctsRevision})}">Correction: revision 3, replaces revision 1</span>
+                                <span class="text-xs text-slate-600" th:if="${action.kind != null and action.kind.name() == 'FIRST_DELIVERY' and action.noteRevision != null}"
+                                      th:text="#{ui.automation.firstDeliveryRevision(${action.noteRevision})}">First delivery of revision 3</span>
                                 <code class="text-xs" th:if="${action.errorCode != null}" th:text="${action.errorCode}">slack_rejected</code>
                                 <!--/* Skipped, not failed: the actions behind it still ran (ADR-0044, amended 2026-11-19). */-->
                                 <span class="text-xs text-slate-600"
@@ -416,6 +418,32 @@
                                 <span class="text-xs text-slate-600"
                                       th:if="${action.status.name() == 'SKIPPED' && action.errorCode != 'nothing_for_audience'}"
                                       th:text="#{ui.automation.skippedRetired}">Its audience is retired, so nothing was sent.</span>
+                                <!--/* Failed, not unknown: the request never left (ADR-0020, amended 2026-12-09). */-->
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'destination_unreachable'}"
+                                      th:text="#{ui.automation.failedUnreachable}">Its destination could not be reached, so nothing was sent.</span>
+                                <!--/* A correction that found nothing to edit, or a release a person changed (ADR-0046, amended 2026-12-13). */-->
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'github_release_missing'}"
+                                      th:text="#{ui.automation.failedGitHubReleaseMissing}">The version's tag has no published GitHub Release, so nothing was changed.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'github_release_edited'}"
+                                      th:text="#{ui.automation.failedGitHubReleaseEdited}">Somebody edited the GitHub Release after ReleaseFlow wrote it, so nothing was changed.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'confluence_page_edited'}"
+                                      th:text="#{ui.automation.failedConfluencePageEdited}">The Confluence page is gone, or somebody saved a version after ReleaseFlow wrote it, so nothing was changed.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'notion_page_edited'}"
+                                      th:text="#{ui.automation.failedNotionPageEdited}">The Notion page is gone, in the trash, no longer shared with the integration, or somebody else edited it last, so nothing was changed.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'correction_target_unknown'}"
+                                      th:text="#{ui.automation.failedTargetUnknown}">Its last delivery recorded no link to a page, so nothing was called.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'correction_target_other_site'}"
+                                      th:text="#{ui.automation.failedTargetOtherSite}">Its last delivery wrote a page on another Confluence site than this action's, so nothing was called. Correct that page there by hand.</span>
+                                <span class="text-xs text-slate-600"
+                                      th:if="${action.status.name() == 'FAILED' && action.errorCode == 'correction_read_failed'}"
+                                      th:text="#{ui.automation.failedCorrectionReadFailed}">The page could not be read, so nothing was changed.</span>
                                 <a class="link" th:if="${action.externalReference != null}" th:href="${action.externalReference}"
                                    rel="noreferrer noopener" target="_blank" th:text="#{ui.automation.open}">Open</a>
                             </li>

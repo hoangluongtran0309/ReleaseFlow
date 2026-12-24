@@ -1,6 +1,6 @@
 // ADR-0046 through the pages: an administrator corrects a published note by hand, after
 // reading the difference, and the published release lists the note's revisions with the
-// difference each made. Run in both interface languages; the projects run it in both themes,
+// difference each made. Rendering and translating again are previews first. Run in both interface languages; the projects run it in both themes,
 // and every page on the way is checked by Axe.
 import { createHmac, randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
@@ -42,6 +42,14 @@ for (const language of ['en', 'vi']) {
       await expect(page.getByRole('button', { name: /^(save as revision 2|lưu thành bản sửa đổi 2)$/i })).toHaveCount(0);
       await expectNoAccessibilityViolations(page, `a note rendered again (${language})`);
 
+      // Translating again reads today's context and glossary; an English note has nothing to
+      // translate, so it too is the same note, and nothing is offered to send.
+      await page.getByRole('button', { name: /^(translate again|dịch lại)$/i }).click();
+      await expect(page.getByText(/translated again by today|được dịch lại bằng bộ viết hiện nay/i)).toBeVisible();
+      await expect(page.getByText(/the text is the same as revision 1|nội dung giống hệt bản sửa đổi 1/i)).toBeVisible();
+      await expect(page.getByRole('button', { name: /deepl/i })).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, `a note translated again (${language})`);
+
       const markdown = page.locator('textarea[name="content"]');
       // One line changes and one is added, so the difference both removes and adds.
       const published = await markdown.inputValue();
@@ -74,6 +82,7 @@ for (const language of ['en', 'vi']) {
       // A note corrected by hand is a person's, so it is never rendered again.
       await corrected.getByRole('link', { name: /^(correct this note|sửa note này)$/i }).click();
       await expect(page.getByRole('button', { name: /^(render again|dựng lại)$/i })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^(translate again|dịch lại)$/i })).toHaveCount(0);
       await expect(page.getByText(/corrected by hand only|chỉ được sửa bằng tay/i)).toBeVisible();
       await expectNoAccessibilityViolations(page, `a hand-corrected note's correction page (${language})`);
     });

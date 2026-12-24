@@ -66,6 +66,9 @@
                            th:href="@{/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correct(projectId=${projectId},releaseId=${release.id},noteId=${note.id})}"
                            th:text="#{ui.releaseNote.correct}">Correct this note</a>
                     </div>
+                    <!--/* The words of the revision shown (ADR-0036, amended 2026-12-22): a revision a person
+                           wrote has none, so nothing shows. */-->
+                    <div class="mb-4" th:insert="~{fragments/foreign-words :: foreignWords(${note.foreignWords}, |foreign-words-${note.id}|, ${note.language})}"></div>
                     <div class="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                         <article class="release-note-body" th:lang="${note.language}" th:utext="${note.html()}"></article>
                         <div class="content-start" x-data="copyText()" th:data-label-copy="#{ui.common.copy}" th:data-label-copied="#{ui.common.copied}"
@@ -129,10 +132,25 @@
                                 <span class="text-slate-600" th:text="${delivery.ruleName}">Announce</span>
                                 <span class="badge badge-sm badge-ghost" th:text="#{ui.releaseNote.revision(${delivery.revision})}">Revision 1</span>
                                 <span class="badge badge-sm badge-warning" th:if="${history.behind(delivery)}" th:text="#{ui.releaseNote.behind}">Behind</span>
-                                <!--/* A correction is delivered only when a person asks (ADR-0046, part 5). */-->
-                                <a class="link text-xs" th:if="${viewer.admin and history.behind(delivery)}"
-                                   th:href="@{/automation/{rule}/corrections(rule=${delivery.ruleId}, releaseId=${release.id})}"
-                                   th:text="#{ui.releaseNote.deliverCorrection}">Deliver the correction</a>
+                                <!--/* A correction is delivered only when a person asks (ADR-0046, part 5), and offered
+                                       here only where the form offers it: the page asks the form's own code (#44). */-->
+                                <th:block th:if="${history.behind(delivery)}" th:with="standing=${history.standing(delivery)}">
+                                    <a class="link text-xs" th:if="${viewer.admin and standing.offered()}"
+                                       th:href="@{/automation/{rule}/corrections(rule=${delivery.ruleId}, releaseId=${release.id})}"
+                                       th:text="#{ui.releaseNote.deliverCorrection}">Deliver the correction</a>
+                                    <span class="flex flex-wrap gap-2 text-xs" th:if="${standing.correctedByHand()}">
+                                        <a class="link" th:if="${delivery.externalReference != null}"
+                                           th:href="${delivery.externalReference}" target="_blank" rel="noopener noreferrer"
+                                           th:text="#{ui.releaseNote.correctInZendesk}">Correct it in Zendesk</a>
+                                        <span class="text-slate-600" th:if="${delivery.externalReference == null}"
+                                              th:text="#{ui.releaseNote.correctInZendesk}">Correct it in Zendesk</span>
+                                        <a class="link"
+                                           th:href="@{/api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/download(projectId=${projectId},releaseId=${release.id},noteId=${note.id},revision=${history.latest()})}"
+                                           th:text="#{ui.releaseNote.downloadRevision(${history.latest()})}">Download revision 3</a>
+                                    </span>
+                                    <span class="text-xs text-slate-600" th:unless="${standing.offered() or standing.correctedByHand()}"
+                                          th:text="#{${standing.reasonKey()}}">Its audience is retired, so nothing is delivered for it.</span>
+                                </th:block>
                                 <time class="text-xs text-slate-600" th:datetime="${delivery.deliveredAt}"
                                       th:text="|${#temporals.format(delivery.deliveredAt, 'd MMM yyyy, HH:mm', 'UTC')} UTC|">20 Nov 2026, 10:02 UTC</time>
                                 <a class="link text-xs" th:if="${delivery.externalReference != null}"

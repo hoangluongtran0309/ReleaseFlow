@@ -9,6 +9,9 @@ import com.hoangluongtran0309.releaseflow.audience.ReleaseLanguageService;
 import com.hoangluongtran0309.releaseflow.audience.ReleaseLinks;
 import com.hoangluongtran0309.releaseflow.automation.PublicationActionPreview;
 import com.hoangluongtran0309.releaseflow.change.ChangeExcludedException;
+import com.hoangluongtran0309.releaseflow.change.ChangeReviewDecision;
+import com.hoangluongtran0309.releaseflow.change.ChangeReviewHistory;
+import com.hoangluongtran0309.releaseflow.change.ReviewOrigin;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionRequest;
 import com.hoangluongtran0309.releaseflow.change.ChangeExclusionService;
 import com.hoangluongtran0309.releaseflow.change.ChangeFoldingService;
@@ -75,6 +78,7 @@ public class ReleaseService {
     private final ProjectService projectService;
     private final ChangeInboxService changeService;
     private final ChangeReviewService changeReviewService;
+    private final ChangeReviewHistory changeReviewHistory;
     private final ChangeSummaryService changeSummaryService;
     private final AudienceService audienceService;
     private final ReleaseLanguageService releaseLanguageService;
@@ -103,6 +107,7 @@ public class ReleaseService {
             ProjectService projectService,
             ChangeInboxService changeService,
             ChangeReviewService changeReviewService,
+            ChangeReviewHistory changeReviewHistory,
             ChangeSummaryService changeSummaryService,
             AudienceService audienceService,
             ReleaseLanguageService releaseLanguageService,
@@ -130,6 +135,7 @@ public class ReleaseService {
         this.projectService = projectService;
         this.changeService = changeService;
         this.changeReviewService = changeReviewService;
+        this.changeReviewHistory = changeReviewHistory;
         this.changeSummaryService = changeSummaryService;
         this.audienceService = audienceService;
         this.releaseLanguageService = releaseLanguageService;
@@ -252,7 +258,8 @@ public class ReleaseService {
     @Transactional(readOnly = true)
     ReleaseView get(UUID organizationId, UUID projectId, UUID releaseId) {
         Release release = find(organizationId, projectId, releaseId);
-        return view(release, includedChanges(release));
+        // Read, each change carries every review of it (ADR-0048); a write's answer does not.
+        return view(release, changeReviewHistory.attach(organizationId, projectId, includedChanges(release)));
     }
 
     @Transactional
@@ -700,10 +707,22 @@ public class ReleaseService {
             throw new InvalidFoldDecisionException("error.invalid_fold_decision.reasonRequired");
         }
         UUID trackerChangeId = suggestion.trackerChangeId();
-        ChangeView tracker = changes.stream().filter(change -> change.id().equals(trackerChangeId)).findFirst()
-                .orElseThrow(ChangeNotFoundException::new);
-        ChangeView code = changes.stream().filter(change -> change.id().equals(suggestion.codeChangeId())).findFirst()
-                .orElseThrow(ChangeNotFoundException::new);
+        UUID codeChangeId = suggestion.codeChangeId();
+        if (changes.stream().noneMatch(change -> change.id().equals(trackerChangeId))
+                || changes.stream().noneMatch(change -> change.id().equals(codeChangeId))) {
+            throw new ChangeNotFoundException();
+        }
+        // Both changes are locked as the fold starts, in ascending ID after the release, and their
+        // flags are read only under the locks (ADR-0048): a review that committed before them is
+        // what the fold carries over, never what this transaction read before it.
+        Map<UUID, ChangeView> locked = changeFoldingService.lockForFold(organizationId, projectId, codeChangeId,
+                trackerChangeId);
+        ChangeView tracker = locked.get(trackerChangeId);
+        ChangeView code = locked.get(codeChangeId);
+        suggestion = new FoldingSuggestion(suggestion.trackerChangeId(), suggestion.trackerReference(),
+                suggestion.trackerTitle(), codeChangeId, suggestion.codeReference(), suggestion.codeTitle(),
+                suggestion.evidence(), suggestion.issueKey(), suggestion.confirmedBy(),
+                tracker.breaking() && !code.breaking(), tracker.security() && !code.security());
         if (suggestion.addsFlags() && code.unknownCategory()) {
             throw new InvalidFoldDecisionException("error.invalid_fold_decision.classifyFirst");
         }
@@ -741,7 +760,8 @@ public class ReleaseService {
         review.setCategory(code.category());
         review.setBreaking(code.breaking() || tracker.breaking());
         review.setSecurity(code.security() || tracker.security());
-        changeReviewService.review(person, release.getProjectId(), code.id(), review);
+        changeReviewService.review(person, release.getProjectId(), code.id(), review,
+                ReviewOrigin.releaseFold(release.getId(), release.getVersion(), tracker.id()));
         ReleaseChangeReview decision = reviewRepository.findById(new ReleaseChange.Key(release.getId(), code.id()))
                 .orElseGet(() -> new ReleaseChangeReview(release.getId(), code.id(), release.getOrganizationId(),
                         release.getProjectId()));
@@ -909,7 +929,9 @@ public class ReleaseService {
                 throw new ClassificationChangedException();
             }
         }
-        changeReviewService.review(reviewer, projectId, changeId, request.changeReview());
+        changeReviewService.review(reviewer, projectId, changeId, request.changeReview(),
+                ReviewOrigin.releaseDecision(releaseId, release.getVersion(),
+                        ChangeReviewDecision.valueOf(request.getAction().name()), request.getNote()));
 
         Instant now = clock.instant();
         ReleaseChangeReview decision = reviewRepository.findById(new ReleaseChange.Key(releaseId, changeId))
@@ -1081,7 +1103,10 @@ public class ReleaseService {
     /**
      * A translation finished or failed for good: the notes of the approved release that
      * holds the change, or whose summary it was, in that language, show where it stands.
-     * Runs inside the transaction that recorded the result.
+     * Runs inside the transaction that recorded the result. The release row is locked before
+     * anything else, as every person's path on the release locks it, so rendering the notes
+     * (which may record jobs and want the pair's glossary sync) never holds the sync row
+     * while it waits for the release; its status is read from the locked row.
      */
     @EventListener
     void onTranslationFinished(TranslationFinished event) {
@@ -1089,8 +1114,7 @@ public class ReleaseService {
                 ? Optional.of(event.releaseId())
                 : releaseChangeRepository.findByChangeIdAndOrganizationId(event.changeId(), event.organizationId())
                 .map(ReleaseChange::getReleaseId);
-        releaseId.flatMap(releaseRepository::findById)
-                .filter(release -> release.getOrganizationId().equals(event.organizationId()))
+        releaseId.flatMap(id -> releaseRepository.lockByIdAndOrganizationId(id, event.organizationId()))
                 .filter(release -> release.getStatus() == ReleaseStatus.APPROVED)
                 .ifPresent(release -> rerenderNotes(release, includedChanges(release), event.targetLanguage(), false,
                         clock.instant()));
@@ -1144,7 +1168,97 @@ public class ReleaseService {
                 note.getAudienceName(), statuses(release));
         AudienceNoteView latest = noteRevisions.latest(organizationId, note);
         return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
-                localized.missingCharacters(), localized.glossary());
+                localized.missingCharacters(), null, null, localized.glossary(),
+                localized.foreignWords().forNote(note.getAudienceCode(), content));
+    }
+
+    /**
+     * Translates a published note again, as a preview (ADR-0046, amended 2026-12-13): rendered as
+     * {@link #renderAgain} renders it, with each text the note uses read under today's Project
+     * context and the pair's current glossary version. Nothing is stored and no provider is
+     * called; a text with no answer is counted, with what sending it would cost.
+     */
+    @Transactional(readOnly = true)
+    RenderedNote translateAgain(UUID organizationId, UUID projectId, UUID releaseId, UUID noteId) {
+        Release release = find(organizationId, projectId, releaseId);
+        AudienceReleaseNote note = translatableNote(release, noteId);
+        ReleaseNoteWriter.Current localized = noteWriter.localizeCurrent(release, includedChanges(release),
+                note.getLanguage(), note.getAudienceCode());
+        String content = render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
+                note.getFooterTemplateSnapshot(), links(release), note.getAudienceCode(), note.getLanguage(),
+                note.getAudienceName(), statuses(release));
+        AudienceNoteView latest = noteRevisions.latest(organizationId, note);
+        return new RenderedNote(latest.revision(), latest.content(), content, localized.missingTexts(),
+                localized.missingCharacters(), localized.characters(), localized.translation(), localized.glossary(),
+                localized.foreignWords().forNote(note.getAudienceCode(), content));
+    }
+
+    /**
+     * Sends DeepL, through the queue, the texts of a published note that have no answer under
+     * today's key (ADR-0046, amended 2026-12-13), once the person has seen what that costs: a
+     * count that has grown since is refused with the current one. A finished job writes nothing
+     * to the note; the person translates it again and saves the revision.
+     */
+    @Transactional
+    NoteTranslationView requestTranslation(ReleaseFlowPrincipal person, UUID projectId, UUID releaseId, UUID noteId,
+                                           int characters) {
+        person.requireAdministrator();
+        Release release = lock(person.organizationId(), projectId, releaseId);
+        AudienceReleaseNote note = translatableNote(release, noteId);
+        List<ChangeView> changes = includedChanges(release);
+        ReleaseNoteWriter.Current before = noteWriter.localizeCurrent(release, changes, note.getLanguage(),
+                note.getAudienceCode());
+        if (before.characters() > characters) {
+            throw new ReleaseNoteTranslationGrownException(before.characters());
+        }
+        noteWriter.translateAgain(release, changes, note.getLanguage(), note.getAudienceCode());
+        ReleaseNoteWriter.Current after = noteWriter.localizeCurrent(release, changes, note.getLanguage(),
+                note.getAudienceCode());
+        return new NoteTranslationView(before.characters(), after.missingTexts(), after.translation());
+    }
+
+    // A note that can be translated again: published, its audience active, written by its
+    // template, in a language the Organization still writes, with a provider to translate it.
+    private AudienceReleaseNote translatableNote(Release release, UUID noteId) {
+        UUID organizationId = release.getOrganizationId();
+        AudienceReleaseNote note = noteRepository.findByIdAndReleaseIdAndOrganizationId(noteId, release.getId(),
+                        organizationId)
+                .orElseThrow(ReleaseNoteNotFoundException::new);
+        if (!release.isPublished()) {
+            throw new ReleaseStatusException("error.release_status_conflict.revisionsAfterPublication");
+        }
+        String refusal = translateRefusal(organizationId, note);
+        if (refusal != null) {
+            throw switch (refusal) {
+                case TRANSLATE_RETIRED -> new NoteAudienceRetiredException();
+                case TRANSLATE_MANUAL -> new ReleaseNoteManualException();
+                case TRANSLATE_NOT_WRITTEN -> new ReleaseNoteLanguageNotWrittenException(note.getLanguage());
+                default -> new ReleaseNoteTranslationUnavailableException();
+            };
+        }
+        return note;
+    }
+
+    static final String TRANSLATE_RETIRED = "ui.noteCorrection.renderRetired";
+    static final String TRANSLATE_MANUAL = "ui.noteCorrection.renderManual";
+    static final String TRANSLATE_NOT_WRITTEN = "ui.noteCorrection.translateNotWritten";
+    static final String TRANSLATE_UNAVAILABLE = "ui.noteCorrection.translateUnavailable";
+
+    /**
+     * Why a published note cannot be translated again, as a bundle key, in the order the API
+     * refuses it, or null when it can.
+     */
+    String translateRefusal(UUID organizationId, AudienceReleaseNote note) {
+        if (audienceService.retiredCodes(organizationId).contains(note.getAudienceCode())) {
+            return TRANSLATE_RETIRED;
+        }
+        if (noteRevisions.writtenByPerson(organizationId, note)) {
+            return TRANSLATE_MANUAL;
+        }
+        if (!releaseLanguageService.targetLanguages(organizationId).contains(note.getLanguage())) {
+            return TRANSLATE_NOT_WRITTEN;
+        }
+        return noteWriter.translates() ? null : TRANSLATE_UNAVAILABLE;
     }
 
     /** One revision of a published note, by its number. */
@@ -1230,6 +1344,8 @@ public class ReleaseService {
             for (AudienceView audience : audiences) {
                 String template = audience.templateFor(language);
                 String footer = audience.footerFor(language);
+                String content = render(localized.summary(), localized.changes(), template, footer, links, audience.code(),
+                        language, audience.displayName(), statuses);
                 notes.add(new AudienceReleaseNote(
                         UUID.randomUUID(),
                         release,
@@ -1239,10 +1355,10 @@ public class ReleaseService {
                         language,
                         template,
                         footer,
-                        render(localized.summary(), localized.changes(), template, footer, links, audience.code(), language,
-                                audience.displayName(), statuses),
+                        content,
                         localized.status(),
                         localized.glossary(),
+                        localized.foreignWords().forNote(audience.code(), content),
                         now
                 ));
             }
@@ -1266,9 +1382,11 @@ public class ReleaseService {
             }
             ReleaseNoteWriter.Localized localized = byLanguage.computeIfAbsent(note.getLanguage(),
                     language -> noteWriter.localize(release, changes, language, retry, untranslated));
-            note.rerender(render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
+            String content = render(localized.summary(), localized.changes(), note.getTemplateBodySnapshot(),
                     note.getFooterTemplateSnapshot(), links, note.getAudienceCode(), note.getLanguage(),
-                    note.getAudienceName(), statuses), localized.status(), localized.glossary(), now);
+                    note.getAudienceName(), statuses);
+            note.rerender(content, localized.status(), localized.glossary(),
+                    localized.foreignWords().forNote(note.getAudienceCode(), content), now);
         }
         noteRepository.flush();
     }

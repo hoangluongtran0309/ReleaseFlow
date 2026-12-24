@@ -148,7 +148,20 @@ class AnthropicChangeClassifierTest {
     }
 
     @Test
-    void reportsUnreachableServers() {
+    void reportsTimeoutsAndUnreachableServers() {
+        AnthropicChangeClassifier impatient = new AnthropicChangeClassifier(
+                API_KEY, "claude-test", stub.baseUrl(), Duration.ofMillis(200), OBJECT_MAPPER);
+        stub.respond(200, AnthropicStub.message(
+                OpenAiStub.classification("fix", false, false, "Late."), "end_turn"), Duration.ofSeconds(2));
+        try {
+            assertThatThrownBy(() -> impatient.classify(request(null, null, "en")))
+                    .isInstanceOf(AiClassificationException.class)
+                    .hasMessage("Anthropic did not respond within 200 ms.");
+        } finally {
+            impatient.close();
+        }
+        assertThat(stub.requests()).hasSize(1);
+
         String closedBaseUrl = stub.baseUrl();
         stub.close();
         AnthropicChangeClassifier unreachable = new AnthropicChangeClassifier(

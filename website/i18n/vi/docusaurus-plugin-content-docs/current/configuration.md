@@ -36,7 +36,7 @@ Không bao giờ commit hay chia sẻ các giá trị này.
 | --- | --- | --- |
 | `RELEASEFLOW_WEBHOOK_MAX_BODY_BYTES` | `1048576` | Kích thước lớn nhất của một lần gửi từ bất kỳ nhà cung cấp nào |
 | `RELEASEFLOW_GITHUB_API_BASE_URL` | `https://api.github.com` | Địa chỉ gọi GitHub |
-| `RELEASEFLOW_GITHUB_TIMEOUT` | `PT10S` | Thời gian chờ kết nối và đọc với GitHub |
+| `RELEASEFLOW_GITHUB_TIMEOUT` | `PT10S` | Thời gian tối đa cho mỗi lần gọi GitHub; kết nối phải mở được trong một nửa thời gian đó |
 | `RELEASEFLOW_GITLAB_ALLOWED_HOSTS` | `gitlab.com` | Các instance GitLab mà một nguồn được phép trỏ tới: `host`, `host:port` (HTTPS), hoặc một origin đầy đủ như `http://gitlab.internal:8080` |
 | `RELEASEFLOW_GITLAB_TIMEOUT` | `PT5S` | Thời gian chờ kết nối và đọc với GitLab |
 | `RELEASEFLOW_GITLAB_WEBHOOK_CLOCK_SKEW` | `PT5M` | Một lần gửi có chữ ký từ GitLab được phép cũ tới mức nào |
@@ -133,7 +133,7 @@ Xem [Ngôn ngữ release note](release-notes.md#release-note-languages).
 
 | Biến | Mặc định | Tác dụng |
 | --- | --- | --- |
-| `RELEASEFLOW_AUTOMATION_TIMEOUT` | `PT10S` | Thời gian tối đa cho mỗi lần gửi ra khỏi ứng dụng |
+| `RELEASEFLOW_AUTOMATION_TIMEOUT` | `PT10S` | Thời gian tối đa cho mỗi lần gọi khi gửi, kể cả email; kết nối phải mở được trong một nửa thời gian đó |
 | `RELEASEFLOW_AUTOMATION_EMAIL_FROM` | (trống) | Địa chỉ người gửi. Thiếu nó và SMTP host thì không bật được action email |
 | `RELEASEFLOW_SMTP_HOST` | (trống) | SMTP server |
 | `RELEASEFLOW_SMTP_PORT` | `587` | Cổng SMTP |
@@ -194,5 +194,5 @@ nó để Prometheus thu thập được số liệu từ ứng dụng, và khô
 
 | Biến | Dùng bởi | Tác dụng |
 | --- | --- | --- |
-| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | Build argument của `Dockerfile` | Phiên bản và commit được workflow `Release` ghi vào image |
+| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | Build argument của `Dockerfile` | Phiên bản và commit được workflow `Release` ghi vào image; cả hai cũng được ghi vào thông tin build của JAR, mà ETag của changelog công khai mang một mã băm của nó, và commit là `unknown` khi không được truyền |
 | `RELEASEFLOW_E2E_BASE_URL` | Playwright | Trỏ bộ test trình duyệt tới một ứng dụng đang chạy sẵn |

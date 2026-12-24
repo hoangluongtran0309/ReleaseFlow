@@ -2,6 +2,8 @@ package com.hoangluongtran0309.releaseflow.changelog;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,9 +21,12 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -60,13 +65,21 @@ class PublicChangelogController {
     // The note is the same for everybody; the chrome around it follows the reader, so a
     // shared cache must keep one reader's language out of another's response.
     private static final String CHROME_VARIES_BY = "Accept-Language, Cookie";
+    // Hex digits of the build's hash a tag carries: enough to tell two builds apart.
+    private static final int BUILD_HASH_LENGTH = 12;
 
     private final PublicChangelogService changelog;
     private final PublicChangelogUrls urls;
+    private final String build;
 
-    PublicChangelogController(PublicChangelogService changelog, PublicChangelogUrls urls) {
+    PublicChangelogController(
+            PublicChangelogService changelog,
+            PublicChangelogUrls urls,
+            ObjectProvider<BuildProperties> buildProperties
+    ) {
         this.changelog = changelog;
         this.urls = urls;
+        this.build = build(buildProperties.getIfAvailable());
     }
 
     @GetMapping("/changelog/{slug}")
@@ -146,13 +159,35 @@ class PublicChangelogController {
     }
 
     /**
-     * A page's validator: the entry, the revision it shows, and the reader's language. The
-     * note is the same for everybody, but the page around it follows the reader, so a
-     * reader who switches language must not be told that the other language's page is
-     * still current.
+     * A page's validator: the entry, the revision it shows, the reader's language, and the
+     * build that renders it. The note is the same for everybody, but the page around it
+     * follows the reader, so a reader who switches language must not be told that the other
+     * language's page is still current; and it follows the build, whose templates and
+     * stylesheet link can change with any deployment, so a tag stays strong only if it never
+     * names two different bodies (#204). The build is a hash: the tag does not spell out the
+     * version or the commit, though like a hashed asset URL it can be matched to a release.
      */
-    private static String etag(UUID entryId, int revision, Locale locale) {
-        return "\"" + entryId + "-" + revision + "-" + locale.toLanguageTag() + "\"";
+    private String etag(UUID entryId, int revision, Locale locale) {
+        return "\"" + entryId + "-" + revision + "-" + locale.toLanguageTag() + "-" + build + "\"";
+    }
+
+    /**
+     * The build's identity as a tag carries it: the first hex digits of the SHA-256 of its
+     * version and the commit it was built from, as {@code META-INF/build-info.properties}
+     * records them, so each build has its own and none can be read back. A build given no
+     * commit, or with no build information at all, hashes {@code unknown} in its place, never
+     * a time, so builds stay reproducible; release images always carry the commit.
+     */
+    static String build(BuildProperties properties) {
+        String version = properties == null ? null : properties.getVersion();
+        String commit = properties == null ? null : properties.get("commit");
+        String identity = (version == null ? "unknown" : version) + "\n" + (commit == null ? "unknown" : commit);
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, BUILD_HASH_LENGTH);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("Every Java runtime has SHA-256.", impossible);
+        }
     }
 
     private static int revisionNumber(String value) {

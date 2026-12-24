@@ -1,6 +1,8 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.audience.MarkdownHtml;
+import com.hoangluongtran0309.releaseflow.changelog.CorrectionLine;
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
@@ -10,11 +12,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.HtmlUtils;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -41,9 +45,18 @@ class EmailActionExecutor implements RuleActionExecutor {
     EmailActionExecutor(
             ObjectProvider<JavaMailSender> mailSender,
             @Value("${spring.mail.host:}") String host,
-            @Value("${releaseflow.automation.email.from:}") String from
+            @Value("${releaseflow.automation.email.from:}") String from,
+            @Value("${releaseflow.automation.timeout}") Duration timeout
     ) {
         this.mailSender = mailSender;
+        // JavaMail waits forever by default. The same bound as every other delivery keeps a
+        // mail server that stops answering from holding the worker until the server gives up:
+        // stale recovery cannot end it, because it runs on the thread the send is holding.
+        mailSender.ifAvailable(sender -> {
+            if (sender instanceof JavaMailSenderImpl impl) {
+                OutboundCalls.bound(impl, timeout);
+            }
+        });
         this.host = host == null ? "" : host.strip();
         this.from = from == null ? "" : from.strip();
     }
@@ -86,8 +99,18 @@ class EmailActionExecutor implements RuleActionExecutor {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(from);
             helper.setTo(recipients.toArray(String[]::new));
-            helper.setSubject("Release " + command.releaseVersion());
-            helper.setText(command.noteContent(), emailHtml(command.language(), command.noteContent()));
+            ActionCommand.Correction correction = command.correction();
+            if (correction == null) {
+                helper.setSubject("Release " + command.releaseVersion());
+                helper.setText(command.noteContent(), emailHtml(command.language(), command.noteContent()));
+            } else {
+                // A correction is a new message: the corrected subject, then the line before the
+                // note (ADR-0046, amended 2026-12-13, part 1).
+                String line = CorrectionLine.of(command.language(), correction.correctedAt(), correction.reason());
+                helper.setSubject(CorrectionLine.subject(command.language(), command.releaseVersion()));
+                helper.setText(line + "\n\n" + command.noteContent(),
+                        emailHtml(command.language(), line, command.noteContent()));
+            }
         } catch (MessagingException exception) {
             // Nothing has left ReleaseFlow yet, so no recipient can have the note.
             log.warn("Could not compose the email for the note of release {}.", command.releaseId());
@@ -97,6 +120,11 @@ class EmailActionExecutor implements RuleActionExecutor {
             sender.send(message);
             return ActionResult.succeeded(null);
         } catch (MailSendException exception) {
+            if (OutboundCalls.neverConnected(exception)) {
+                log.warn("Could not reach the mail server with the note of release {}; nothing was sent.",
+                        command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // SMTP may have accepted the message for some or all of the recipients.
             log.warn("SMTP did not confirm the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);
@@ -108,8 +136,14 @@ class EmailActionExecutor implements RuleActionExecutor {
 
     /** The note as a whole HTML document, rendered by the renderer that escapes raw HTML. */
     static String emailHtml(String language, String noteContent) {
+        return emailHtml(language, null, noteContent);
+    }
+
+    /** The same document with the correction line first, escaped as text: a reason makes no markup. */
+    static String emailHtml(String language, String correctionLine, String noteContent) {
         return "<!doctype html><html lang=\"" + HtmlUtils.htmlEscape(language == null ? "" : language)
                 + "\"><head><meta charset=\"utf-8\"></head><body>"
+                + (correctionLine == null ? "" : "<p>" + HtmlUtils.htmlEscape(correctionLine) + "</p>")
                 + MarkdownHtml.render(noteContent)
                 + "</body></html>";
     }

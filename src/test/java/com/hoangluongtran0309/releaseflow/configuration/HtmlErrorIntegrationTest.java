@@ -50,6 +50,7 @@ class HtmlErrorIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         jdbcTemplate.update("DELETE FROM organization_invitations");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM app_users");
         deleteOrganizationSettings();
         jdbcTemplate.update("DELETE FROM organizations");

@@ -2,6 +2,9 @@ package com.hoangluongtran0309.releaseflow.automation;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SlackMrkdwnTest {
@@ -93,5 +96,18 @@ class SlackMrkdwnTest {
         assertThat(SlackActionExecutor.slackMessage("1.4.0", "- **A** change"))
                 .isEqualTo("*Release 1.4.0*\n\n• *A* change");
         assertThat(SlackActionExecutor.slackMessage("<2.0>", "")).isEqualTo("*Release &lt;2.0&gt;*");
+    }
+
+    @Test
+    void startsACorrectionWithItsSubjectAndLineWhateverTheNoteOpensWith() {
+        ActionCommand.Correction correction = new ActionCommand.Correction(UUID.randomUUID(), "End user", 2,
+                "Say <@U123> & *every*.", Instant.parse("2026-12-13T10:00:00Z"));
+
+        assertThat(SlackActionExecutor.slackCorrection("en", "1.4.0", "# Release 1.4.0\n\nBody.", correction))
+                .isEqualTo("*Corrected: Release 1.4.0*\n\nCorrected on 13 December 2026: Say &lt;@U123&gt; &amp; *every*."
+                        + "\n\n*Release 1.4.0*\n\nBody.");
+        assertThat(SlackActionExecutor.slackCorrection("vi", "<2.0>", "", correction))
+                .isEqualTo("*Đã sửa: Bản phát hành &lt;2.0&gt;*\n\n"
+                        + "Đã sửa vào ngày 13 tháng 12 năm 2026: Say &lt;@U123&gt; &amp; *every*.");
     }
 }

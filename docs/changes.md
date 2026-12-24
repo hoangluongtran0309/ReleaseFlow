@@ -308,10 +308,22 @@ or AI, or mark a change security that nothing marked.
 
 Confirming without changes keeps the original classification source (rules or
 AI). Changing the category, breaking flag, or security flag makes the reviewer the source,
-shown as "Corrected by". A change can be reviewed again; the latest review is
-kept.
+shown as "Corrected by". A change can be reviewed again; the card names the latest review.
+
+Every review is kept ([ADR-0048](adr/0048-keeping-every-review-of-a-change.md)). Under the
+line naming the latest one, **Reviews (2)** opens a list of every review of the change, newest
+first: who and when, where it happened (in the Inbox, deciding a release with its version and
+whether it approved or edited, or folding a tracker change into it), the category and the
+breaking and security flags it recorded, whether it corrected or confirmed the classification,
+and a decision's note. A release's Review tab shows the same list under each change. A return to
+draft, a rejection, and a discarded release leave it as it is. For a change reviewed before
+ReleaseFlow kept every review, the oldest entry is the change as it stood then, under its latest
+review: earlier reviews were not kept. Names, versions, notes, and category names read as they
+were recorded.
 
 ![A change after a person corrected its category to Fix: the card says who corrected it](assets/changes/c-8-correct.webp)
+
+![A change's reviews, newest first: confirmed while deciding release v1.5.1, and the Inbox review before it, each by its reviewer and time](assets/changes/c-16-reviews.webp)
 
 REST clients call `POST /api/projects/{projectId}/changes/{changeId}/review`
 with the session, a CSRF token, and `{"category": "fix", "breaking": false, "security": true}`.
@@ -321,6 +333,9 @@ written before it do: the review then confirms the flag the change has, and an e
 change, `400 invalid_change_review` for `unknown`, an archived category, or a
 code that is not in the catalog, `400 validation_failed` when a field is missing, and
 `404 change_not_found` for another Organization's change.
+
+`GET /api/projects/{projectId}/changes` gives each change `reviews`, newest first; see
+[the API reference](api.md#changes--changes-and-review).
 
 ## Excluding a change from releases
 

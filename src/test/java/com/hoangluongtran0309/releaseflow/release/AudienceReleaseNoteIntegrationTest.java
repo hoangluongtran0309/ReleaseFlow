@@ -71,7 +71,7 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         // Published releases reject DELETE by design; TRUNCATE bypasses row triggers.
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM app_users");
@@ -194,6 +194,8 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.headline").value(""))
                 .andExpect(jsonPath("$.changes[0].summaryEditorName").value("Mai Tran"))
                 .andExpect(jsonPath("$.changes[0].contentLanguage").value("en"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM change_reviews", Integer.class))
+                .as("a summary edit is not a review (ADR-0048)").isZero();
         editSummary(owner, projectId, releaseId, outside, "Not in this release.", Map.of())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("change_not_found"));
@@ -554,6 +556,41 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.changes[0].neutralSummary.migrationKind").value("UNSPECIFIED"))
                 .andExpect(jsonPath("$.notes[2].content", containsString("  - Migration: No direct action is required.\n")))
                 .andExpect(jsonPath("$.notes[2].content", not(containsString("Required step"))));
+    }
+
+    // #113, ADR-0035 amended 2026-12-23: a sentence left out of a narrative is never in a note, and a
+    // person's edit writes the narrative anew, with nothing left out.
+    @Test
+    void aSentenceLeftOutOfANarrativeIsNeverInANoteAndAPersonsEditClearsIt() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner);
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add table export", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, change, "Tables export as CSV.", """
+                {"end_user":{"relevance":"FULL","headline":"","body":"Download any table.",
+                             "leftOut":"No action is required from users."},
+                 "operator":"Watch the export queue."}""");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+
+        String approved = approve(owner, projectId, releaseId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.leftOut")
+                        .value("No action is required from users."))
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.operator.leftOut").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(approved, "$.notes[*].content"))
+                .isNotEmpty()
+                .allSatisfy(note -> assertThat(note).doesNotContain("No action is required"))
+                .anySatisfy(note -> assertThat(note).contains("Download any table."));
+
+        editSummary(owner, projectId, releaseId, change, "Tables export as CSV.",
+                Map.of("end_user", "Download any table.", "operator", "Watch the export queue."))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.body").value("Download any table."))
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.leftOut").doesNotExist());
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT jsonb_exists(audience_narratives -> 'end_user', 'leftOut') FROM changes WHERE id = ?",
+                Boolean.class, change)).isFalse();
     }
 
     private ResultActions summary(Owner owner, UUID projectId, UUID releaseId, UUID changeId, String body) throws Exception {

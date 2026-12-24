@@ -79,7 +79,7 @@ public class ChangeApiController {
             @PathVariable UUID changeId,
             @Valid @RequestBody ChangeReviewRequest request
     ) {
-        return placed(principal, projectId, reviewService.review(principal, projectId, changeId, request));
+        return placed(principal, projectId, reviewService.review(principal, projectId, changeId, request, ReviewOrigin.inbox()));
     }
 
     @PostMapping("/api/projects/{projectId}/changes/{changeId}/exclusion")

@@ -25,11 +25,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -74,6 +81,9 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private DataSource dataSource;
+
     @DynamicPropertySource
     static void deepLProperties(DynamicPropertyRegistry registry) {
         registry.add("releaseflow.translation.provider", () -> "deepl");
@@ -90,7 +100,7 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
     @AfterEach
     void clearDatabase() {
         DEEPL.reset();
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM glossary_syncs");
         jdbcTemplate.update("DELETE FROM translation_glossaries");
         jdbcTemplate.update("DELETE FROM glossary_kept_terms");
@@ -346,6 +356,58 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
                 .isEqualTo(2);
     }
 
+    /**
+     * A finished translation rewrites an approved release's notes in the transaction that records
+     * it, and may record jobs and want the pair's glossary sync as it does. It takes the release
+     * row first, as every person's path on the release does before the sync row, so the two never
+     * wait on each other.
+     */
+    @Test
+    void aFinishedTranslationTakesTheReleaseBeforeTheGlossarySync() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        keep(owner, "console").andExpect(status().isCreated());
+        UUID projectId = createProject(owner);
+        summarizedChange(owner, projectId, 1, "The console now shows storage use.");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", "Console and storage.");
+        approve(owner, projectId, releaseId);
+        makeSyncDue();
+        assertThat(syncWorker.processOne()).isTrue();
+        // Edited after approval, so the notes rendered when a translation finishes find no job
+        // under today's context: that rendering records new ones, the release's summary among them.
+        mockMvc.perform(put("/api/projects/{projectId}/context", projectId)
+                        .session(owner.session())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"context\":\"dbvault backs up PostgreSQL databases.\"}"))
+                .andExpect(status().isOk());
+        makeTranslationsDue();
+
+        ExecutorService threads = Executors.newSingleThreadExecutor();
+        try (Connection person = dataSource.getConnection()) {
+            person.setAutoCommit(false);
+            // A person's path on the release: the release row first, then the pair's sync row.
+            try (PreparedStatement release = person.prepareStatement("SELECT id FROM releases WHERE id = ? FOR UPDATE")) {
+                release.setObject(1, releaseId);
+                release.executeQuery().close();
+            }
+            Future<Boolean> finishing = threads.submit(worker::processOne);
+            awaitOneWaitingForALock();
+            // The worker waits for the release without holding the sync row, so the person gets it.
+            try (PreparedStatement sync = person.prepareStatement(
+                    "SELECT 1 FROM glossary_syncs WHERE organization_id = ? FOR UPDATE NOWAIT")) {
+                sync.setObject(1, owner.organizationId());
+                sync.executeQuery().close();
+            }
+            person.rollback();
+
+            assertThat(finishing.get(15, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            threads.shutdownNow();
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM translation_jobs WHERE status = 'SUCCEEDED'",
+                Long.class)).as("the translation it finished is recorded").isEqualTo(1);
+    }
+
     @Test
     void aGlossaryDeepLNoLongerHoldsIsCreatedAgain() throws Exception {
         Owner owner = register("owner@example.com", "en", "vi");
@@ -364,6 +426,48 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(DEEPL.glossaries()).hasSize(1);
         assertThat(jdbcTemplate.queryForObject("SELECT deepl_glossary_id FROM translation_glossaries", String.class))
                 .isEqualTo(DEEPL.glossaries().keySet().iterator().next());
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.glossaries[0].status").value("APPLIED"));
+    }
+
+    @Test
+    void aGlossaryDeepLLostAtTheSameVersionIsSentAgainAndTheJobSucceedsWithTheNewId() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        keep(owner, "console").andExpect(status().isCreated());
+        UUID projectId = createProject(owner);
+        summarizedChange(owner, projectId, 1, "The console is faster.");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.1.0", null);
+        approve(owner, projectId, releaseId);
+        syncAndTranslate();
+        String lost = jdbcTemplate.queryForObject("SELECT deepl_glossary_id FROM translation_glossaries", String.class);
+        String version = jdbcTemplate.queryForObject("SELECT synced_version FROM glossary_syncs", String.class);
+
+        // DeepL no longer holds it, and nothing in the glossary changed: the version, and so the
+        // pair's sync, stay as they were, so only the translation can find out.
+        DEEPL.forgetGlossaries();
+        summarizedChange(owner, projectId, 2, "The console lists every backup.");
+        reapprove(owner, projectId, releaseId);
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM glossary_syncs", String.class)).isEqualTo("SYNCED");
+
+        // The translation is refused with the lost ID, so the dictionary is sent again and the job waits.
+        drainTranslations();
+        assertThat(DEEPL.translations().getLast().glossaryId()).isEqualTo(lost);
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM glossary_syncs", String.class)).isEqualTo("PENDING");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM translation_jobs WHERE status = 'PENDING'", Integer.class)).isPositive();
+
+        // The sync meets a 404 and creates the glossary again; the job then goes with the new ID.
+        syncAndTranslate();
+        String created = jdbcTemplate.queryForObject("SELECT deepl_glossary_id FROM translation_glossaries", String.class);
+        assertThat(created).isNotEqualTo(lost);
+        assertThat(DEEPL.glossaries().keySet()).containsExactly(created);
+        assertThat(jdbcTemplate.queryForMap("SELECT status, synced_version FROM glossary_syncs"))
+                .containsEntry("status", "SYNCED")
+                .containsEntry("synced_version", version);
+        assertThat(DEEPL.translations().getLast().glossaryId()).isEqualTo(created);
+        assertThat(DEEPL.translations().getLast().texts()).contains("The console lists every backup.");
+        assertThat(jdbcTemplate.queryForList("SELECT status FROM translation_jobs", String.class))
+                .isNotEmpty().allMatch("SUCCEEDED"::equals);
         mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
                 .andExpect(jsonPath("$.glossaries[0].status").value("APPLIED"));
     }
@@ -816,6 +920,19 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
         while (worker.processOne()) {
             makeTranslationsDue();
         }
+    }
+
+    private void awaitOneWaitingForALock() throws InterruptedException {
+        for (int attempt = 0; attempt < 300; attempt++) {
+            Integer waiting = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """, Integer.class);
+            if (waiting != null && waiting == 1) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("the finished translation never waited for the release");
     }
 
     private void makeSyncDue() {

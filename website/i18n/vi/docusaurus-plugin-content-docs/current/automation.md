@@ -135,8 +135,17 @@ lần chạy cho mỗi quy tắc khớp và đi qua lần lượt các action c�
 lần gửi và kết quả của nó. Action đầu tiên thất bại sẽ chặn các action phía sau, và **Chạy lại**
 chỉ lặp lại đúng action đó. Một action mà không ai xác nhận được kết quả — kết nối bị ngắt sau
 khi request đã đi, hoặc worker dừng trong năm phút — được ghi là không rõ kết quả và không bao
-giờ tự gửi lại; lặp lại nó sẽ yêu cầu bạn xác nhận rằng lần gửi có thể xảy ra hai lần. **Huỷ**
-để action đang thực hiện ghi lại kết quả của nó và dừng các action còn lại.
+giờ tự gửi lại; lặp lại nó sẽ yêu cầu bạn xác nhận rằng lần gửi có thể xảy ra hai lần. Một
+action mà request chắc chắn chưa hề đi — nơi nhận từ chối kết nối, host của nó không phân giải
+được, kết nối hết thời gian khi đang mở, hoặc bắt tay TLS thất bại; với email, không kết nối được
+tới mail server — thì thất bại với `destination_unreachable`: không gì có thể đã tới nơi, nên
+**Chạy lại** gửi nó mà không hỏi. Một help centre Zendesk không kết nối được cũng thất bại như vậy
+ngay ở request lấy token; mọi lỗi khác của request đó là `zendesk_auth_rejected` hoặc
+`zendesk_auth_unavailable`. Mỗi lần gọi phải kết nối trong một nửa
+`RELEASEFLOW_AUTOMATION_TIMEOUT` và có câu trả lời trong toàn bộ thời gian đó, kể cả email.
+**Huỷ** để action đang thực hiện ghi lại kết quả của nó và dừng các action còn lại. Nút này chỉ
+hiện khi còn một action đang chờ hoặc đang thực hiện; với một lần chạy không còn gì, lệnh huỷ qua
+API, hoặc từ một trang đã mở từ trước, trả về lần chạy đúng như cũ và không thay đổi gì.
 
 Một action cho một audience đã [ngừng dùng](release-notes.md#retiring-an-audience) được **bỏ
 qua** với `audience_retired` trước khi gọi bất cứ thứ gì: không có gì được gửi cho nó, các action
@@ -187,7 +196,7 @@ nó thất bại với `github_source_missing`. Ngắt kết nối không bao gi
 nhận liệt kê các quy tắc đang bật mà nó để lại không có token, và trang Automation đánh dấu từng
 quy tắc **Chưa kết nối nguồn GitHub** cho tới khi project có lại một nguồn.
 
-![Một action không rõ kết quả: chạy lại có thể gửi hai lần](assets/automation/a-8-run-unknown.webp)
+![Một lần chạy không rõ kết quả: action Zendesk ghi Không rõ kết quả, cảnh báo việc này có thể gửi hai lần, và Chạy lại là nút duy nhất](assets/automation/a-8-run-unknown.webp)
 
 ## Gửi một bản sửa {#delivering-a-correction}
 
@@ -196,37 +205,171 @@ một người gửi nó: lưu một bản sửa đổi không gửi gì, và vi
 một lời gọi có chữ ký không bao giờ bắt đầu một bản sửa
 ([ADR-0046](adr/0046-correcting-a-published-note.md#amendment-2026-11-21-the-correction-run)).
 Quản trị viên mở **Gửi bản sửa** trên một quy tắc, hoặc **Gửi bản sửa** bên cạnh một nơi nhận mà
-trang release đánh dấu **Chưa cập nhật**, rồi chọn một release đã publish. Biểu mẫu liệt kê mọi
-action của quy tắc:
+trang release đánh dấu **Chưa cập nhật**, rồi chọn một release đã publish. Trang release chỉ hiện
+liên kết đó ở nơi mà biểu mẫu đề xuất; ở nơi khác nó nêu lý do của biểu mẫu, và bên cạnh một lần
+gửi tới Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết tới bài viết, kèm tệp tải về của bản sửa
+đổi mới nhất. Biểu mẫu liệt kê mọi action của quy tắc:
 
-- **Được đề xuất:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản mà lần gửi đó
-  mang theo. Các action changelog công khai được chọn sẵn, và dòng của nó cho biết bản sửa đổi
-  nào sẽ được gửi và nơi nhận đang giữ bản nào.
+- **Được đề xuất như một bản sửa:** nó đã gửi release này, và note có một bản sửa đổi mới hơn bản
+  mà lần gửi đó mang theo. Dòng của nó cho biết bản sửa đổi nào sẽ được gửi và nơi nhận đang giữ
+  bản nào. Các action changelog công khai, GitHub Release, Confluence và Notion được chọn sẵn, vì ở
+  đó bản sửa thay thế nội dung mọi người đọc; các action Slack, Microsoft Teams và email được đề xuất nhưng không
+  chọn sẵn, vì mỗi bản sửa ở đó là thêm một tin nhắn.
+- **Được đề xuất như lần gửi đầu tiên:** mọi lần chạy của nó cho release này đều bị bỏ qua, nên nó
+  chưa từng nhận note
+  ([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)).
+  Nó nhận bản sửa đổi mới nhất đúng như lúc publish sẽ gửi, không có lý do và không có tiêu đề
+  "Đã sửa", và không bao giờ được chọn sẵn.
 - **Không được đề xuất**, với lý do đầu tiên đúng, theo thứ tự này: audience của nó đã ngừng
-  dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; việc sửa GitHub Release,
-  Confluence, Notion, Slack, Microsoft Teams và email sẽ có sau
-  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)); không ai biết lần gửi gần
-  nhất của nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó
-  chỉ từng bị bỏ qua; nó chưa từng gửi release này; hoặc nó đã giữ bản sửa đổi mới nhất. Một
-  action chỉ từng bị bỏ qua hoặc chưa từng gửi thì không có gì để sửa: hãy gửi nó qua một quy tắc
-  chạy bằng tay có cùng action đó, tức một lần gửi đầu tiên của bản sửa đổi mới nhất
-  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135) đề xuất một cách trực
-  tiếp). Action có lần chạy thất bại cũng có thể được chạy lại, việc này gửi bản sửa đổi mà lần
-  chạy đó mang theo; sau đó sẽ có đề xuất sửa.
+  dùng; Zendesk giữ bài viết đã publish, nên hãy sửa tay ở đó; không ai biết lần gửi gần nhất của
+  nó đã đến hay chưa, nên hãy xử lý lần chạy đó trước; một lần gửi của nó chưa xong; nó chỉ từng bị
+  bỏ qua và không có gì trong release liên quan tới audience của nó, nên nó sẽ lại bị bỏ qua; nó
+  chưa từng gửi release này; lần gửi gần nhất của nó không ghi lại liên kết tới trang nào, nên
+  không biết phải sửa trang nào; lần gửi gần nhất của nó ghi một trang trên site Confluence khác
+  với site của action, nên hãy sửa trực tiếp trang đó ở site kia; hoặc nó đã giữ bản sửa đổi mới
+  nhất. Một action chưa từng chạy
+  cho release này, chẳng hạn một action được thêm vào quy tắc về sau, được gửi qua một quy tắc
+  chạy bằng tay có action đó. Action có lần chạy thất bại có thể được chạy lại, việc này gửi bản
+  sửa đổi mà lần chạy đó mang theo; sau đó sẽ có đề xuất sửa.
 
-**Lý do** là điều mọi nơi nhận được chọn hiển thị dưới dòng "Đã sửa vào". Ban đầu nó là lý do của
-các bản sửa đổi mà chúng chưa nhận; hãy sửa nó để nói người đọc sẽ thấy gì thay đổi. Tối đa 500
-ký tự, bằng ngôn ngữ của note, và một bản sửa chỉ dùng một ngôn ngữ: hãy gửi mỗi ngôn ngữ bằng một
-bản sửa riêng.
+Xử lý một lần gửi không rõ kết quả tới Slack, Teams hoặc email bằng cách chạy lại sẽ gửi bản sửa
+đổi mà lần chạy đó mang theo, lần thứ hai nếu lần đầu đã đến; bản sửa đổi mới hơn sẽ đi sau trong
+một bản sửa riêng.
 
-Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action cho
-biết bản sửa đổi nó gửi và bản nó thay thế. Nó chỉ gồm các action được chọn, theo thứ tự của quy
-tắc, và ngoài ra chạy như mọi lần chạy khác: action đầu tiên không thành công sẽ chặn các action
-sau nó, một kết quả không rõ chỉ được lặp lại khi một người xác nhận, và action có audience đã
-ngừng dùng trong lúc đó bị bỏ qua với `audience_retired`. Nó không bao giờ bị bỏ qua với
-`nothing_for_audience`: một bản sửa thay thế thứ mà nơi nhận đang giữ, và bỏ qua nó sẽ để lại một
-nội dung mà note không còn nói. Một action changelog công khai thêm một bản sửa đổi vào mục; xem
-[Một mục đã sửa](#a-corrected-entry).
+**Lý do** là điều mọi bản sửa được chọn hiển thị dưới dòng "Đã sửa vào"; lần gửi đầu tiên thì không
+hiển thị. Ban đầu nó là lý do của các bản sửa đổi mà các bản sửa được chọn chưa nhận; hãy sửa nó
+để nói người đọc sẽ thấy gì thay đổi. Tối đa 500 ký tự, bằng ngôn ngữ của note, và các bản sửa của
+một lần chạy dùng một ngôn ngữ: hãy gửi mỗi ngôn ngữ bằng một bản sửa riêng. Một lần gửi đầu tiên
+bằng ngôn ngữ khác có thể đi chung lần chạy.
+
+![Biểu mẫu Gửi bản sửa của R1 cho v1.6.0: GitHub Release, Notion và Confluence được chọn sẵn, Slack, email và Microsoft Teams cũng được đánh dấu, changelog công khai và Zendesk không được đề xuất, và lý do đã viết](assets/automation/a-14-deliver-a-correction.webp)
+
+Mỗi nơi nhận nhận được gì:
+
+| Nơi nhận | Một bản sửa |
+| --- | --- |
+| Changelog công khai | Một bản sửa đổi được thêm vào mục; xem [Một mục đã sửa](#a-corrected-entry). |
+| Confluence | Một phiên bản mới của trang mà lần gửi đã ghi lại: dòng "Corrected on 13 December 2026: {lý do}" và note, với lý do cùng `releaseflow-action:{lần chạy}` làm thông điệp phiên bản, để lịch sử trang cho biết ai đã đổi nó và vì sao. Tiêu đề giữ nguyên. |
+| Notion | Nội dung của trang mà lần gửi đã tạo, được thay tại chỗ: dòng "Corrected on 13 December 2026: {lý do}" và note. Tiêu đề và vị trí của trang giữ nguyên, và lịch sử trang của Notion giữ nội dung cũ. |
+| GitHub Release | Release của tag phiên bản, được sửa tại chỗ: phần nội dung của nó trở thành dòng "Corrected on 13 December 2026: {lý do}", note, và dấu đánh dấu của lần gửi đã tạo release, để mọi bản sửa sau tìm đúng release đó. Tag, tên và tệp đính kèm của nó giữ nguyên. |
+| Slack, Microsoft Teams, email | Một tin nhắn mới: "Corrected: Release 1.4.0", dòng "Corrected on 13 December 2026: {lý do}", rồi tới note. Tiêu đề và dòng đó theo ngôn ngữ của note (tiếng Việt: "Đã sửa: Bản phát hành 1.4.0" và "Đã sửa vào ngày 13 tháng 12 năm 2026: {lý do}"), và ngày là ngày lần chạy được tạo, theo UTC. Tin nhắn không sửa hay thu hồi được, nên tin trước vẫn còn. |
+
+![Hiệu chỉnh của ReleaseFlow trên Slack: một tin mới "Corrected: Release v1.6.0" kèm lý do, rồi note cho operator với bước nâng cấp đã bổ sung](assets/automation/a-20-correction-messages.webp)
+
+Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action ghi
+"Bản sửa: bản sửa đổi 3, thay cho bản sửa đổi 1" hoặc "Lần gửi đầu tiên của bản sửa đổi 3". Nó chỉ
+gồm các action được chọn, theo thứ tự của quy tắc, và ngoài ra chạy như mọi lần chạy khác: action
+đầu tiên không thành công sẽ chặn các action sau nó, một kết quả không rõ chỉ được lặp lại khi một
+người xác nhận, và action có audience đã ngừng dùng trong lúc đó bị bỏ qua với `audience_retired`.
+Một bản sửa không bao giờ bị bỏ qua với `nothing_for_audience`: nó thay thế thứ mà nơi nhận đang
+giữ, và bỏ qua nó sẽ để lại một nội dung mà note không còn nói. Lần gửi đầu tiên thì có thể bị bỏ
+qua, như mọi lần gửi.
+
+![Lượt chạy "Bản sửa" của R1 Announce trên v1.6.0: dbvault Lead khởi chạy kèm lý do, thành công, sáu lần gửi đều ghi "Bản sửa: bản sửa đổi 2, thay cho bản sửa đổi 1"](assets/automation/a-15-correction-run.webp)
+
+### Sửa một GitHub Release {#correcting-a-github-release}
+
+Một bản sửa GitHub Release đọc release của tag phiên bản trước, và chỉ ghi đè lên phần nội dung mà
+lần gửi được sửa đã gửi
+([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+ReleaseFlow ghi lại SHA-256 của mọi phần nội dung mà một action GitHub Release gửi, để nhận ra nội
+dung đó về sau; GitHub giữ nguyên nội dung từng byte, và chỉ ký tự xuống dòng được đọc như `\n`.
+Không gì được ghi, và action thất bại, khi:
+
+- tag không có release, hoặc release đã thành bản nháp: `github_release_missing`;
+- nội dung thiếu dấu đánh dấu của lần gửi đã tạo release, nên nó là của người khác:
+  `github_release_conflict`;
+- nội dung không phải thứ lần gửi được sửa đã gửi, vì một người đã sửa nó trên GitHub:
+  `github_release_edited`. Hãy sửa release đó bằng tay trên GitHub; ReleaseFlow không bao giờ ghi
+  đè lên chỗ một người đã sửa;
+- đọc release thất bại: `github_unavailable`, hoặc `github_rejected` khi GitHub từ chối token; hoặc
+  GitHub từ chối chính việc sửa (`github_rejected`; `404` là `github_release_missing`).
+
+Một bản sửa thất bại có thể được chạy lại, và lần chạy lại bắt đầu từ bước đọc. Một lần sửa không
+ai biết kết quả, do `5xx` hoặc kết nối mất sau khi đã gửi, là không rõ, như mọi lần gửi; chạy lại
+nó kèm xác nhận gửi trùng sẽ đọc release trước, và nếu nội dung đã là thứ nó gửi thì lần sửa đã tới
+nơi, nên nó thành công mà không sửa lần hai. Sửa một release cần cùng quyền token như tạo release,
+nên token publish được release thì cũng sửa được. Một lần gửi từ trước khi ReleaseFlow ghi lại các
+mã hash này là lần gửi đầu tiên của release, và nội dung của nó được dựng lại từ note nó mang theo
+cùng dấu đánh dấu của nó.
+
+![GitHub Release v1.6.0 được sửa tại chỗ: dòng "Corrected on 24 December 2026" kèm lý do, rồi bản 2 của note với bước nâng cấp đã bổ sung; tag và tệp đính kèm giữ nguyên](assets/automation/a-17-correction-github.webp)
+
+### Sửa một trang Confluence {#correcting-a-confluence-page}
+
+Một bản sửa Confluence đọc trang mà lần gửi được sửa đã ghi lại, bằng
+`GET /wiki/api/v2/pages/{id}?body-format=storage`, và chỉ ghi phiên bản tiếp theo lên phiên bản
+mà ReleaseFlow ghi gần nhất: phiên bản 1 của trang do lần gửi đầu tiên tạo, hoặc một phiên bản có
+thông điệp nêu tên lần gửi được sửa
+([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+Nó nêu số phiên bản tiếp theo, nên Confluence từ chối bằng `409` nếu có ai lưu một phiên bản ở
+giữa. Không gì được ghi, và action thất bại, khi:
+
+- trang không còn, hoặc không ở trạng thái hiện hành (trong thùng rác, hoặc đã lưu trữ), có người
+  đã lưu một phiên bản không do ReleaseFlow ghi, hoặc Confluence trả về `409`:
+  `confluence_page_edited`. Hãy sửa trang bằng tay trong Confluence; ReleaseFlow không bao giờ ghi
+  đè lên phiên bản của một người;
+- đọc trang thất bại: `correction_read_failed`, hoặc `confluence_rejected` khi Confluence từ chối
+  token; hoặc Confluence từ chối phiên bản mới (`confluence_rejected`);
+- lần gửi được sửa không ghi lại liên kết tới trang nào: `correction_target_unknown`; hoặc ghi một
+  trang trên site khác với site của action: `correction_target_other_site`. Cả hai đều thất bại
+  trước mọi lời gọi. Lần gửi như vậy vốn không được đề xuất (`TARGET_UNKNOWN` hoặc `OTHER_SITE`):
+  phần đề xuất đọc liên kết đã ghi đúng như lần chạy đọc nó. Một lần chạy lấy cấu hình của action
+  lúc nó được tạo, nên sửa site sau đó không đổi nơi lần chạy đó ghi; lần chạy vẫn đọc lại liên kết
+  trước khi gọi bất cứ gì. Site được so sánh như một origin, nên viết lại nó bằng chữ hoa khác hay
+  thêm dấu gạch chéo cuối vẫn là cùng một site.
+
+Một bản sửa thất bại có thể được chạy lại, và lần chạy lại đọc trang lần nữa. Một phiên bản không
+ai biết kết quả là không rõ; chạy lại nó kèm xác nhận gửi trùng sẽ đọc trước, và nếu phiên bản
+hiện hành có thông điệp nêu tên lần chạy này thì lần ghi đã tới nơi, nên không gì được ghi hai lần.
+
+Một API token có phạm vi cần thêm `read:page:confluence` để sửa trang, trong khi tạo trang chỉ cần
+`write:page:confluence`. Với token kiểu cũ, tài khoản vẫn phải được phép xem và sửa trang, điều mà
+một hạn chế trên trang có thể từ chối. Bật quy tắc không kiểm tra điều nào trong số này: thiếu quyền
+làm bản sửa thất bại với `confluence_rejected`, và không gì được ghi.
+
+![Trang Confluence của DBA sau hiệu chỉnh: dòng "Corrected on 24 December 2026" kèm lý do, rồi note với câu bổ sung về cli.properties và DBVAULT_URL](assets/automation/a-18-correction-confluence.webp)
+
+### Sửa một trang Notion {#correcting-a-notion-page}
+
+Một bản sửa Notion đọc trang mà lần gửi được sửa đã tạo, bằng `GET /v1/pages/{id}`, và thay nội
+dung của nó bằng `PATCH /v1/pages/{id}/markdown` (`replace_content`) chỉ khi integration vẫn là
+người sửa trang gần nhất
+([ADR-0046, sửa đổi ngày 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+ID của trang là 32 chữ số thập lục phân ở cuối liên kết mà lần gửi đã ghi lại, chính là liên kết
+Notion trả về: `https://www.notion.so/…` với trang tạo trước khi Notion chuyển liên kết của mình
+trong năm 2026, `https://app.notion.com/p/…` từ đó về sau; cả hai đều được nhận ra. Lý do được
+escape để markdown của Notion hiển thị đúng như đã viết, và các dấu xuống dòng của nó trở thành
+dấu cách. Bản sửa được viết cho Notion-Version `2026-03-11`, phiên bản ReleaseFlow cố định. Không
+gì được ghi, và action thất bại, khi:
+
+- trang không còn hoặc không còn được chia sẻ với integration (Notion trả về `404` cho cả hai),
+  nằm trong thùng rác, hoặc đã lưu trữ, hoặc người sửa nó gần nhất không phải integration:
+  `notion_page_edited`. Hãy sửa trang bằng tay trong Notion; ReleaseFlow không bao giờ ghi đè lên
+  chỗ sửa của một người có trước lần đọc;
+- đọc trang thất bại: `correction_read_failed`, hoặc `notion_rejected` khi Notion từ chối token;
+  hoặc Notion từ chối việc thay nội dung (`notion_rejected`);
+- nội dung vượt giới hạn yêu cầu 500 KB của Notion, hoặc sẽ tạo hơn 5.000 block:
+  `notion_content_too_large`, trước mọi lời gọi;
+- lần gửi được sửa không ghi lại liên kết tới trang nào: `correction_target_unknown`, trước mọi
+  lời gọi. Lần gửi như vậy vốn không được đề xuất (`TARGET_UNKNOWN`): phần đề xuất đọc liên kết đã
+  ghi đúng như lần chạy đọc nó.
+
+Notion không có số phiên bản để nêu trong lần thay nội dung, nên khác với Confluence, không gì từ
+chối một chỗ sửa mà một người làm giữa lần đọc và lần ghi của ReleaseFlow, một khoảng chừng một
+yêu cầu; khi đó lần thay nội dung thắng, và lịch sử trang của Notion giữ nội dung của người đó. Một
+bản sửa thất bại có thể được chạy lại, và lần chạy lại đọc trang lần nữa. Một lần thay nội dung
+không ai biết kết quả (một `5xx`, mà Notion nói có thể vẫn đã lưu, hoặc kết nối mất sau khi đã gửi)
+là không rõ; chạy lại nó kèm xác nhận gửi trùng sẽ đọc trước và, khi integration vẫn là người sửa
+gần nhất, thay nội dung lần nữa. Notion không cho biết lời gọi nào đã ghi trang, nên lần thay thứ
+hai vẫn được thực hiện kể cả khi lần đầu đã tới nơi; nó ghi cùng một nội dung, và lịch sử trang
+cho thấy hai lần sửa.
+
+Sửa trang cần các quyền **Read content** và **Update content** của integration, bên cạnh **Insert
+content**, và trang vẫn phải được chia sẻ với nó. Bật quy tắc không kiểm tra các quyền này: thiếu
+quyền làm bản sửa thất bại với `notion_rejected`, và không gì được ghi.
+
+![Trang Notion của contributor được thay nội dung khi hiệu chỉnh: dòng "Corrected on 24 December 2026", rồi bản 2; Activity cho thấy integration ReleaseFlow đã sửa và tạo trang](assets/automation/a-19-correction-notion.webp)
 
 ## REST {#rest}
 
@@ -291,18 +434,23 @@ một lần chạy có từ trước khi có bản sửa đổi đã mang bản 
 
 `GET /{id}/corrections?releaseId=` trả về `{"ruleId", "releaseId", "releaseVersion", "items",
 "suggestedReason"}`. Mỗi mục là `{"ruleActionId", "position", "actionType", "audienceName",
-"language", "unavailable", "picked", "carriedRevision", "latestRevision"}`, trong đó
+"language", "kind", "unavailable", "picked", "carriedRevision", "latestRevision"}`, trong đó
+`kind` là `CORRECTION` hoặc `FIRST_DELIVERY` với một action được đề xuất và `null` nếu không, còn
 `unavailable` là `null` với một action được đề xuất, hoặc `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
-`LATER`, `UNKNOWN`, `IN_PROGRESS`, `ONLY_SKIPPED`, `NEVER_DELIVERED` hay `NOTHING_NEWER`.
+`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
+`OTHER_SITE` hay `NOTHING_NEWER`.
 `POST /{id}/corrections` trả về `202` kèm lần chạy, có `triggerType` là `CORRECTION` và `reason`
 là lý do đã nhập; request ID làm một lần lặp lại thành cùng một lần chạy, như với `execute`. Mỗi
-action của một bản sửa có `correctsRevision`, bản sửa đổi mà lần gửi nó thay thế đã mang theo, và
-`null` ở mọi lần chạy khác. `triggerType` của một quy tắc không bao giờ là `CORRECTION`.
+action của một lần chạy sửa có `kind`, `CORRECTION` hoặc `FIRST_DELIVERY`, và `null` ở mọi lần
+chạy khác; một bản sửa còn có `correctsRevision`, bản sửa đổi mà lần gửi nó thay thế đã mang theo,
+là `null` ở mọi action khác. `triggerType` của một quy tắc không bao giờ là `CORRECTION`.
 
 Lời từ chối của action changelog công khai là `public_changelog_conflict`, được ghi trên action
 chứ không trả về cho ai; xem [Changelog công khai](#public-changelog). Tương tự, một action mà
 release của nó không có release note sẵn sàng cho audience và ngôn ngữ của action sẽ thất bại với
 `release_note_missing` khi worker tới lượt nó; release vẫn được publish dù thế nào.
+Một action không kết nối được tới nơi nhận thất bại với `destination_unreachable`, và chạy lại
+lần chạy của nó không cần `confirmUnknown` ([Lần chạy](#runs)).
 Một action bị bỏ qua có trạng thái `SKIPPED`, với lý do trong `errorCode` là `audience_retired`
 hoặc `nothing_for_audience` ([Lần chạy](#runs)); bỏ qua không phải là lời từ chối và không có
 Problem Details.
@@ -359,9 +507,12 @@ ngôn ngữ dưới dạng liên kết gọi bằng chính ngôn ngữ đó, nh�
 `hreflang` và `lang`, và được đánh dấu **Đã sửa** khi mục đó có một lần sửa. Trang riêng của một
 mục ghi rõ ngôn ngữ của nó và không liệt kê các ngôn ngữ khác. Phần khung quanh một release note
 theo ngôn ngữ giao diện của người đọc, nên `<html lang>` là ngôn ngữ đó, còn bản thân release note
-mang ngôn ngữ của mục. `ETag` của một mục ghi mục đó, bản sửa đổi của nó, và ngôn ngữ giao diện
-đó, như `"{entry}-1-en"`: người đọc đổi ngôn ngữ sẽ nhận trang bằng ngôn ngữ mới, chứ không phải
-`304` cho ngôn ngữ cũ.
+mang ngôn ngữ của mục. `ETag` của một mục ghi mục đó, bản sửa đổi của nó, ngôn ngữ giao diện đó,
+và bản build phục vụ nó, như `"{entry}-1-en-9ce1462536ce"`: người đọc đổi ngôn ngữ sẽ nhận trang
+bằng ngôn ngữ mới, chứ không phải `304` cho ngôn ngữ cũ, và sau mỗi lần triển khai mọi người đọc
+nhận lại trang một lần, vì template hay stylesheet của nó có thể đã đổi. Bản build là một mã băm
+ngắn của phiên bản và commit của ReleaseFlow, nên tag không cho biết một bản triển khai chạy phiên
+bản nào.
 
 ![Changelog công khai bằng tiếng Việt, mới nhất trước: mỗi release một thẻ với liên kết English và Tiếng Việt](assets/automation/a-9-public-changelog.webp)
 
@@ -395,7 +546,8 @@ bản sửa đổi 1 là mục đúng như lúc được publish. Xem [Gửi m�
   như *Đã sửa vào ngày 15 tháng 11 năm 2026: {lý do}* hoặc *Corrected on 15 November 2026:
   {reason}*, ghi ngày theo UTC như ngày publish. Bên dưới release note, **Các bản sửa đổi trước**
   liên kết tới từng bản mà nó đã thay thế. Trang được cache dạng `public, max-age=300`, nên một
-  lần sửa đến với người đọc trong vòng năm phút, kèm `ETag` là `"{entry}-{revision}-{language}"`.
+  lần sửa đến với người đọc trong vòng năm phút, kèm `ETag` là
+  `"{entry}-{revision}-{language}-{build}"`.
 - **Một bản sửa đổi trước** trả lời tại `…/releases/{entry}/revisions/{n}` với mọi `n` nhỏ hơn bản
   mới nhất. Nó cho biết bản sửa đổi nào đã thay thế nó và vào lúc nào, không bao giờ cho biết bản
   nào là mới nhất lúc này, nên nó không bao giờ thay đổi: `public, max-age=86400, immutable`. Nó
@@ -411,3 +563,5 @@ bản sửa đổi 1 là mục đúng như lúc được publish. Xem [Gửi m�
 - **Lý do là văn bản của một người**, và được hiển thị dưới dạng văn bản: được escape trên trang,
   và được escape một lần vào HTML của phần mô tả, rồi feed mã hoá HTML đó như mọi phần mô tả khác.
 - **Không trang nào nêu tên người** đã yêu cầu lần sửa.
+
+![Một entry changelog công khai đã sửa: dòng "Đã sửa vào…" kèm lý do của lần chạy, phía trên bản sửa đổi 3 ("dbvault-cli", "Endpoint"), và liên kết tới bản sửa đổi 1 như lúc publish](assets/automation/a-16-corrected-entry.webp)

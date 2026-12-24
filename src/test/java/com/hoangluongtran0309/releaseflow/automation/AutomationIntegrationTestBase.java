@@ -4,6 +4,7 @@ import com.hoangluongtran0309.releaseflow.account.RegistrationRequest;
 import com.hoangluongtran0309.releaseflow.account.RegistrationResult;
 import com.hoangluongtran0309.releaseflow.account.RegistrationService;
 import com.hoangluongtran0309.releaseflow.support.ConfluenceStub;
+import com.hoangluongtran0309.releaseflow.support.DeadEnds;
 import com.hoangluongtran0309.releaseflow.support.GitHubStub;
 import com.hoangluongtran0309.releaseflow.support.NotionStub;
 import com.hoangluongtran0309.releaseflow.support.TeamsStub;
@@ -88,7 +89,9 @@ public abstract class AutomationIntegrationTestBase extends PostgreSqlIntegratio
         registry.add("releaseflow.automation.timeout", () -> "PT2S");
         // The deployment's allowlist is the only thing a webhook URL is measured against,
         // so a test names its own stub rather than pretending to be Slack.
-        registry.add("releaseflow.automation.slack.allowed-hosts", SLACK::baseUrl);
+        // A host that never resolves is allowed too, so a delivery can be sent nowhere.
+        registry.add("releaseflow.automation.slack.allowed-hosts",
+                () -> SLACK.baseUrl() + ",http://" + DeadEnds.UNRESOLVABLE_HOST);
         registry.add("spring.mail.host", () -> "localhost");
         registry.add("spring.mail.port", SMTP::port);
         registry.add("releaseflow.automation.email.from", () -> SENDER);
@@ -124,7 +127,7 @@ public abstract class AutomationIntegrationTestBase extends PostgreSqlIntegratio
         TEAMS.reset();
         ZENDESK.reset();
         // Published releases reject DELETE by design; TRUNCATE bypasses row triggers.
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules,"
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, automation_publish_jobs, automation_rule_actions, automation_rules,"
                 + " translation_jobs, release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM automation_rule_actions");
         jdbcTemplate.update("DELETE FROM automation_rules");

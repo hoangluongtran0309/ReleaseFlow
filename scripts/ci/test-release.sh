@@ -153,6 +153,16 @@ grep -qxF "[1.0.0]: ${URL}/releases/tag/v1.0.0" <<< "${release_changelog}" \
 grep -q -- "pr create --base main --head release/1.0.0" "${work}/gh.log" || fail "start opens the pull request"
 pass "start branches, dates the entry, commits, pushes, and opens the pull request"
 
+gh_calls="$(wc -l < "${work}/gh.log")"
+output="$(scripts/release.sh rc 1.0.0 --dry-run)"
+grep -qF "(dry run) git push" <<<"${output}" || fail "an rc dry run prints the push"
+grep -qF "(dry run) Nothing was tagged or pushed" <<<"${output}" || fail "an rc dry run says it pushed nothing"
+! grep -qF "now publishes" <<<"${output}" || fail "an rc dry run says the tag is publishing"
+[ -z "$(git tag --list 'v1.0.0-rc.*')" ] || fail "an rc dry run tags"
+[ -z "$(git ls-remote --tags origin 'v1.0.0-rc.*')" ] || fail "an rc dry run pushes a tag"
+[ "$(wc -l < "${work}/gh.log")" = "${gh_calls}" ] || fail "an rc dry run calls gh"
+pass "rc --dry-run says it tagged and pushed nothing, and does neither"
+
 scripts/release.sh rc 1.0.0 >/dev/null
 scripts/release.sh rc 1.0.0 >/dev/null
 [ "$(git ls-remote --tags origin 'v1.0.0-rc.*' | grep -vc '\^{}')" = 2 ] || fail "rc pushes numbered candidates"
@@ -169,6 +179,20 @@ pass "finish refuses a release that is not on main yet"
 git switch --quiet main
 git merge --quiet --no-ff --no-edit origin/release/1.0.0
 git push --quiet origin main
+
+gh_calls="$(wc -l < "${work}/gh.log")"
+output="$(scripts/release.sh finish 1.0.0 --dry-run)"
+grep -qF "(dry run) git push" <<<"${output}" || fail "a finish dry run prints the push"
+grep -qF "(dry run) Nothing was tagged, pushed, or opened" <<<"${output}" \
+  || fail "a finish dry run says it pushed nothing"
+! grep -qF "is pushed" <<<"${output}" || fail "a finish dry run says the tag is pushed"
+! git rev-parse --quiet --verify refs/tags/v1.0.0 >/dev/null || fail "a finish dry run tags"
+[ -z "$(git ls-remote --tags origin v1.0.0)" ] || fail "a finish dry run pushes the tag"
+[ "$(git symbolic-ref --short HEAD)" = main ] || fail "a finish dry run switches branch"
+! git rev-parse --quiet --verify refs/heads/chore/back-merge-1.0.0 >/dev/null \
+  || fail "a finish dry run creates the back-merge branch"
+[ "$(wc -l < "${work}/gh.log")" = "${gh_calls}" ] || fail "a finish dry run calls gh"
+pass "finish --dry-run says it tagged, pushed, and opened nothing, and does none of it"
 
 scripts/release.sh finish 1.0.0 >/dev/null
 [ "$(git ls-remote origin 'refs/tags/v1.0.0^{}' | cut -f1)" = "$(git rev-parse origin/main)" ] \

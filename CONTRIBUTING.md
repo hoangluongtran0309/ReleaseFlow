@@ -131,6 +131,15 @@ application already running with `RELEASEFLOW_E2E_BASE_URL`, whose settings are 
 own: start it without an AI provider, and with `tests/e2e/compose.yaml` as well. A new or
 changed page keeps it green.
 
+A spec reaches the stack's database only for a state no page or endpoint can make, such as
+a review history entry only a migration writes, and only through `runSql` in
+`tests/e2e/support.js`, which runs `psql` in the `db` container of the stack under test, signed
+in with the container's own variables. The stack is named, never guessed: `npm run e2e`'s own
+project, `releaseflow`, or, with `RELEASEFLOW_E2E_BASE_URL`, the project
+`RELEASEFLOW_E2E_COMPOSE_PROJECT` names (`rfe2e` for an isolated stack). It refuses the lab's
+project, `rflab`, outright, and any project whose `app` container does not publish the address
+the suite is testing.
+
 DeepL is on in the suite's stack, and only ever reaches the stand-in. `tests/e2e/compose.yaml`
 sets `RELEASEFLOW_TRANSLATION_PROVIDER=deepl`, `RELEASEFLOW_DEEPL_API_KEY` to a key DeepL never
 issued, and `RELEASEFLOW_DEEPL_BASE_URL` to the stand-in, as written values that neither `.env`
@@ -280,10 +289,15 @@ Merges into `main` represent a reviewed release decision.
 | `Container` | push to `develop` and `main`, and pull request to `develop`, `main`, `release/**`, and `hotfix/**` | Image build, Trivy high/critical scan, Compose smoke test, the management port proven private, all four metric families reaching Prometheus, the Grafana dashboard provisioned, and the quickstart bundle run against the image |
 | `Docs` | push to `main`, and pull request to `develop`, `main`, `release/**`, and `hotfix/**` | The documentation site's dependency audit (`scripts/ci/audit-npm.sh website`), a build in both languages that fails on any broken link, and, from `main` only, publication to GitHub Pages |
 | `Release` | a `v<version>` tag | See [Releasing](#releasing) |
+| `Cache Cleanup` | a pull request closed | Deletes the caches saved under the pull request's merge ref, which no other branch can restore, so they do not push `main`'s out of the repository's 10 GB; a fork's pull request, and one Dependabot closes itself, are left to age out |
 
 Dependabot proposes weekly updates to `develop`, except a new major version of the Java
-runtime image or of PostgreSQL, which is a decision of its own. The pinned tools in `scripts/ci/`
-verify their checksums, so the scans can be reproduced locally, for example:
+runtime image or of PostgreSQL, which is a decision of its own, and the Maven wrapper's Maven
+and the wrapper itself, which are changed by hand as below: updating them, Dependabot runs the
+wrapper plugin, which can write the `bin` type with its `maven-wrapper.jar` and rewrites
+`mvnw.cmd`. CI's Maven verification fails on a committed `maven-wrapper.jar` or a wrapper that
+is not the script-only type. The pinned tools in `scripts/ci/` verify their checksums, so the
+scans can be reproduced locally, for example:
 
 ```bash
 ./scripts/ci/install-gitleaks.sh "$HOME/.local/bin"
@@ -309,42 +323,64 @@ them weekly).
   with a comment naming the CVE, and add the property to
   `scripts/ci/check-version-overrides.sh`, which fails CI once the parent catches
   up so the override is removed.
-- The Maven wrapper is the `bin` type: `mvnw` downloads `maven-wrapper.jar`
-  (never committed) and checks it against `wrapperSha256Sum`, and the jar
-  downloads Maven and checks it against `distributionSha256Sum`. Changing either
-  version in `.mvn/wrapper/maven-wrapper.properties` means changing its checksum
-  to the SHA-256 of the new file, checked against the checksum Maven Central
-  publishes beside it. (The script-only wrapper cannot do this: without `unzip`,
-  as in the Docker build, it switches to the `.tar.gz`, which no single checksum
-  matches.) `mvnw` tries the jar's download once, so the workflows that run it keep
-  the jar in an Actions cache keyed on `wrapperSha256Sum`; a restored jar is still
-  checked before it runs. A run that cannot read that cache downloads the jar, so
-  `scripts/ci/maven-wrapper-ready.sh` starts the wrapper up to five times before the
-  first Maven step, pausing 10, 20, 40, and 60 s between attempts so a short Maven
-  Central outage is outlasted, and the Dockerfile's build stage does the same before
-  resolving dependencies (#128). Each retry runs with `MVNW_VERBOSE=true`, for that
-  command only, so the log shows the download and why it failed. CI's browser suite
+- The Maven wrapper is the script-only type
+  ([ADR-0007](docs/adr/0007-ci-and-container-supply-chain.md#amendment-2026-12-19-the-script-only-wrapper)):
+  there is no `maven-wrapper.jar`, and `mvnw` downloads the Maven distribution itself
+  and checks it against `distributionSha256Sum`, as `mvnw.cmd` does on Windows. Changing
+  Maven's version means changing `distributionUrl` and `distributionSha256Sum` in
+  `.mvn/wrapper/maven-wrapper.properties` together, the checksum checked against the one
+  Maven Central publishes beside the `.zip`. Changing the wrapper's own version means
+  regenerating `mvnw` and `mvnw.cmd` with
+  `./mvnw wrapper:wrapper -Dtype=only-script -Dmaven=<the same Maven version>` and keeping
+  the properties as they were. `mvnw` needs `unzip`: without it, it fetches the `.tar.gz`,
+  which `distributionSha256Sum` does not match, and refuses it with "your Maven
+  distribution might be compromised", though nothing was tampered with. Install `unzip`,
+  or run `./scripts/install-maven.sh` once: it fetches the `.zip`, checks it, and installs
+  it where `mvnw` looks, and `mvnw` then only runs it. `mvnw` tries its download once, so
+  CI, CodeQL, the release, and the Dockerfile's build stage run `scripts/install-maven.sh`
+  before Maven: its curl retries a `429` or a `5xx`, waits Maven Central's `Retry-After`
+  when it sends one and otherwise doubles its pause from 1 s, and starts no retry after
+  15 minutes (#128, #188). CI's browser suite
   and the Container job build the image with Docker Buildx and GitHub's layer cache
   (scope `releaseflow-image`, shared by both), so the build stage reaches Maven Central
-  only when the POM or the wrapper changes or the cache is evicted; the suite then
-  starts the stack with `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright
-  run Compose with `--no-build`. A release builds its image without that cache, with
-  the retry.
-- "Failed to validate Maven wrapper SHA-256, your Maven wrapper might be compromised"
-  after a fresh checkout almost always means the download failed: `mvnw` deletes a
-  failed download and then checks a file that is no longer there. Run `./mvnw --version`
-  again. If `.mvn/wrapper/maven-wrapper.jar` exists and `sha256sum` of it still differs
-  from `wrapperSha256Sum`, that is a real mismatch: delete the jar and compare a fresh
-  download with the checksum Maven Central publishes before trusting either.
+  only when the POM or the wrapper changes or the cache is evicted. That layer is filled by
+  the build's own `package` lifecycle on the POM alone, never by `dependency:go-offline`,
+  which sometimes stores a different version than the build uses (#188), and it installs
+  Node too; the package step then runs `--offline`, so an artifact the layer lacks fails
+  the build instead of reaching Maven Central. The suite then starts the stack with
+  `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright run Compose with
+  `--no-build`. A release builds its image without that cache, but passes the local
+  repository its own verify filled as the build stage's `maven-seed` context, so it fetches
+  the repository from Maven Central once, not twice. CI's Maven verification keeps its local
+  repository under keys of its own. It first runs the whole lifecycle with one plain JUnit
+  test, `PublicChangelogBuildTest`, which resolves every plugin and dependency `verify` uses,
+  surefire's JUnit provider included (selecting no test resolves no provider), and saves that
+  complete repository at once under `maven-verify-`, so a test that fails later still leaves
+  it to the next run. A resolution that fails saves what it fetched under
+  `maven-verify-partial-`, without the `.lastUpdated` records of its failed downloads, which
+  would stop Maven from trying them again; a re-run of the same POM starts from it, and a
+  changed POM from the newest complete repository. The release does the same under
+  `maven-release-`, and also starts from `main`'s `maven-verify-` entries, never from
+  setup-java's key, which CodeQL shares and saves without the test providers.
+  `.mvn/maven.config` makes every Maven run (CI, the image's build stage, a release, and a
+  local build) retry a `429`, `502`, `503`, or `504` up to six times, waiting the server's
+  `Retry-After` or else 10 s more each time: up to 210 s for one file before the build fails.
+- "Failed to validate Maven distribution SHA-256, your Maven distribution might be
+  compromised" almost always means `unzip` is missing, as above. Run
+  `./scripts/install-maven.sh`: it checks the `.zip` itself and says plainly when the file
+  does not match. If it does, compare a fresh download with the checksum Maven Central
+  publishes before trusting either.
 
 `maven-enforcer-plugin` runs these rules at the start of every build, so
 `./mvnw verify` reports a violation before anything compiles.
 
 The documentation site's npm dependencies are exact in `website/package.json` too. A
 transitive advisory that a release fixes is pinned to that release through `overrides`,
-removed once Docusaurus requires the fix itself. One that no release fixes is listed, with
-the reason it cannot reach a static site, in `scripts/ci/audit-npm.sh` for `website` and in
-the Dependency Review workflow's `allow-ghsas`; the script fails once npm stops reporting it.
+removed once Docusaurus requires the fix itself. One that no release fixes, as the rule at the
+top of `scripts/ci/audit-npm.sh` defines that (a fix no package bringing it in accepts, after
+an override to it failed, counts as none), is listed with the reason it cannot reach a static
+site, in that script for `website` and in the Dependency Review workflow's `allow-ghsas`; the
+script fails once npm stops reporting it.
 The application's own npm dependencies, which build its CSS, are audited by the same script
 for `.`, with the same rule: an exception names its directory and the reason it never reaches
 the JAR or the image.

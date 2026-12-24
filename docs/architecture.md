@@ -214,6 +214,16 @@ changes
   linked_context_status (NOT_SUPPORTED | NOT_CONFIGURED | NOT_FOUND | PARTIAL | UNAVAILABLE | COLLECTED; null before V21)
   linked_issues (jsonb array; only when the lookup got as far as PARTIAL, UNAVAILABLE, or COLLECTED)
 
+change_reviews (V45, only ever inserted; ADR-0048)
+  id (UUID PK); (change_id, organization_id, project_id) FK -> changes, no ON DELETE action
+  reviewer_id (composite FK with organization_id -> app_users, no ON DELETE action), reviewer_name, reviewed_at
+  origin (INBOX | RELEASE_DECISION | RELEASE_FOLD | RECORDED_BEFORE_HISTORY)
+  release_id, release_version (no FK; only for RELEASE_DECISION and RELEASE_FOLD)
+  decision (APPROVE | EDIT) and note (only for RELEASE_DECISION)
+  folded_change_id ((folded_change_id, organization_id, project_id) FK -> changes; only for RELEASE_FOLD)
+  category, category_display_name, category_group (snapshot), breaking, security
+  corrected (null only for RECORDED_BEFORE_HISTORY); index (change_id, reviewed_at DESC)
+
 change_processing_jobs (V10)
   id (UUID PK); change_id unique, composite FK -> changes
   status (PENDING | ENRICHING | CLASSIFYING | FALLBACK_REQUIRED | COMPLETED)
@@ -370,6 +380,8 @@ release_audience_notes (written while APPROVED, immutable once PUBLISHED)
   glossary_status (NONE | PENDING | APPLIED | NOT_APPLIED, V33), glossary_reason (exactly when NOT_APPLIED)
   glossary_texts, glossary_texts_without (V44: the texts behind the note and those without the glossary;
     both or neither, only with APPLIED or NOT_APPLIED, 0 without when APPLIED; null when not counted)
+  foreign_words (V47, text[]: words its translations may have left in another language; null when
+    not checked, and always null once a person edited the note)
   created_at, updated_at
 
 release_note_revisions (V40, only ever inserted; revision 1 is the release_audience_notes row)
@@ -379,6 +391,7 @@ release_note_revisions (V40, only ever inserted; revision 1 is the release_audie
   author_id (composite FK -> app_users), author_name (the name they had then)
   glossary_status (NONE | APPLIED | NOT_APPLIED; NONE when MANUAL), glossary_reason, created_at
   glossary_texts, glossary_texts_without (V44, as on the note)
+  foreign_words (V47, as on the note; null when MANUAL)
 
 release_notes (legacy, immutable; releases published before V13)
   release_id (PK; composite FK with organization_id, project_id -> releases)
@@ -419,6 +432,7 @@ automation_action_runs (V22)
   corrects_action_run_id (V41; the delivery a correction replaces, same Organization, never itself)
   status (as runs, plus SKIPPED since V39), external_reference
   error_code (exactly when FAILED, UNKNOWN, or SKIPPED)
+  sent_body_sha256 (V46; lowercase hex SHA-256 of the body a GITHUB_RELEASE action run last sent, only for that type)
   attempts, claimed_at, started_at, completed_at
 
 automation_publish_jobs (V22, the publication outbox)
@@ -732,6 +746,14 @@ short transaction that first checks the claim is still its own. Retries are boun
 | `AutomationWorker` | second | `automation_publish_jobs`, `automation_action_runs` | Turn publications into runs, then deliver one action at a time |
 | `AutomationTriggerWorker` | `RELEASEFLOW_AUTOMATION_TRIGGER_DELAY` (15 s) | `automation_rules`, `automation_runs` | Book runs for due schedules and reminders; it never calls a provider |
 
+Each worker drains its due work before it sleeps, on a scheduling thread of its own:
+`spring.task.scheduling.pool.size` is at least the number of `@Scheduled` methods, the
+seven workers above plus `SignatureFailureRecorder` and the Linear refusal-log sweep, and
+`SchedulingIntegrationTest` keeps it so. One worker waiting on a slow call therefore never
+holds up another. Spring never overlaps a fixed-delay method with itself, so each worker
+still takes its own jobs one at a time. A worker's stale recovery runs on its own thread,
+so it recovers a claim whose worker stopped, never one a live thread still holds.
+
 ## Change processing
 
 `ChangeProcessingWorker` runs every second on the scheduler and drains due
@@ -979,7 +1001,14 @@ narrative is left out without failing the answer, an unknown relevance reads as
 `full`, a headline over 20 words or several lines is dropped, `Limitations`
 drops a headline, or a sentence of a body, that remarks on the input, and a
 plain string is a full body. A narrative that says no more than having none
-(`AudienceNarrative.saysNothing`: full, with neither headline nor body) is left out. Every provider refuses to run inside a transaction
+(`AudienceNarrative.saysNothing`: full, with neither headline nor body) is left out.
+`NarrativeFiller` then leaves out a body's closing sentence when it is the body's last but not
+its only one and only says nothing needs doing, unless it says "manual", "immediate", or "at
+this stage" or the change is breaking or has a migration kind other than `none`; the sentence is
+stored beside the narrative as `leftOut` (in the same JSONB, omitted when null), shown on the
+change page and in the API, and never read by `ReleaseNoteWriter`, DeepL, or the AI. `Change`
+applies it when the AI classifies a change and when it adds missing narratives (ADR-0035, amended
+2026-12-23). Every provider refuses to run inside a transaction
 and turns timeouts, HTTP errors, refusals, truncation, and invalid JSON into a
 fixed message that never contains a key or a response body. See
 [ADR-0009](adr/0009-automatic-ai-classification.md), which supersedes
@@ -1173,7 +1202,34 @@ the reviewer submitted them, sets `needs_review = false`, and records
 submits explicit values rather than approving whatever is current, a stale
 page cannot confirm a classification it did not show. Any change may be
 reviewed, including one already settled by rules or by an earlier review; the
-latest review is kept.
+change names the latest review.
+
+Every review is also a row of the change's history (ADR-0048). The service locks the
+change before it reads the clock, so two reviews of one change are ordered in time, and
+writes one `change_reviews` row in the same transaction: who, when, where from, the
+category and flags it recorded, and whether it corrected or confirmed the classification.
+Its caller names where the review came from: `ReviewOrigin.inbox()` for the Change Inbox
+and its API, `releaseDecision` with the release, its version, the action, and the note,
+and `releaseFold` with the folded tracker change. `Change.review` is the only write to the
+three review columns. A fold locks its code change and tracker change in ascending ID after
+the release, so every path that locks more than one change takes them in the same order.
+
+Flyway `V45` creates `change_reviews` and copies every change reviewed before it as one
+`RECORDED_BEFORE_HISTORY` row: the change as it stood then, under its latest review, with no
+origin guessed. `change_reviews_append_only` refuses every update and delete, a cascade's
+included; its foreign keys have no `ON DELETE` action, so a delete of a change or a member
+with history fails rather than dropping it. `changes_review_in_history`, a deferred
+constraint trigger, refuses a commit in which a change's `reviewed_at` or `reviewed_by` took
+a new value without the matching row; its `WHEN` clause leaves any other update one
+comparison. `ChangeReviewHistory` reads the reviews of a page's or a response's changes in
+one query, for the Change Inbox, its list API, the release page, and a release's `GET`; a
+write's answer leaves `reviews` out.
+
+The Review tab shows each change's narratives beside its evidence (#111, part a) from the
+`ChangeView` the page already holds: `ReleaseView.narrativeRows` gives one
+`ReleaseNarrativeRow` per active audience, with the relevance and inclusion that
+`ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query and
+no API field, and every value is escaped text.
 
 Confirming unchanged values keeps the classification source (`RULES` or `AI`).
 Changing any value sets it to `HUMAN`. A reviewer may clear a breaking or security
@@ -1255,7 +1311,8 @@ change removes it from the release, and the cascade removes its decision.
 Approval records the approver and time and requires a decision on every
 change, so no approved release contains a change that still needs review.
 Returning to draft deletes the decisions, the approval, and the notes; the
-reviews and summaries on the changes stay. Discarding deletes the release, and the cascade makes its changes
+reviews and summaries on the changes stay, and so does every review the decisions recorded
+in `change_reviews`, with the release's ID and version as text. Discarding deletes the release, and the cascade makes its changes
 available again.
 
 Flyway `V12` enforces the lifecycle in PostgreSQL too. Rows are added to
@@ -1571,6 +1628,30 @@ the hash of the preview a person read, rendered again inside the release's lock.
 `ReleaseAccess.hasNothingFor` treats a note whose latest revision is `MANUAL` as a person's,
 so it is delivered as written.
 
+Translating again (`ReleaseService.translateAgain`, ADR-0046 amended 2026-12-13) renders the
+same way, after refusing, in order, a retired audience, a note a person wrote, a language the
+Organization no longer writes (`409 release_note_language_not_written`), and a deployment
+without a translation provider (`409 release_note_translation_unavailable`).
+`ReleaseNoteWriter.localizeCurrent` asks `TranslationService.current` for each subject's texts
+that the note uses, under today's Project context and the pair's current glossary version: the
+job for exactly those texts when it succeeded, otherwise the cache, read under none as well only
+while the pair's sync of that version failed or is unsupported, each answer repaired with
+`SourceForms`. Each subject reports where its job stands and what translating again would send:
+`textsToSend` when it has no job, `textsToRetry` when its job failed, nothing while one waits.
+Their union, in code points, is the preview's `characters`. `requestTranslation` locks the
+release, refuses a count that has grown (`409 release_note_translation_grown`), and has
+`TranslationService.translateAgain` retry a failed job or ensure one for each subject with a
+missing text, carrying only this note's texts; the worker sends them after commit and caches the
+answers raw under today's key. `onTranslationFinished` ignores a published release, so nothing
+writes the note; a `TRANSLATED` revision is saved only with the preview's hash, translated again
+inside the release's lock with no text missing, and claims the glossary as its answers used it.
+Its locks come in one order: the release row, then the job rows it inserts or restarts (an insert
+takes a key share of its change or release row, below the release as ADR-0048 orders them), then
+the pair's `glossary_syncs` row. It never locks the Organization row, a rule, or `app_users`; a
+worker's claim skips locked rows rather than wait, and `onTranslationFinished` locks the release
+row before anything else and does nothing more for a published release, so no cycle forms with the
+member paths or ADR-0048's order.
+
 ## Security changes and release-wide note structure
 
 ADR-0037 adds a security flag beside breaking and a footer per audience; see
@@ -1674,7 +1755,11 @@ ADR-0015 writes a note per audience and **release note language**; see
   target language and audience from `templateFor`; `ReleaseService` listens to
   `TranslationFinished` in the worker's transaction and renders the automatic
   notes of the approved release that holds the change, or whose summary it was, in
-  that language again. Editing a
+  that language again. It locks the release row first and reads its status there, as
+  every person's path on the release does, because rendering may record jobs (a key
+  share of the release or change row) and want the pair's `glossary_syncs` row: taken
+  the other way round, a person holding the release and waiting for the sync row and a
+  worker holding the sync row and waiting for the release deadlock. Editing a
   summary renders every automatic note again, which queues the new text.
   `retryTranslations` restarts the failed jobs of an approved release's current
   texts. Editing a note by hand makes it `READY`.
@@ -1705,8 +1790,14 @@ ADR-0015 writes a note per audience and **release note language**; see
   spans, URLs, paths, and capitalized identifiers; an answer that fails with the glossary
   is translated again without it in the same attempt
   (`glossary_answer_untranslated`), and one that fails without it fails the job with
-  `untranslated` and is never cached. `TranslationJob.succeed` then passes each text of
-  its output, from DeepL or the cache, through `SourceForms.restore` (ADR-0040): a
+  `untranslated` and is never cached. `ForeignWords` reads words the same way, through the
+  shared `VerbatimText`, when a note is written: a word of a Vietnamese answer that is Latin, no
+  Vietnamese syllable in NFC without its tone, and neither begun by a word of its source text nor
+  a glossary term goes into the note's `foreign_words`, for the texts the note uses and its content
+  still holds (ADR-0036, amended 2026-12-22); a word ending in a consonant and "y" is begun by its
+  "ies" form too. It reads stored answers only, and only the release page (the revision each note
+  shows, once published), a correction's preview, and the authenticated API show it.
+  `TranslationJob.succeed` then passes each text of its output, from DeepL or the cache, through `SourceForms.restore` (ADR-0040): a
   placeholder or lowercase hyphenated identifier of the source that the translation has in
   another letter case alone, and matches unambiguously, gets the source's form back. Code
   spans are restored first: a span of the answer whose text the source writes is kept, the
@@ -1815,18 +1906,91 @@ is the run already there.
 ### Corrections
 
 `AutomationCorrectionService` is the only place a `CORRECTION` run is made (ADR-0046, part 5,
-amended 2026-11-21); no rule is written with the trigger (`TriggerType.isRuleTrigger`). For a
-rule and a published release it builds a `CorrectionOffer`: each rule action, offered when its
-last successful delivery for the release carried an older revision than the note's latest, or
-with the first `CorrectionOffer.Unavailable` reason that holds, type first. It reads each
-action's history with `findAllForRuleActionsAndRelease`. Starting one takes an administrator,
-a request ID, the picked actions of one language, and a reason (V41's `automation_runs.reason`);
-`AutomationRunFactory.createCorrection` writes only the picked actions, each with
-`corrects_action_run_id`, the delivery it replaces. The worker never asks
-`hasNothingFor` of a correction, and passes `ActionCommand.Correction` (that delivery, the
-audience's name as it delivered it, the revision, the reason) to the executor. Slice A
-corrects the public changelog alone; any other action in a correction fails as
-`correction_not_supported`, which nothing can offer.
+amended 2026-11-21 and 2026-12-13); no rule is written with the trigger
+(`TriggerType.isRuleTrigger`). For a rule and a published release it builds a
+`CorrectionOffer`: each rule action, offered as a correction when its last successful delivery
+for the release carried an older revision than the note's latest, as a first delivery
+(`DeliveryKind.FIRST_DELIVERY`) when every run of it for the release was skipped and
+`ReleaseAccess.hasNothingFor` would not skip it again, or with the first
+`CorrectionOffer.Unavailable` reason that holds, in the amendment's order. It reads each
+action's history with `findAllForRuleActionsAndRelease`. Starting one takes an administrator, a
+request ID, the picked actions, of one language among the corrections, and a reason (V41's
+`automation_runs.reason`); `AutomationRunFactory.createCorrection` writes only the picked
+actions, a correction with `corrects_action_run_id`, the delivery it replaces, and a first
+delivery with none, so the kind is fixed when the run is created. The worker asks `hasNothingFor`
+of every delivery but a correction, and passes a correction `ActionCommand.Correction` (that
+delivery, the audience's name as it delivered it, the revision, the reason, and the run's
+creation time) to the executor; a first delivery goes as any delivery. The public changelog
+appends a revision; Slack, Microsoft Teams, and email send one new message that starts with
+`changelog.CorrectionLine`'s subject and line, in the note's language. Every destination but
+Zendesk takes a correction (`AutomationCorrectionService.CORRECTABLE`); the offer gives Zendesk
+`NOT_SUPPORTED`, and a run that names it anyway fails as `correction_not_supported` without a
+call.
+
+A GitHub Release correction is edited in place (ADR-0046, amended 2026-12-13, parts 1 and 2).
+The worker adds to the `Correction`, from the rows it claimed under, the first delivery of the
+chain the corrected delivery ends (following `corrects_action_run_id` until it is null), the note
+and `sent_body_sha256` of the corrected delivery, and the action run's own `sent_body_sha256`
+from an earlier attempt. `GitHubReleaseActionExecutor` reads `GET …/releases/tags/{tag}`, now
+with the release's `id` and `draft`, and decides in order: no release or a draft is
+`github_release_missing`; the body this action run sent means its write landed (`SUCCEEDED`, no
+call); a body without the first delivery's marker is `github_release_conflict`; a body whose
+SHA-256, with `\r\n` read as `\n`, is not the corrected delivery's is `github_release_edited`. A
+delivery that recorded no hash was a first delivery from before V46, and its body is rebuilt as
+its note, a blank line, and its marker. Only then does it send `PATCH …/releases/{id}` with the
+body alone: the escaped correction line, the note, and the first delivery's marker. Every write a
+GitHub Release action run makes, a first delivery's create included, returns the SHA-256 of what
+it sent in `ActionResult.sentBodySha256`, and `finish` records it with the outcome, unless the
+write provably never left; a retry never clears it.
+
+A Confluence correction writes a new version of a page (ADR-0046, amended 2026-12-13, parts 1
+and 2). The `Correction` also carries the corrected delivery's `external_reference`, which
+`ConfluencePageLink` reads for both the offer and the run, so whatever is offered the run can
+find: a page link on the action's own site gives the page ID at its end; no link, or one that
+names no page, is `TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run; a
+page on another site than the action's is `OTHER_SITE` and `correction_target_other_site`. Both
+are seventh and eighth in the amendment's order, and the run fails either before any call. The
+action's site is compared as the origin `ConfluenceSite.validated` gives, against the link's
+scheme and lower-cased host, so a site written again in another case or with a trailing slash
+stays the same site. The run reads the site from the configuration it took when it was created,
+the moment the offer was checked, so the run's check only meets a row changed since. It reads `GET /wiki/api/v2/pages/{id}?body-format=storage` and decides in
+order: a `404` or a page that is not `current` is `confluence_page_edited`; a version message
+naming this action run (`releaseflow-action:{id}`) means its write landed (`SUCCEEDED`, no
+call); otherwise it writes only when the corrected delivery is the chain's first and the page is
+at version 1, or the version message names the corrected delivery, and anything else is
+`confluence_page_edited`. Any other failure of the read is `correction_read_failed`, or
+`confluence_rejected` for a `401` or `403`. It then sends `PUT /wiki/api/v2/pages/{id}` with the
+title as read, the escaped correction line and the note in storage format, and `version.number`
+one above the current with the reason and its marker as the message; Confluence's `409` is
+`confluence_page_edited`, another `4xx` `confluence_rejected`, and a `5xx` or a connection lost
+after sending is unknown. Nothing is counted and no version is stored.
+
+A Notion correction replaces the content of a page in place (ADR-0046, amended 2026-12-13, parts
+1 and 2). `NotionPageLink` reads the corrected delivery's `external_reference` for both the offer
+and the run: the page ID is the 32 hexadecimal digits that end the link's last segment, after a
+hyphen or on their own, which covers the `www.notion.so` links Notion gave before it moved them in
+2026 and the `app.notion.com/p/` links it gives since; the host is never called, since every call
+goes to the deployment's Notion address, so it is not checked. A link with no ID is
+`TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run, before any call.
+`NotionActionExecutor` builds the content first, the correction line escaped for Notion's
+enhanced markdown (a backslash before each of ``\ * ~ ` $ [ ] < > { } | ^`` and before `_`, which
+Notion does not list but shows as written once escaped, line breaks as one space) and the note,
+and refuses it as `notion_content_too_large` before any call when the request body is over
+Notion's 500 KB or the content counts more than 5,000 blocks (`blocks`: every
+non-blank line outside a fenced block, and one per fenced block, which never counts too few).
+It reads `GET /v1/pages/{id}`: a `404` (gone, or no longer shared with the integration), a page
+`in_trash` or `is_archived`, or a `last_edited_by.id` other than `created_by.id` is
+`notion_page_edited`; a `401` or `403` is `notion_rejected`; any other failure of the read, or a
+page without both editors, is `correction_read_failed`. It then sends
+`PATCH /v1/pages/{id}/markdown` with `{"type":"replace_content","replace_content":{"new_str":…}}`
+on the pinned Notion-Version; a `4xx` is `notion_rejected`, and a `5xx` or a connection lost after
+sending is unknown. Notion has no version to name, so a person's edit between the read and the
+write is replaced; Notion's page history keeps it. A confirmed retry of an unknown replacement
+reads again and, while the integration is still the last editor, writes the same content again:
+nothing on the page names the call that wrote it. Nothing is stored about the page.
+
+`standings` answers the release page's "Where it went" from the same offer, keyed by rule action,
+so the page offers a correction only where the form does.
 
 ### Schedules and reminders
 
@@ -1993,11 +2157,16 @@ who have no account. See [ADR-0022](adr/0022-public-changelog.md).
 - **Reading is anonymous and cached.** `PublicChangelogController` serves
   `GET /changelog/{slug}` (`public, max-age=300`),
   `GET /changelog/{slug}/releases/{entryId}` (`public, max-age=300`, with
-  `"{entryId}-{revision}-{language}"` as its ETag and `304` for a reader who has it),
+  `"{entryId}-{revision}-{language}-{build}"` as its ETag and `304` for a reader who has it),
   `GET /changelog/{slug}/releases/{entryId}/revisions/{n}` (`public, max-age=86400,
   immutable`, `X-Robots-Tag: noindex`), and `GET /changelog/{slug}/rss.xml` (RSS 2.0, at
   most 50 items). The ETag carries the reader's resolved interface language because the
-  page around the note follows it (`Vary: Accept-Language, Cookie`). Caching headers are
+  page around the note follows it (`Vary: Accept-Language, Cookie`), and the build, because a
+  deployment can change that page too; the tag stays strong only if it never names two bodies
+  (#204). The build is 12 hexadecimal digits of the SHA-256 of the version and commit
+  `BuildProperties` reads once at startup. The tag does not spell out either, but like the hashed
+  asset URLs it can be matched against published releases; hiding that is not a goal. Caching
+  headers are
   set only once a page is found, so a `404` is never cached publicly. `/changelog/**` has its
   own security chain: GET only, no request cache, and no session, so looking never earns a
   cookie. Nothing there is excused from CSRF, and nothing needs to be: the chain denies
@@ -2257,7 +2426,10 @@ and packages `target/releaseflow.jar`. The POM's version is `${revision}`, which
 is `0.0.0-SNAPSHOT` unless a build passes `-Drevision`; only the `Release`
 workflow does, with the version of the tag it publishes, and the Dockerfile takes
 it as the `RELEASEFLOW_VERSION` build argument. The JAR's manifest and the image's
-`org.opencontainers.image.version` label carry it. The `Dockerfile` runs that build with the
+`org.opencontainers.image.version` label carry it. The JAR's `META-INF/build-info.properties`
+records the version with the commit, `releaseflow.commit`, which the Dockerfile's build stage
+takes from `RELEASEFLOW_REVISION` and the `Release` workflow's `verify` from the tag's commit,
+and is `unknown` otherwise; the time is left out, so builds stay reproducible. The `Dockerfile` runs that build with the
 `release` profile in a JDK stage and copies the JAR into a Temurin 21 JRE UBI
 minimal image that runs as UID/GID `65534`. The image health check calls the
 management port, which reports the database too. `docker-compose.demo.yml` adds

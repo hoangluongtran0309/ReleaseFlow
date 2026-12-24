@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,7 +37,12 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -88,6 +95,9 @@ class SourceRotationIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private DataSource dataSource;
+
     @DynamicPropertySource
     static void providerProperties(DynamicPropertyRegistry registry) {
         registry.add("releaseflow.linear.api-base-url", LINEAR::baseUrl);
@@ -115,6 +125,7 @@ class SourceRotationIntegrationTest extends PostgreSqlIntegrationTest {
         jdbcTemplate.update("DELETE FROM source_sync_jobs");
         jdbcTemplate.update("DELETE FROM integration_sources");
         jdbcTemplate.update("DELETE FROM projects");
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM app_users");
         deleteOrganizationSettings();
         jdbcTemplate.update("DELETE FROM organizations");
@@ -294,6 +305,49 @@ class SourceRotationIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void aDrainReturnsOnlyOnceTheFailuresAnotherDrainTookAreWritten() throws Exception {
+        Owner owner = registerAndLogin("drain@example.com");
+        String created = mockMvc.perform(post("/api/projects/{projectId}/sources", owner.projectId())
+                        .session(owner.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"GITHUB\",\"owner\":\"acme\",\"repository\":\"drain\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID sourceId = UUID.fromString(JsonPath.read(created, "$.id"));
+        String webhookId = ((String) JsonPath.read(created, "$.webhookPath")).substring("/webhooks/github/".length());
+        String forged = "sha256=" + "0".repeat(64);
+        // The first failure is written at once; the other two wait for a drain.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            gitHubVerifier.verify(webhookId, forged, "{}".getBytes(StandardCharsets.UTF_8));
+        }
+        assertThat(failureCount(sourceId)).isEqualTo(1);
+
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try (Connection holder = dataSource.getConnection()) {
+            // The source's row is held, so whichever drain takes the two, the scheduled one or
+            // this one, stops at its UPDATE with them in hand, as a slow write would.
+            holder.setAutoCommit(false);
+            try (PreparedStatement hold = holder.prepareStatement(
+                    "SELECT 1 FROM integration_sources WHERE id = ? FOR UPDATE")) {
+                hold.setObject(1, sourceId);
+                hold.executeQuery().close();
+            }
+            Future<?> first = threads.submit(failures::drain);
+            awaitOneWaitingForALock();
+            Future<?> second = threads.submit(failures::drain);
+            Thread.sleep(500);
+            assertThat(second).as("a drain waits for the one still writing").isNotDone();
+
+            holder.rollback();
+            first.get(15, TimeUnit.SECONDS);
+            second.get(15, TimeUnit.SECONDS);
+        } finally {
+            threads.shutdownNow();
+        }
+        assertThat(failureCount(sourceId)).isEqualTo(3);
+    }
+
+    @Test
     void aLinearDeliveryIsFreshByWhenLinearSentItNotWhenTheIssueChanged() throws Exception {
         Owner owner = registerAndLogin("fresh@example.com");
         Connected linear = connectLinear(owner);
@@ -377,6 +431,19 @@ class SourceRotationIntegrationTest extends PostgreSqlIntegrationTest {
 
     private static String stamp(Instant instant) {
         return Long.toString(instant.toEpochMilli());
+    }
+
+    private void awaitOneWaitingForALock() throws InterruptedException {
+        for (int attempt = 0; attempt < 300; attempt++) {
+            Integer waiting = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """, Integer.class);
+            if (waiting != null && waiting == 1) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("no drain ever waited for the source's row");
     }
 
     private long failureCount(UUID sourceId) {

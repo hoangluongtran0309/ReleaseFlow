@@ -12,6 +12,184 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
+### Upgrade notes
+
+- Read [Upgrading to 1.5.0](docs/operations.md#upgrading-to-150) before upgrading: the order of
+  work, what the migrations `V45` to `V47` do, the two settings that cover more, what API callers
+  see change, and why going back to 1.4.x takes the backup from before the upgrade.
+
+### Added
+
+- A release's Review tab shows, under each change, **Narratives (n)**: every active audience's
+  narrative side by side, beside the change's evidence: its summary and its changed files, all
+  counted and up to a hundred listed; a longer list says it is cut and that the Change Inbox
+  lists every file. Each line says what that audience's note will do with the change, so a
+  claim that only one
+  narrative makes, or that no changed file supports, stands out
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+
+- Every review of a change is kept: who reviewed it and when, where (the Change Inbox, a
+  release's decision with its note, or a fold), the category and flags it recorded, and whether
+  it corrected or confirmed the classification. The Change Inbox and a release's Review tab list
+  them under **Reviews**, newest first, and the changes API and a release's `GET` give each
+  change `reviews`. A return to draft or a discarded release no longer loses who reviewed a
+  change. For a change reviewed before this version, only its latest review was ever stored; it
+  is kept as the first entry, and the page says so
+  ([#143](https://github.com/hoangluongtran0309/ReleaseFlow/issues/143)).
+- A correction can be delivered to Slack, Microsoft Teams, and email. Each gets one new message
+  that starts "Corrected: Release 1.4.0" and "Corrected on {day}: {reason}", in the note's
+  language, then the note; the form offers them without picking them, since each is another
+  message ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- A correction can be delivered to a GitHub Release, which is edited in place and picked by
+  default: its body becomes "Corrected on {day}: {reason}", the note, and the marker of the
+  delivery that created the release, and its tag, name, and assets stay. It writes only over the
+  body ReleaseFlow delivered: a release a person edited on GitHub fails as
+  `github_release_edited`, and one that is gone or a draft as `github_release_missing`, with
+  nothing written. ReleaseFlow now records the SHA-256 of every body a GitHub Release action
+  sends ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- A correction can be delivered to a Confluence page, picked by default, as a new version of the
+  page the delivery created: the correction line and the note, with the reason and
+  `releaseflow-action:{run}` as the version message. It writes only over the version ReleaseFlow
+  last wrote; a page somebody else saved a version of, or that is gone, fails as
+  `confluence_page_edited` with nothing written. A delivery that recorded no link to a page is not
+  offered (`TARGET_UNKNOWN`), nor is one that wrote a page on another Confluence site than the
+  action's (`OTHER_SITE`); a run that meets either fails before any call
+  (`correction_target_unknown`, `correction_target_other_site`). A scoped API token also needs `read:page:confluence`
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- A correction can be delivered to a Notion page, picked by default, by replacing the content of
+  the page the delivery created with the correction line and the note. It writes only while the
+  integration is still the page's last editor; a page somebody else edited, or that is gone, in
+  the trash, or archived, fails as `notion_page_edited` with nothing written. Content over
+  Notion's 500 KB request limit or 5,000 blocks fails as `notion_content_too_large` before any
+  call. A delivery whose link names no page is not offered (`TARGET_UNKNOWN`). The integration
+  also needs the **Read content** and **Update content** capabilities
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- An action that was only ever skipped for a release, such as one whose audience was retired
+  then, is offered in the correction form as a first delivery of the latest revision, delivered
+  as at publication with no reason shown. The run history says "First delivery of revision 3"
+  or "Correction: revision 3, replaces revision 1"
+  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135)).
+- A published note can be translated again, so a glossary change or a new Project context
+  reaches it. **Translate again** on the correction page reads each text the note uses under
+  today's context and glossary: with neither changed it costs nothing; otherwise the page counts
+  the missing texts and their characters, and **Send to DeepL** sends only those through the
+  translation queue, at the count shown. Once they are done, the preview is saved as a revision
+  translated again. The API adds `?origin=TRANSLATED` to the correction preview, with
+  `characters` and `translation`, and `POST …/notes/{noteId}/translations`
+  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- Under each Vietnamese note, the release page lists the words that may not be Vietnamese: the
+  words of DeepL's answers that are written in Latin letters, are not spelled as a Vietnamese
+  syllable, and are neither in the text DeepL was sent nor in the glossary, such as "skript"
+  where the rest of a note says "tập lệnh". Code spans, URLs, paths, identifiers, words in
+  capitals, versions, and words the source holds in another form ("proxy" for "proxies") are
+  left out. A published release's page lists the words of the revision each note shows. A
+  listed word can be right, and nothing is changed or blocked; the list is shown to reviewers
+  only, on the release page, a correction's preview, and as `foreignWords` in the API, and never
+  on the public changelog or in a delivery ([#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)).
+
+### Changed
+
+- An AI narrative no longer ends with a sentence that only says nothing needs doing, such as
+  "No configuration or operational changes are required." The sentence is left out of the note
+  and its translations and shown to reviewers under the narrative on the change page, after
+  "Left out of the note:", and in the changes API as `leftOut`. A sentence that says more, says
+  "manual", "immediate", or "at this stage", or belongs to a breaking change or one with a
+  migration step stays; narratives written before this version are unchanged
+  ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
+- The correction offer no longer gives `LATER`: every destination but Zendesk now takes a
+  correction ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)).
+- The correction offer's items and the actions of a correction run have `kind`, `CORRECTION` or
+  `FIRST_DELIVERY`. The offer no longer gives `ONLY_SKIPPED`: an action only skipped is offered a
+  first delivery, or is `NOTHING_FOR_AUDIENCE`, new, when nothing in the release concerns its
+  audience, so it would be skipped again ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88),
+  [#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135)).
+- A connection must now open within half of the timeout that bounds its call:
+  `RELEASEFLOW_AUTOMATION_TIMEOUT` for a delivery and `RELEASEFLOW_GITHUB_TIMEOUT` for GitHub.
+  Email deliveries are bounded by `RELEASEFLOW_AUTOMATION_TIMEOUT` too: a mail server that
+  stopped answering used to hold the worker until the server itself gave up
+  ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+- The stylesheet is about a third smaller, 139 KB where 1.4.0's was 223 KB. Its classes now
+  come from the templates alone; before, Tailwind also read the files around the build, the
+  Node executable in the image among them, and generated rules no page uses. Pages look the
+  same.
+
+### Fixed
+
+- The help under **Upgrade guide** now says that an audience whose footer includes the guide
+  links it on every release, not only when something breaks, and the release-notes guide says
+  what a note's glossary status `NONE` means: a note or revision a person wrote claims no
+  glossary, whatever its text started from
+  ([#230](https://github.com/hoangluongtran0309/ReleaseFlow/issues/230)).
+- In the Change Inbox, the "Written by" line under a summary a person edited sits below the
+  summary rather than inside its list of terms, where a screen reader met a broken list, and is
+  dark enough to read on the panel's background
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+- Cancelling a run with nothing left to cancel, a run that ended `FAILED` or `UNKNOWN` with no
+  action pending or on its way, changes nothing. It used to set `cancellationRequested` and move
+  `completedAt` to the time of the call, so the run seemed to end when someone pressed **Cancel**.
+  The API answers with the run as it was, and the runs page, from a form opened earlier, says
+  nothing was left to cancel instead of "Run cancelled."
+  ([#187](https://github.com/hoangluongtran0309/ReleaseFlow/issues/187)).
+- A public changelog page's `ETag` now also names the build that serves it, as
+  `"{entryId}-{revision}-{language}-{build}"`, where `{build}` is a short hash of ReleaseFlow's
+  version and commit. The tag does not spell out either, but like the hashed asset URLs it can be
+  matched against published releases. It named only the note and the reader's
+  language, so after a deployment that changed the page around a note (a template, or the
+  stylesheet link), a browser or cache that revalidated was told `304` and kept the old page, and
+  one strong tag named two different bodies. Each deployment now changes every tag once. The commit
+  is recorded in the JAR's build information by the image build and the `Release` workflow, and is
+  `unknown` for a build given none
+  ([#204](https://github.com/hoangluongtran0309/ReleaseFlow/issues/204)).
+- A translation that finishes while a person works on the same approved release no longer
+  deadlocks with them. Rendering the notes again could want the language pair's glossary sync and
+  then wait for the release, while the person held the release and waited for the sync; Postgres
+  aborted one side, and an aborted worker sent the translation to DeepL again later. The worker
+  now takes the release first, as every person's path does
+  ([#201](https://github.com/hoangluongtran0309/ReleaseFlow/issues/201)).
+- The note correction page no longer offers **Save as revision** for a note rendered or translated
+  again while some of its texts are still missing, for example after a failed translation. The
+  save was refused (`release_note_render_incomplete`); the page now says why instead, and offers
+  the save once every text is there or the text is edited by hand.
+- "Where it went" on a published note offers **Deliver the correction** only beside a
+  destination the correction form offers. Beside a Zendesk article it offered a form that then
+  refused it; it now says **Correct it in Zendesk**, links the article, and offers the latest
+  revision's download. Beside any other destination it gives the form's reason.
+- The difference between two revisions of a note is as tall as the note. It was a box of fixed
+  height, so on a long note a later change sat below the box's fold whatever the window size.
+- An automation action whose request never reached its destination — a refused connection, a
+  host that does not resolve, a connection that timed out opening, a failed TLS handshake, or a
+  mail server that could not be connected to — now ends `FAILED` with `destination_unreachable`,
+  and running it again needs no confirmation. Anything that may have arrived is still `UNKNOWN`
+  ([#136](https://github.com/hoangluongtran0309/ReleaseFlow/issues/136)).
+- Success and information alerts show their colours, green and blue. They were the neutral grey
+  of an alert with no colour, because the stylesheet had no rule for either.
+- One held job no longer stalls every background worker. All of them shared one scheduling
+  thread, so a delivery waiting on a slow destination, a long import, or a backlog of
+  classifications held up change processing, translations, linked-issue reads, Jira polls,
+  scheduled rules, and every other delivery until it finished. Each worker now has a thread of
+  its own ([#180](https://github.com/hoangluongtran0309/ReleaseFlow/issues/180)).
+- A Zendesk help centre that cannot be reached ends `destination_unreachable`, with the runs
+  page's sentence that nothing was sent; it read as `zendesk_auth_unavailable`, an
+  authentication failure
+  ([#182](https://github.com/hoangluongtran0309/ReleaseFlow/issues/182)). GitHub's
+  release-creation call now logs that nothing was sent when that is so, as every other
+  delivery does ([#181](https://github.com/hoangluongtran0309/ReleaseFlow/issues/181)).
+- The runs page offers **Cancel** only while an action is still pending or on its way. It was
+  offered on every failed or unknown run, where it left the status and actions as they were once
+  every action had ended, and stayed after it was pressed
+  ([#183](https://github.com/hoangluongtran0309/ReleaseFlow/issues/183)).
+
+### Security
+
+- The image is built with Spring Boot 4.2.1, so its embedded Tomcat is 11.0.30. Tomcat 11.0.27,
+  which 1.4.0 ships, has CVE-2026-118028 (critical): a `RewriteValve` rule marked `[F]`, `[G]`,
+  or `[R]` that matches does not stop processing. ReleaseFlow configures no `RewriteValve`, so
+  it was not reachable through ReleaseFlow's own settings, but the library is updated all the
+  same. Spring Framework, Spring Security, Spring Data, Hibernate, Jackson, Micrometer,
+  Logback, Groovy, and the PostgreSQL driver move to their patch releases with it.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added
@@ -499,7 +677,8 @@ section into the version's entry, and the GitHub release is written from it.
   self-hosting, community, and security pages, a REST API reference checked against the
   code on every build, a changelog page read from this file, and search.
 
-[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.5.0
 [1.4.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.4.0
 [1.3.1]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.1
 [1.3.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.0

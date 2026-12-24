@@ -76,6 +76,18 @@ qua nhiều dòng, hoặc nhận xét về bằng chứng còn thiếu sẽ bị
 xét như vậy ("not provided", "not specified") cũng bị bỏ. Mức liên quan không xác định được coi là
 `full`.
 
+Câu cuối của một narrative mà chỉ nói rằng không cần làm gì, như "No operational changes are
+required." hay "No action is required unless you want to use this feature in your scripts.", bị
+bỏ khỏi narrative. Chỉ câu cuối được xét, không bao giờ là câu duy nhất của narrative, và chỉ khi
+nó không nói gì thêm: một lý do, một điều kiện, một chữ "but", hoặc "manual", "immediate" hay "at
+this stage" giữ nó lại, câu nói về điều đã thay đổi như "No product behavior has changed." cũng
+vậy. Không có gì bị bỏ khỏi một thay đổi phá vỡ tương thích hay có bước chuyển đổi, khỏi dòng
+tiêu đề, hay khỏi bất cứ điều gì do người viết. Trang thay đổi hiện câu đó dưới narrative của
+nó, sau **Đã bỏ khỏi note:**, và API thay đổi trả nó là `leftOut`; câu đó không bao giờ tới một
+note, một bản dịch, hay AI. Muốn giữ nó, hãy viết lại bằng **Sửa tóm tắt**, thao tác này xoá
+`leftOut`. Narrative viết trước 1.5.0 không bị lọc. Xem
+[bản sửa đổi của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing).
+
 Release note bỏ qua một thay đổi có mức `none` với audience của nó, trừ khi thay đổi đó phá vỡ
 tương thích: thay đổi phá vỡ tương thích có mặt trong mọi note, và `none` trên nó được coi là
 `brief`. Thay đổi không có narrative cho audience (không có AI, AI lỗi, hoặc audience được thêm
@@ -241,7 +253,7 @@ thay đổi mà AI chưa phân loại bị từ chối với `409 change_not_eli
 câu trả lời là `503 ai_classification_unavailable`, và một request thất bại là
 `502 ai_classification_failed`, không ghi lại gì.
 
-![Thay đổi không có narrative cho một audience trên tab Review: hai thay đổi chưa có narrative cho audience vừa dùng lại, mỗi thay đổi có nút Hỏi AI kèm ước tính token](assets/release-notes/rn-19-missing-narratives.webp)
+![Các thay đổi chưa có narrative cho một audience, mỗi thay đổi ghi audience còn thiếu và nút Hỏi AI kèm số token ước tính](assets/release-notes/rn-19-missing-narratives.webp)
 
 ![Bản xem thử note của audience vừa dùng lại khi chưa có narrative: mỗi thay đổi hiện bằng tóm tắt trung lập, in đậm](assets/release-notes/rn-21-restored-note.webp)
 
@@ -340,9 +352,9 @@ Release chỉ được publish khi mọi release note đều sẵn sàng: nếu 
 `409 translations_not_ready`, và cơ sở dữ liệu cũng từ chối. Sửa một bản tóm tắt sau khi duyệt
 sẽ dịch văn bản mới. Xem [ADR-0015](adr/0015-multilingual-release-notes.md).
 
-![Vài giây sau khi duyệt v1.3.0: note Contributor tiếng Việt đang dịch và vẫn hiện tóm tắt chưa dịch, còn thông tin release ghi release trước là v1.2.0 và không có hướng dẫn nâng cấp](assets/release-notes/rn-3-translating.webp)
+![Vài giây sau khi duyệt v1.6.0: sáu note tiếng Việt đang được dịch, Contributor · vi hiện Đang dịch và vẫn là tóm tắt tiếng Anh, phần thông tin release hiện tóm tắt và không có hướng dẫn nâng cấp](assets/release-notes/rn-3-translating.webp)
 
-![Cùng note đó khi bản dịch đã về: tóm tắt release và mọi thay đổi đều bằng tiếng Việt, và bảng thuật ngữ Đã gửi kèm mọi bản dịch](assets/release-notes/rn-4-translated.webp)
+![Note Contributor tiếng Việt của v1.2.0 khi bản dịch đã về: tóm tắt release và mọi thay đổi đều bằng tiếng Việt, và bảng thuật ngữ Đã gửi kèm mọi bản dịch](assets/release-notes/rn-4-translated.webp)
 
 ```text
 GET  /api/organization/release-languages
@@ -368,7 +380,13 @@ Quản trị viên sửa bảng và mọi thành viên đều xem được. Khô
 những thuật ngữ hay gặp trong release note phần mềm, và chỉ những thuật ngữ quản trị viên chọn
 mới được giữ. Một thuật ngữ dài 1 đến 100 ký tự trên một dòng, bảng có tối đa 500 mục, và mỗi mục
 phải khác nhau chính xác từng ký tự: "Image" và "image" là hai mục. Mục viết thường thường
-cũng giữ được từ viết hoa ở đầu câu, nên chỉ thêm dạng khác cho từ mà DeepL vẫn đổi.
+cũng giữ được từ viết hoa ở đầu câu, nhưng không phải lúc nào cũng vậy: trong các note dùng để
+kiểm thử ReleaseFlow, DeepL vẫn dịch "Migration" và "Secrets" ở vị trí đó. Thêm dạng viết hoa thành một mục riêng có cái
+giá của nó. Trong các lần kiểm tra của ADR-0036, một từ điển có cả "image" lẫn "Image" giữ được
+"Image" nhưng lại dịch chữ "image" viết thường ở phía sau trong cùng câu, chữ mà chỉ riêng mục
+"image" đã giữ được. Vì vậy dạng thứ hai có thể đổi từ ở đầu câu lấy chính từ đó ở mọi chỗ khác.
+Chỉ thêm nó cho từ mà DeepL vẫn đổi, và đọc lại từ viết thường trong note được dịch lần tới; nếu
+giờ nó bị dịch, hãy xoá dạng thứ hai đi.
 
 ![Trang Bảng thuật ngữ: các thuật ngữ giữ nguyên trong mọi ngôn ngữ, các bản dịch cố định en → vi, và trạng thái đồng bộ DeepL của cặp ngôn ngữ đó](assets/release-notes/rn-10-glossary.webp)
 
@@ -471,6 +489,51 @@ thất bại ngay với `quota_exceeded` (mã `456` của DeepL, không bao gi�
 nó cho biết bảng thuật ngữ chưa được áp dụng, và note của nó được dịch mà không có bảng thuật ngữ.
 ReleaseFlow không bao giờ xoá glossary trong DeepL.
 
+### Những từ có thể không phải tiếng Việt {#words-that-may-not-be-vietnamese}
+
+DeepL dịch từng đoạn văn bản riêng lẻ, và thỉnh thoảng để lại một từ bằng ngôn ngữ khác: trong
+các note dùng để kiểm thử ReleaseFlow, nó viết từ tiếng Đức "skript" ở chỗ phần còn lại của các
+note viết "tập lệnh". Dưới mỗi note tiếng Việt, trang release liệt kê **Những từ có thể không phải
+tiếng Việt**: các từ trong câu trả lời của DeepL được viết bằng chữ Latin, không theo chính tả của
+một âm tiết tiếng Việt, và không có trong đoạn văn bản đã gửi cho DeepL lẫn trong bảng thuật ngữ.
+Một từ được liệt kê vẫn có thể đúng, chẳng hạn từ mượn hoặc tên riêng; danh sách chỉ chỉ ra chỗ
+cần đọc.
+
+![Những từ có thể không phải tiếng Việt, dưới một note tiếng Việt: "skript", nhãn, và dòng giải thích DeepL đã viết chúng, một từ được liệt kê vẫn có thể đúng, và không có gì bị thay đổi hay bị chặn](assets/release-notes/rn-33-foreign-words.webp)
+
+Những thứ sau không bao giờ được liệt kê:
+
+- mọi thứ trong một code span, một URL, một đường dẫn, một tên tệp, một cờ (`--target-id`) hoặc
+  một định danh (`retention_days`, `cli.properties`);
+- một từ có chữ hoa sau chữ cái đầu tiên (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`); một từ chỉ
+  viết hoa chữ cái đầu, như "Skript" ở đầu câu, được kiểm tra như mọi từ khác;
+- các chữ cái liền với một chữ số, như `V14` hay `S3`, một phiên bản như `v1.4.0`, và các chữ cái
+  đứng một mình;
+- một từ mà một từ trong đoạn văn bản nguồn của nó bắt đầu bằng, không phân biệt hoa thường, vì
+  tiếng Việt không biến hình: "client" cho "clients", "logic" cho "logical"; một từ kết thúc bằng
+  một phụ âm và "y" cũng vậy khi nguồn của nó có dạng "ies", như "proxy" cho "proxies";
+- các thuật ngữ của bảng thuật ngữ, giữ nguyên hay có bản dịch cố định.
+
+Một từ được xét ở dạng dựng sẵn và bỏ dấu thanh, nên "hoà" và "hòa", dù được mã hoá thế nào, là
+cùng một âm tiết; danh sách hiển thị mỗi từ đúng như DeepL đã viết. Việc kiểm tra ưu tiên im lặng
+hơn là báo nhầm: một từ tiếng Anh viết giống một âm tiết tiếng Việt, như "can", sẽ bị bỏ sót chứ
+không bị liệt kê.
+
+Danh sách là bằng chứng cho những người review một release, và không gì khác. Không có gì bị thay
+đổi, bị chặn, bị thử lại hay được thêm vào bảng thuật ngữ vì nó, và việc duyệt lẫn publish không
+bao giờ chờ nó. Nó không gọi DeepL lẫn AI: nó đọc những câu trả lời ReleaseFlow đã có. Nó có trên
+trang release, trong bản xem trước của một lần sửa, và trong API dưới tên `foreignWords`, và không
+bao giờ có trên changelog công khai, trong feed của changelog đó, hay trong bất cứ thứ gì một Action
+gửi đi. Khi một release đã được publish, trang của nó liệt kê các từ của bản sửa đổi mà mỗi note
+đang hiển thị, nên một bản sửa đổi do một người viết không hiển thị từ nào.
+
+Chỉ note tiếng Việt được kiểm tra. Một note bằng ngôn ngữ khác, một note do một người sửa, một bản
+sửa đổi do một người viết, và một note được viết trước khi có việc kiểm tra này không liệt kê gì,
+và `foreignWords` của chúng là `null`. Danh sách được ghi cùng note và cố định cùng note khi
+publish, và một bản sửa đổi được dựng lại hay dịch lại giữ danh sách của riêng nó, nên bản xem trước
+cho thấy từ đó đã mất chưa trước khi bạn lưu. Để đổi từ đó, hãy sửa note, hoặc cho thuật ngữ nguồn
+của nó một bản dịch cố định trong [bảng thuật ngữ](#glossary) cho release sau.
+
 ## Release {#releases}
 
 Mở **Release** để chuẩn bị các release của một Project. Trang này tạo release với một phiên bản
@@ -484,7 +547,9 @@ release.
 **Hướng dẫn nâng cấp** là một địa chỉ `http://` hoặc `https://` đầy đủ, tối đa 2.000 ký tự, không
 có tên người dùng hay mật khẩu; query và fragment đều được phép. Khi release có thay đổi phá vỡ
 tương thích, cảnh báo trong mọi note sẽ liên kết **đọc hướng dẫn nâng cấp** tới địa chỉ này, và
-[phần cuối](#footer) cũng có thể liên kết tới nó. **Release trước** là một release đã publish của
+nếu [phần cuối](#footer) của một audience có hướng dẫn này thì note của audience đó dẫn tới nó ở mọi
+release, dù có thay đổi phá vỡ tương thích hay không; hai preset operator và contributor đều như
+vậy. **Release trước** là một release đã publish của
 cùng Project mà các note so sánh release này với nó. Release mới theo release được publish gần
 nhất của Project, trừ khi một người chọn release khác hoặc không chọn release nào; lựa chọn đó
 giữ nguyên khi có release khác được publish sau. Release trước chỉ sửa được khi release còn là
@@ -502,7 +567,23 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
    mỗi thay đổi nhận một quyết định: **Duyệt đúng như hiển thị** xác nhận category, cờ phá vỡ
    tương thích và cờ bảo mật của nó, **Sửa phân loại** sửa lại chúng, và **Từ chối** bỏ thay đổi khỏi release
    để nó dùng được cho release khác. Duyệt và sửa đều ghi người review lên chính thay đổi, giống
-   hệt một lần review trong Hộp thay đổi, kèm ghi chú không bắt buộc. Thay đổi Unknown bắt buộc
+   hệt một lần review trong Hộp thay đổi, kèm ghi chú không bắt buộc. Mỗi lần như vậy cũng được
+   giữ: dưới mỗi thay đổi, **Các lần review (n)** liệt kê mọi lần review của nó, mới nhất trước, từ
+   Hộp thay đổi, từ các quyết định của một release kèm phiên bản của release đó, và từ việc gộp,
+   giống như trong Hộp thay đổi (xem [Review của con người](changes.md#human-review)). Từ chối, đưa
+   release về nháp hay huỷ bỏ release đều để nguyên danh sách đó. **Narrative (n)**, dưới mỗi thay
+   đổi khi release đang review hoặc đã duyệt, đặt narrative của mọi audience đang dùng cạnh nhau,
+   bên cạnh bằng chứng của thay đổi: điều gì đã thay đổi, giới hạn và bước chuyển đổi của nó, và
+   các tệp đã thay đổi: tiêu đề đếm đủ mọi tệp, mười tệp đầu được liệt kê và tối đa chín mươi tệp
+   nữa trong **Xem thêm n tệp**, còn danh sách dài hơn nói trước rằng nó bị cắt và Hộp thay đổi
+   liệt kê đủ. Khi không có danh sách, nó nói nguồn không báo các tệp đã thay đổi hay không liệt
+   kê được chúng, và một liên kết mở mô tả, issue liên kết và lý do cần review của thay đổi trong
+   Hộp thay đổi. Dòng của mỗi audience nói note của audience đó sẽ làm gì: mức liên quan mà note
+   dùng cho thay đổi, câu đã bỏ khỏi narrative, "Không có trong note của audience này" với một
+   thay đổi không dành cho audience đó, hoặc, khi không có narrative, rằng note hiển thị thay đổi
+   với tóm tắt trung lập, hoặc dùng tiêu đề của thay đổi. Nếu một ý chỉ có trong một narrative,
+   hoặc không tệp đã thay đổi nào cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: nó
+   không đánh dấu, không quyết định và không chặn gì. Thay đổi Unknown bắt buộc
    phải sửa. **Duyệt release** dùng được khi mọi thay đổi đã có quyết định. Một thay đổi mà tiêu
    đề, sau khi bỏ tiền tố Conventional Commit và key issue, còn dưới ba từ (`fix`, `update deps`)
    được đánh dấu **Cần viết tóm tắt**, trừ khi tóm tắt do người viết, hoặc AI viết nó từ một mô tả
@@ -517,6 +598,8 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
 4. **Đã publish.** Xem [Publish](#publishing).
 
 ![Release v1.3.0 đang review với cả 10 thay đổi đã có quyết định; release trước là v1.2.0 và không có hướng dẫn nâng cấp](assets/release-notes/rn-6-add-all.webp)
+
+![Bảng narrative của một thay đổi: bằng chứng bên cạnh nội dung mỗi audience đọc; chỉ narrative của End user nói "từ lớn đến nhỏ", điều bằng chứng không nói, và nguồn không báo tệp đã thay đổi](assets/release-notes/rn-34-narratives-panel.webp)
 
 Mọi thành viên đều làm được mọi bước, nên một người có thể tự chuẩn bị, review, duyệt và
 publish cùng một release. ReleaseFlow ghi lại ai đã review từng thay đổi, ai đã duyệt và ai đã
@@ -573,7 +656,7 @@ như "`OPS-7` được theo dõi trong `#30`, thay đổi mang mục release not
 
 Gợi ý nói trước mỗi cách bỏ ra để lại điều gì, trước khi bạn chọn.
 
-![Gợi ý gộp trên tab Review của một release: sáu thay đổi tracker, mỗi cái gộp vào thay đổi mã nêu nó hoặc được một người xác nhận là trùng; gợi ý cho OPS-17 nói #67 sẽ thành bảo mật, và mỗi gợi ý có Gộp rồi từ chối, Không phải cùng một việc, và Gộp rồi loại kèm lý do điền sẵn](assets/release-notes/rn-14-folding.webp)
+![Gợi ý gộp trên tab Review của v1.6.0: gộp OPS-22 vào !18, thay đổi nêu nó là issue được liên kết, với lý do điền sẵn, Gộp và loại trước, Gộp và từ chối, và Không phải cùng một việc](assets/release-notes/rn-14-folding.webp)
 
 Cả hai cách gộp đều giữ issue làm ngữ cảnh liên kết của thay đổi mã, thêm nó từ thay đổi tracker
 khi thay đổi mã chưa liệt kê; issue được thêm như vậy được đọc từ công cụ theo dõi của nó tại thời
@@ -595,6 +678,8 @@ gộp theo cách này được, nhưng thay đổi tracker vẫn có thể đư�
 theo một ngưỡng tương đồng thấp hơn: trong các release của dbvault, story và pull request viết
 riêng không đạt điểm cao hơn các phần việc khác nhau
 ([ADR-0041](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)).
+
+![Thẻ review của OPS-22 với Gộp vào… đang mở: chọn !18 làm thay đổi mã và đã viết lý do, trước khi gộp](assets/release-notes/rn-27-fold-into.webp)
 
 ![#67 sau khi OPS-17 được gộp vào: quyết định của nó là Đã sửa bởi dbvault Lead, và nó được đánh dấu bảo mật khi gộp OPS-17 vào](assets/release-notes/rn-15-folded-decision.webp)
 
@@ -653,6 +738,8 @@ không gọi công cụ theo dõi nào, và chỉ là bằng chứng: nó không
 - [Hộp thay đổi](changes.md#where-a-change-went) nói một thay đổi nằm trong release nào, và từng
   lần gộp đã đưa một thay đổi tracker ra khỏi một release.
 
+![Một story có phần việc đã phát hành: vẫn có sẵn, được đánh dấu "đã được phát hành trong v1.5.0 cùng !17", kèm Loại: đã phát hành và lý do điền sẵn](assets/release-notes/rn-32-shipped-mark.webp)
+
 `GET …/available-changes`, `changes` của một release và API thay đổi trả về `shippedWith` của mỗi
 thay đổi: một danh sách `changeId`, `reference`, `releaseId` và `version`, rỗng với thay đổi mã và
 với thay đổi tracker có phần việc chưa được phát hành.
@@ -694,7 +781,7 @@ lấy một phân loại được sửa sau đó trong Hộp thay đổi, đưa 
 [ADR-0010](adr/0010-release-review-lifecycle.md) và
 [ADR-0011](adr/0011-audience-release-notes.md).
 
-![Sửa tóm tắt trên tab Review của một release: loại bước chuyển đổi và giới hạn, rồi mức liên quan, dòng tiêu đề và diễn giải của từng audience](assets/release-notes/rn-13-edit-summary.webp)
+![Sửa tóm tắt của một thay đổi: điều gì đã thay đổi, vì sao, chi tiết kỹ thuật, bước và loại chuyển đổi, giới hạn, và cho hai audience đầu mức liên quan, dòng tiêu đề và diễn giải; biểu mẫu còn tiếp](assets/release-notes/rn-13-edit-summary.webp)
 
 REST client tuân theo cùng các quy tắc:
 
@@ -740,10 +827,15 @@ thời điểm `at` của lần đổi gần nhất sau khi duyệt), và `notes
 `audienceName`, `language`, `content`, `autoRerender`, `lastEditorName`, `lastEditedAt`,
 `updatedAt`, `translationStatus`: `READY`, `PENDING` hoặc
 `FAILED`, và `glossaryStatus`: `NONE`, `PENDING`, `APPLIED` hoặc `NOT_APPLIED` kèm
-`glossaryReason`, cùng `glossaryTexts` và `glossaryTextsWithoutGlossary`), và `glossaries`: mỗi
+`glossaryReason`, cùng `glossaryTexts` và `glossaryTextsWithoutGlossary`, và `foreignWords`,
+[những từ có thể không phải tiếng Việt](#words-that-may-not-be-vietnamese), hoặc `null` khi không
+kiểm tra), và `glossaries`: mỗi
 ngôn ngữ note có [bảng thuật ngữ](#glossary) một mục, gồm `language`, `status`, `reason`, `texts`
 và `textsWithoutGlossary`. Hai số đếm là số đoạn văn bản sau note và số đoạn được dịch không dùng
-bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. Tệp tải về có kiểu `text/markdown`, tên là
+bảng thuật ngữ, và là null khi chưa đếm, trước V44 hoặc khi một bản dịch còn đang chờ. `NONE` nghĩa là ReleaseFlow không ghi nhận văn bản
+đó có dùng bảng thuật ngữ: cặp ngôn ngữ của nó không có bảng thuật ngữ, hoặc văn bản do người viết.
+Một note sửa tay hay một bản sửa đổi viết tay luôn là `NONE`, kể cả khi văn bản ban đầu được dịch
+với bảng thuật ngữ. Trạng thái này không nói gì về bản dịch ban đầu đó. Tệp tải về có kiểu `text/markdown`, tên là
 `<version>-<audience code>-<language>.md`. `release-assignments` liệt kê release (theo ID,
 phiên bản và trạng thái) mà mỗi thay đổi của Project thuộc về. Các lỗi:
 
@@ -786,6 +878,8 @@ qua. Để các Action này được gửi, quản trị viên có thể mở v�
 Action đang thất bại, hoặc chọn Audience và ngôn ngữ mà Release có Release note. Các cảnh báo
 này không cản trở Publish.
 
+![Trước khi publish, release đã duyệt liệt kê các Action của quy tắc sẽ bị bỏ qua, thất bại hoặc không chạy: Slack, Email và Microsoft Teams (Operator) và Confluence (Database administrators) của R1 Announce sẽ bỏ qua vì release không có gì liên quan tới Audience của chúng, kèm liên kết sửa quy tắc](assets/release-notes/rn-29-publication-warnings.webp)
+
 Quy tắc có thể thay đổi, Audience có thể ngừng dùng, Release note có thể được sửa hoặc thay đổi
 có thể được Review lại trước khi Action chạy. Tải lại trang sau khi sửa. Danh sách chỉ xét quy
 tắc Publish. Quy tắc thủ công, theo lịch, nhắc trước giờ phát hành hoặc qua yêu cầu có chữ ký
@@ -806,7 +900,7 @@ và một đoạn code trong đó được dịch như phần còn lại.
 
 Khi release đã duyệt:
 
-- **Release cho biết những gì đã đổi sau khi duyệt.** Bên cạnh lần duyệt, trang hiển thị **Tóm tắt
+- **Release cho biết những gì đã đổi sau khi duyệt.** Ở **Thông tin release**, trang hiển thị **Tóm tắt
   được** một người **đổi sau khi duyệt, lúc** một thời điểm, và tương tự cho hướng dẫn nâng cấp, để
   người publish biết người duyệt chưa đọc nội dung đó. Thành viên bị xoá sau này vẫn giữ tên đã
   ghi lúc đó. Đưa về nháp xoá cả hai, cùng với lần duyệt.
@@ -823,6 +917,8 @@ Khi release đã duyệt:
   ngôn ngữ, một đoạn văn xuất hiện ở nhiều thay đổi, nhiều trường hoặc trong tóm tắt release chỉ
   được tính một lần nếu cùng ngữ cảnh và phiên bản bảng thuật ngữ. Lưu lần nữa để xác nhận.
   Không có nhà cung cấp dịch thì không gửi gì và không giữ lại gì.
+
+![Một release đã duyệt có tóm tắt và hướng dẫn nâng cấp bị đổi sau khi duyệt: biểu mẫu, phần giải thích, và ai đổi mỗi thứ, lúc nào; việc duyệt vẫn giữ](assets/release-notes/rn-31-edited-after-approval.webp)
 
 Client REST gửi cùng `PUT …/releases/{releaseId}` như với bản nháp, bỏ phiên bản và release trước
 hoặc gửi đúng giá trị hiện tại. Một lần sửa bị giữ lại vì bản dịch trả về
@@ -877,6 +973,8 @@ tự; lý do được lưu cùng bản sửa đổi và là điểm bắt đầu
 bản sửa đổi 3**, hay số tiếp theo nào đó, chỉ xuất hiện khi khác biệt đã được hiển thị, và việc
 lưu bị từ chối nếu nội dung đổi sau đó. Note của một audience đã ngừng dùng cũng được sửa như vậy.
 
+![Sửa tay một note đã publish: tiêu đề 'verify' được thêm mạo từ, lý do, và khác biệt so với bản sửa đổi 1 với một dòng bỏ và một dòng thêm](assets/release-notes/rn-25-correct-this-note.webp)
+
 **Dựng lại** điền vào trình soạn thảo note do bộ viết hiện nay dựng: từ chính template và footer
 của nó như lúc duyệt, các thay đổi của release như hiện nay, và, với một note đã dịch, các bản dịch
 mà release đã được publish cùng, với placeholder, định danh viết thường có gạch nối và code span được
@@ -886,11 +984,32 @@ dung được ghi là dựng lại và chỉ nhận đã dùng bảng thuật ng
 chỉnh sửa sẽ biến nó thành một lần sửa tay. Một đoạn văn mà release không được publish cùng bản dịch
 của nó, chẳng hạn một tóm tắt được viết lại sau đó, vẫn chưa được dịch. Bản xem trước đánh dấu từng
 trường thiếu bản dịch và chỉ tính số ký tự của đoạn văn trùng nhau một lần cho mỗi bản dịch.
-Khi còn thiếu bản dịch, bạn có thể sửa note bằng tay. Note do một người viết, trước khi
-publish hay ở một lần
-sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa bằng tay. Một bản dịch cần một câu
-trả lời mới, chẳng hạn một thuật ngữ mà DeepL dịch sai, cũng cần sửa tay: dịch lại một note không nằm
-trong bản phát hành này.
+Khi còn thiếu bản dịch, bạn có thể sửa note bằng tay, hoặc dịch lại nó. Note do một người viết,
+trước khi publish hay ở một lần sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa
+bằng tay.
+
+![Dựng lại một note đã publish: thông báo đây là note được dựng lại bằng bộ viết hiện nay, Markdown đã sửa, lý do, và phần đầu của khác biệt so với bản sửa đổi 1, nơi "dbvault-CLI" thành "dbvault-cli"](assets/release-notes/rn-24-render-again.webp)
+
+**Dịch lại** cũng dựng note như vậy, nhưng mỗi đoạn văn note dùng (các trường tóm tắt của thay đổi,
+tóm tắt release, và headline cùng narrative của audience này) được tra theo ngữ cảnh Project và
+bảng thuật ngữ của cặp ngôn ngữ như hiện nay, thay vì như lúc release được publish. Đó là cách một
+thay đổi bảng thuật ngữ hay một ngữ cảnh Project mới tới được một note đã publish. Nếu cả hai không
+đổi từ khi publish, mọi đoạn văn được trả lời từ bộ nhớ đệm và không có gì được gửi đi, nhưng bản
+xem trước là nội dung mà **Dựng lại** sẽ cho ra, không phải lúc nào cũng là nội dung như lúc được
+lưu: các sửa chữa của ADR-0040 vẫn được áp dụng, nên nội dung có thể khác bản đã publish, chẳng hạn ở chữ hoa chữ thường của một định danh. Nếu
+có, trang đếm các đoạn văn chưa có câu trả lời và số ký tự gửi chúng sẽ tốn,
+và **Gửi tới DeepL** chỉ gửi những đoạn đó, qua hàng đợi dịch, như các job dịch thông thường: đồng bộ
+bảng thuật ngữ, số lần thử lại có giới hạn, và việc dừng khi gặp `456` đều như lúc duyệt. Trang cho
+biết bao nhiêu đoạn văn đang chờ; hãy bấm **Dịch lại** khi chúng xong. Một lần dịch thất bại đề xuất
+**Thử dịch lại** với số ký tự của riêng nó. Một lần dịch xong không ghi gì vào note: lưu nguyên bản
+xem trước sẽ ghi một bản sửa đổi được dịch lại, chỉ nhận đã dùng bảng thuật ngữ khi mọi bản dịch đứng
+sau nó đã dùng đúng phiên bản nó yêu cầu, và một bản xem trước còn thiếu đoạn văn không thể lưu như
+một lần dịch lại: trang không đề xuất lưu nó, dù dựng lại hay dịch lại, cho tới khi nó được sửa bằng
+tay. Một note không bao giờ được dịch sang một ngôn ngữ nó chưa có. Dịch lại bị từ chối
+với note do một người viết, một audience đã ngừng dùng, một ngôn ngữ Organization không còn viết, và
+khi chưa cấu hình nhà cung cấp dịch. Không có yêu cầu AI nào.
+
+![Trang Sửa note Contributor bằng vi sau khi Dịch lại: 81 đoạn văn chưa có bản dịch theo bảng thuật ngữ hiện nay, gửi tới DeepL tốn 12.530 ký tự](assets/release-notes/rn-35-translate-again.webp)
 
 Sau khi lưu, bản sửa đổi mới nhất chính là note ở mọi nơi note được đọc mà không nêu số: tab của
 nó, **Sao chép**, **Tải về**, và nội dung một lần chạy automation mới gửi đi. Lưu không gửi gì đi,
@@ -898,22 +1017,39 @@ nên mỗi nơi nhận giữ những gì nó nhận lần cuối. Dưới mỗi 
 sửa đổi, mới nhất trước, với cách nội dung được tạo ra, thời điểm, người sửa, lý do, khác biệt so
 với bản trước, Markdown của nó, và một tệp tải về tên `<version>-<audience>-<language>.r<n>.md`.
 **Đã gửi tới đâu** liệt kê mỗi action automation đã gửi note, cùng bản sửa đổi nó mang theo, và
-đánh dấu **Chưa cập nhật** khi note đã được sửa kể từ đó; nút **Gửi bản sửa** của quản trị viên
-bên cạnh mở biểu mẫu sửa của quy tắc ([Gửi một bản sửa](automation.md#delivering-a-correction)).
+đánh dấu **Chưa cập nhật** khi note đã được sửa kể từ đó. Bên cạnh một nơi nhận mà biểu mẫu sửa
+của quy tắc sẽ đề xuất, nút **Gửi bản sửa** của quản trị viên mở biểu mẫu đó
+([Gửi một bản sửa](automation.md#delivering-a-correction)); bên cạnh nơi khác, trang nêu lý do của
+biểu mẫu, và bên cạnh một bài viết Zendesk nó ghi **Sửa trực tiếp trong Zendesk**, liên kết tới bài viết,
+kèm tệp tải về của bản sửa đổi mới nhất để sửa theo.
 Một bản sửa đổi không bao giờ bị đổi hay
 xoá; chỉ một bản mới hơn thay thế nó. Mọi thành viên đều đọc được các bản sửa đổi; chỉ quản trị
 viên được sửa.
+
+![Các bản sửa đổi của một note, mới nhất trước (sửa tay, dựng lại, như lúc publish), mỗi bản có lý do và khác biệt, và nơi nó đã tới: changelog công khai ở bản 3, Zendesk còn ở bản 1 với Sửa trực tiếp trong Zendesk](assets/release-notes/rn-26-note-revisions.webp)
 
 REST client gọi `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions`
 với `{"corrects", "content", "reason"}`, trong đó `corrects` là số của bản sửa đổi đang được sửa,
 và nhận `201` cùng bản sửa đổi mới. Để dựng lại, client đọc
 `GET …/notes/{noteId}/correction-preview?origin=RENDERED`, lời gọi trả về `content`, `previewHash`,
-`changed`, `missingTexts` và `missingCharacters`, rồi lưu nó với
+`changed`, `missingTexts`, `missingCharacters` và `foreignWords` của riêng bản xem trước, mà bản
+sửa đổi sẽ giữ, rồi lưu nó với
 `{"origin": "RENDERED", "corrects", "previewHash", "reason"}`. Dựng lại bị từ chối với note do một
 người viết bằng `409 release_note_manual` và với một audience đã ngừng dùng bằng
 `409 audience_retired`; lưu một bản xem trước mà việc dựng lại không còn cho ra bị từ chối bằng
 `409 release_note_preview_changed`, và một bản có đoạn văn chưa dịch bằng
-`409 release_note_render_incomplete`. Mọi `origin` khác `RENDERED` ở bản xem trước là
+`409 release_note_render_incomplete`. Để dịch lại, client đọc
+`GET …/correction-preview?origin=TRANSLATED`, lời gọi thêm `characters`, số ký tự gửi các đoạn văn
+còn thiếu sẽ tốn lúc này, và `translation`: `NONE` khi chưa có gì được gửi cho chúng, `PENDING` khi
+một bản dịch đang chờ, `FAILED` khi một bản dịch thất bại, và `READY` khi mọi đoạn văn đã có câu trả
+lời. Client gửi các đoạn văn còn thiếu bằng `POST …/notes/{noteId}/translations` với
+`{"characters": n}`, đúng con số đã thấy, và nhận `202` cùng `characters`, `missingTexts` và
+`translation`; một con số đã tăng kể từ đó bị từ chối bằng `409 release_note_translation_grown` cùng
+`characters` hiện tại, còn một con số nhỏ hơn thì vẫn tiếp tục. Client lưu bản xem trước với
+`{"origin": "TRANSLATED", "corrects", "previewHash", "reason"}`. Dịch lại bị từ chối như dựng lại,
+và còn bị từ chối với một ngôn ngữ Organization không còn viết bằng
+`409 release_note_language_not_written` và khi không có nhà cung cấp dịch bằng
+`409 release_note_translation_unavailable`. Mọi `origin` khác ở bản xem trước là
 `400 release_note_correction_origin_invalid`. Một bản sửa đổi không còn là mới nhất bị từ chối với
 `409 release_note_revision_stale`, nội dung giống hệt bản mới nhất với
 `409 release_note_correction_unchanged`, note của một release chưa publish với

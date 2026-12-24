@@ -94,6 +94,8 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
     private final List<String> failures = new ArrayList<>();
     private Map<String, List<JsonNode>> reviewReads;
     private int notesCompared;
+    // Each note's words that may not be Vietnamese (#112), by release, audience, and language.
+    private final Map<String, String> foreignWords = new LinkedHashMap<>();
 
     @DynamicPropertySource
     static void providers(DynamicPropertyRegistry registry) {
@@ -117,7 +119,7 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
         DEEPL.reset();
         LINEAR.reset();
         JIRA.reset();
-        jdbcTemplate.execute("TRUNCATE release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
+        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
                 + "automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, "
                 + "release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM glossary_syncs");
@@ -160,6 +162,13 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
         checkDeepLRequests(organization.path("projectContext").stringValue());
         assertThat(failures).withFailMessage(() -> String.join("\n\n", failures)).isEmpty();
         assertThat(notesCompared).as("notes compared byte for byte").isEqualTo(46);
+        // ADR-0036, amended 2026-12-22: DeepL's real answers leave one word in another language,
+        // "skript", and it is listed on each Vietnamese note that shows a text holding it.
+        String skript = "[\"skript\"]";
+        assertThat(foreignWords).as("the words each note lists").containsExactlyInAnyOrderEntriesOf(Map.of(
+                "v0.2.0 contributor.vi", skript, "v0.2.0 operator.vi", skript,
+                "v0.3.0 contributor.vi", skript, "v0.3.0 dba.vi", skript,
+                "v0.3.0 operator.vi", skript, "v0.3.0 support.vi", skript));
     }
 
     // The Organization and Project, their sources, context, glossary, categories, and audiences,
@@ -450,6 +459,14 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
             }
             checkGlossaryCounts(version + " " + note.path("audienceCode").stringValue() + "." + note.path("language").stringValue(),
                     note.path("glossaryStatus"), note.path("glossaryTexts"), note.path("glossaryTextsWithoutGlossary"));
+            JsonNode words = note.path("foreignWords");
+            if (!words.isNull() && !words.isEmpty()) {
+                foreignWords.put(version + " " + note.path("audienceCode").stringValue() + "." + note.path("language").stringValue(),
+                        words.toString());
+            } else if (words.isNull() != "en".equals(note.path("language").stringValue())) {
+                failures.add(version + " " + note.path("audienceCode").stringValue() + "." + note.path("language").stringValue()
+                        + ": foreign words " + words + ", checked only for a Vietnamese note");
+            }
             written.put(note.path("audienceCode").stringValue() + "." + note.path("language").stringValue(),
                     UUID.fromString(note.path("id").stringValue()));
         }

@@ -126,6 +126,11 @@ and are written to run in every instance
 instances and nothing in CI runs more than one. Run a single instance unless you have
 tested more behind sticky sessions.
 
+**Background workers.** Each background worker runs on a scheduling thread of its own, so
+a delivery waiting on a slow destination or a long import never holds up the others. A
+worker still takes its own jobs one at a time: a held delivery delays the deliveries behind
+it until its timeout ends it.
+
 **The database.** Every test and both Compose stacks run PostgreSQL 17. Give ReleaseFlow
 a database of its own, owned by the user it connects as: Flyway creates the tables,
 constraints, and triggers when the application starts.
@@ -150,6 +155,69 @@ refused by those triggers for every release past its draft.
 **Upgrades.** A newer version migrates the schema forward when it starts, and no
 migration can be undone. Take a backup first; going back means restoring that backup
 with the older version, never starting the older version against the migrated database.
+
+### Upgrading to 1.5.0
+
+1. Back up the database and `RELEASEFLOW_CREDENTIAL_MASTER_KEY` together, as
+   [Backups](#deploying-to-production) says.
+2. Stop 1.4.x. Never run 1.4.x and 1.5.0 against the same database.
+3. Start 1.5.0, as the [Quickstart](getting-started.md#quickstart) upgrades or with your own
+   deployment's image; it migrates the database before it serves anything.
+4. Check that `/actuator/health` on the management port answers `UP`
+   ([Health and metrics](#health-and-metrics)).
+
+1.5.0 adds three migrations, `V45` to `V47`:
+
+- **`V45`** creates the history of every [review](changes.md#human-review) and copies into it
+  one entry for each change reviewed before the upgrade, so it takes longer the more changes
+  have been reviewed. The entry is the change's latest review only: earlier reviews aren't
+  recovered, and the entry holds no release decision. It also adds a trigger that refuses to
+  commit a review without its history entry.
+- **`V46`** and **`V47`** add empty columns: the SHA-256 of each body a GitHub Release action
+  sends, and the words a Vietnamese note may have left in another language. Neither is filled
+  in for what came before.
+
+To time the migrations on your data first, restore the backup into a database of its own and
+start 1.5.0 against it on a network that reaches nothing else, such as a Docker network marked
+`internal`. That copy holds your real credentials, and its background workers start with it:
+they would process pending changes with your sources and AI provider, run due imports and Jira
+reads, read linked issues, translate with DeepL, run pending deliveries, and give each schedule
+that came due its catch-up run.
+
+**Going back to 1.4.x** takes the backup from before the upgrade. Stop 1.5.0, restore the
+backup into an empty database, and start 1.4.x with the same
+`RELEASEFLOW_CREDENTIAL_MASTER_KEY`. Everything written since the backup is lost. Restoring
+doesn't take back what 1.5.0 published or sent, and the restored database doesn't know about
+it, so a delivery that was still pending in the backup can be sent a second time.
+
+Don't start 1.4.x on the upgraded database. It starts, with only a Flyway warning in the log,
+but reviewing a change, deciding one inside a release, folding a tracker change that adds a
+flag to the code change, and editing a Vietnamese note that 1.5.0 checked all fail. The error
+page asks the person to try again without saying why, and trying again fails the same way.
+Nothing is saved half-way.
+
+**Settings.** No variable is new or renamed. Two cover a little more:
+
+- `RELEASEFLOW_AUTOMATION_TIMEOUT` now bounds email deliveries too, and a connection must open
+  within half of it. A mail server that stopped answering used to hold the worker until the
+  server itself gave up.
+- `RELEASEFLOW_GITHUB_TIMEOUT` also gives a connection to GitHub half of its time to open.
+
+**What people and callers see change.**
+
+- An action whose request never reached its destination ends `FAILED` with
+  `destination_unreachable` instead of `UNKNOWN`, and runs again without a confirmed duplicate.
+- The correction offer no longer gives `LATER` or `ONLY_SKIPPED`. Its items have `kind`,
+  `CORRECTION` or `FIRST_DELIVERY`, and an action nothing in the release concerns is
+  `NOTHING_FOR_AUDIENCE`. Change a caller that matches either old value before upgrading.
+- Every public changelog `ETag` now depends on the build, so it changes once whenever a new
+  build is deployed, 1.5.0 first, and a cache in front revalidates each page once.
+- [Delivering a correction](automation.md#delivering-a-correction) needs more rights than
+  publishing: a scoped Confluence API token also needs `read:page:confluence`, and a Notion
+  integration the **Read content** and **Update content** capabilities. Enabling a rule checks
+  neither. Without them the correction fails as `confluence_rejected` or `notion_rejected`
+  before it writes anything, so the published page stays as it was; grant the right and retry
+  the run. Deliveries at publication need nothing new.
 
 ### Upgrading with a reasoning model
 

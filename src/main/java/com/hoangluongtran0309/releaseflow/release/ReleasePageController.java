@@ -3,6 +3,8 @@ package com.hoangluongtran0309.releaseflow.release;
 import com.hoangluongtran0309.releaseflow.account.OutputLanguageService;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.audience.AudienceService;
+import com.hoangluongtran0309.releaseflow.automation.AutomationCorrectionService;
+import com.hoangluongtran0309.releaseflow.automation.CorrectionOffer;
 import com.hoangluongtran0309.releaseflow.automation.NoteDeliveries;
 import com.hoangluongtran0309.releaseflow.category.CategoryService;
 import com.hoangluongtran0309.releaseflow.change.AiClassificationFailedException;
@@ -62,6 +64,7 @@ public class ReleasePageController {
     private final OverviewService overviewService;
     private final MissingNarratives missingNarratives;
     private final NoteDeliveries noteDeliveries;
+    private final AutomationCorrectionService correctionService;
     private final ChangeExclusionService exclusionService;
 
     ReleasePageController(
@@ -74,6 +77,7 @@ public class ReleasePageController {
             OverviewService overviewService,
             MissingNarratives missingNarratives,
             NoteDeliveries noteDeliveries,
+            AutomationCorrectionService correctionService,
             ChangeExclusionService exclusionService
     ) {
         this.categoryService = categoryService;
@@ -85,6 +89,7 @@ public class ReleasePageController {
         this.overviewService = overviewService;
         this.missingNarratives = missingNarratives;
         this.noteDeliveries = noteDeliveries;
+        this.correctionService = correctionService;
         this.exclusionService = exclusionService;
     }
 
@@ -720,6 +725,9 @@ public class ReleasePageController {
     // Each published note's revisions and where it went, by note (ADR-0046).
     private Map<UUID, NoteHistory> histories(UUID organizationId, UUID projectId, ReleaseView release) {
         List<NoteDeliveries.Delivery> deliveries = noteDeliveries.latest(organizationId, release.id());
+        // What the correction form would say of each destination, asked of the same code (#44).
+        Map<UUID, CorrectionOffer.Standing> standings = correctionService.standings(organizationId, release.id(),
+                deliveries.stream().map(NoteDeliveries.Delivery::ruleId).toList());
         Map<UUID, NoteHistory> histories = new HashMap<>();
         for (AudienceNoteView note : release.notes()) {
             histories.put(note.id(), NoteHistory.of(
@@ -727,7 +735,8 @@ public class ReleasePageController {
                     deliveries.stream()
                             .filter(delivery -> delivery.audienceId().equals(note.audienceId())
                                     && delivery.language().equals(note.language()))
-                            .toList()));
+                            .toList(),
+                    standings));
         }
         return histories;
     }

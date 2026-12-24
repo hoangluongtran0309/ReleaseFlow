@@ -33,6 +33,7 @@ class ChangeSignalsDatabaseIntegrationTest extends PostgreSqlIntegrationTest {
     @BeforeEach
     @AfterEach
     void clearDatabase() {
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes");
         jdbcTemplate.update("DELETE FROM projects");
         jdbcTemplate.update("DELETE FROM app_users");
@@ -88,6 +89,7 @@ class ChangeSignalsDatabaseIntegrationTest extends PostgreSqlIntegrationTest {
                         + "decided_at = now() WHERE id = ?", decider, candidate))
                 .doesNotThrowAnyException();
 
+        jdbcTemplate.execute("TRUNCATE change_reviews");
         jdbcTemplate.update("DELETE FROM changes WHERE id = ?", earlier);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM duplicate_candidates", Long.class)).isZero();
     }

@@ -96,10 +96,13 @@ ReleaseFlow chưa phát hành phiên bản nào. Phiên bản tuân theo Semanti
 bản phát hành minor chỉ thêm vào phản hồi: trường mới nằm bên cạnh trường mà bên gọi đang đọc
 chứ không đổi hình dạng của nó. Ví dụ, một thay đổi vẫn giữ `audienceNarratives` là map từ mã
 audience tới nội dung narrative, còn `audienceNarrativeDetails` bên cạnh cho biết `relevance`,
-`headline` và `body` của từng narrative ([Mỗi audience đọc gì](release-notes.md#what-each-audience-reads));
-Sửa tóm tắt nhận cả hai dạng trong `narratives`. Tương tự, một release có thêm `glossaries`, và
+`headline` và `body` của từng narrative, cùng `leftOut`, câu cuối mà bộ lọc đã bỏ, chỉ khi có
+([Mỗi audience đọc gì](release-notes.md#what-each-audience-reads));
+Sửa tóm tắt nhận cả hai dạng trong `narratives`, và không bao giờ nhận `leftOut`. Tương tự, một release có thêm `glossaries`, và
 mỗi note có thêm `glossaryStatus` và `glossaryReason`, bên cạnh các trường vốn có
-([Bảng thuật ngữ](release-notes.md#glossary)). Một thay đổi có thêm `security`, một release có
+([Bảng thuật ngữ](release-notes.md#glossary)), và mỗi note, bản sửa đổi và bản xem trước của một
+lần sửa có thêm `foreignWords`, là `null` khi không kiểm tra
+([Những từ có thể không phải tiếng Việt](release-notes.md#words-that-may-not-be-vietnamese)). Một thay đổi có thêm `security`, một release có
 thêm `upgradeGuideUrl`, `previousReleaseId` và `previousVersion`, và một audience có thêm
 `footerTemplateBody` và `footerTemplateVariants`; request bỏ các trường mới này vẫn chạy như trước
 ([Phần cuối](release-notes.md#footer)). API không có tiền tố phiên bản và không có tài liệu OpenAPI; trang này và các hướng dẫn chính là
@@ -168,6 +171,15 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `GET /api/category-suggestions` | quản trị viên |
 | `POST /api/category-suggestions/{suggestionId}/decision` | quản trị viên |
 
+Mỗi thay đổi của `GET …/changes`, và của `GET …/releases/{releaseId}` của một release, có `reviews`:
+mọi lần review của nó, mới nhất trước ([ADR-0048](adr/0048-keeping-every-review-of-a-change.md)). Một
+lần review có `reviewerId`, `reviewerName`, `reviewedAt`, `origin`, `releaseId`, `releaseVersion`,
+`decision`, `note`, `foldedChangeId`, `category` (`code` và `displayName`), `breaking`, `security` và
+`corrected`. `origin` là `INBOX`, `RELEASE_DECISION`, `RELEASE_FOLD` hoặc `RECORDED_BEFORE_HISTORY`,
+một mã không bao giờ được dịch; giá trị cuối là thay đổi được review trước khi lịch sử được giữ, như
+lúc đó, với `corrected` là `null`. Các trường không áp dụng cho nguồn gốc của lần review là `null`. Các
+phản hồi khác trả về một thay đổi thì không có `reviews`.
+
 ### Release và release note — [Release note](release-notes.md) {#releases-and-notes--release-notes}
 
 | Phương thức và đường dẫn | Vai trò |
@@ -195,6 +207,7 @@ nhập; **quản trị viên** cần một quản trị viên.
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | quản trị viên |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | thành viên |
+| `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations` | quản trị viên |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | thành viên |
 | `GET /api/projects/{projectId}/release-assignments` | thành viên |
 | `GET /api/audiences`, `POST /api/audiences` | quản trị viên |
@@ -265,7 +278,11 @@ một release chưa publish không có bản sửa đổi (`409 release_status_c
 note không có là `404 release_note_not_found`. Quản trị viên sửa một note bằng `POST …/revisions`
 với `{"corrects", "content", "reason"}`, hoặc dựng lại nó từ
 `GET …/correction-preview?origin=RENDERED` rồi lưu `{"origin": "RENDERED", "corrects",
-"previewHash", "reason"}`, và bản tải về nhận `?revision={n}`; xem
+"previewHash", "reason"}`, và bản tải về nhận `?revision={n}`. Để dịch lại note theo ngữ cảnh
+Project và bảng thuật ngữ hiện nay, quản trị viên đọc `?origin=TRANSLATED`, lời gọi thêm `characters`
+và `translation` (`NONE`, `PENDING`, `FAILED` hoặc `READY`), gửi các đoạn văn còn thiếu bằng
+`POST …/notes/{noteId}/translations` với `{"characters": n}` (`202`), rồi lưu
+`{"origin": "TRANSLATED", …}`; xem
 [Sửa một release note đã publish](release-notes.md#correcting-a-published-note).
 
 ### Automation — [Automation](automation.md) {#automation--automation}
@@ -285,6 +302,26 @@ với `{"corrects", "content", "reason"}`, hoặc dựng lại nó từ
 Một action của lần chạy bị bỏ qua có trạng thái `SKIPPED`, và `errorCode` của nó nói lý do:
 `audience_retired` hoặc `nothing_for_audience`. Bỏ qua không phải là lỗi và không có Problem
 Details; xem [Lần chạy](automation.md#runs).
+Một action của lần chạy không kết nối được tới nơi nhận có trạng thái `FAILED` với
+`destination_unreachable`: chưa gửi gì, nên chạy lại nó không cần `confirmUnknown`.
+Một bản sửa GitHub Release không ghi gì, và thất bại, khi tag không có release hoặc release là bản
+nháp (`github_release_missing`), hoặc khi nội dung của nó không phải thứ lần gửi được sửa đã gửi
+(`github_release_edited`); xem [Sửa một GitHub Release](automation.md#correcting-a-github-release).
+Một bản sửa Confluence không ghi gì, và thất bại, khi trang không còn hoặc có người đã lưu một
+phiên bản không do ReleaseFlow ghi (`confluence_page_edited`), khi đọc trang thất bại
+(`correction_read_failed`), hoặc khi lần gửi được sửa không ghi lại liên kết tới trang nào
+(`correction_target_unknown`) hay ghi một trang trên site khác với site của action
+(`correction_target_other_site`), cả hai trước mọi lời gọi; xem
+[Sửa một trang Confluence](automation.md#correcting-a-confluence-page).
+Một bản sửa Notion không ghi gì, và thất bại, khi trang không còn, nằm trong thùng rác, đã lưu
+trữ, hoặc người sửa nó gần nhất không phải integration (`notion_page_edited`), khi đọc trang thất
+bại (`correction_read_failed`), khi nội dung vượt giới hạn của Notion (`notion_content_too_large`,
+trước mọi lời gọi), hoặc khi lần gửi được sửa không ghi lại liên kết tới trang nào
+(`correction_target_unknown`, trước mọi lời gọi); xem
+[Sửa một trang Notion](automation.md#correcting-a-notion-page).
+Một action của lần chạy sửa có `kind`: `CORRECTION` khi nó thay thế một lần gửi, được
+`correctsRevision` nêu tên, hoặc `FIRST_DELIVERY` khi nó gửi bản sửa đổi mới nhất tới một action
+chỉ từng bị bỏ qua; xem [Gửi một bản sửa](automation.md#delivering-a-correction).
 
 ### Webhook có chữ ký {#signed-webhooks}
 
@@ -305,8 +342,9 @@ của riêng nó. Mọi thứ khác dưới `/webhooks/` đều bị từ chối
 `/changelog/{slug}/releases/{entryId}`, `/changelog/{slug}/releases/{entryId}/revisions/{n}` và
 `/changelog/{slug}/rss.xml`. Chúng trả về trang và feed, không bao giờ là Problem Details: một địa
 chỉ không ai trả lời, và một số không phải bản sửa đổi trước, là `404` không được cache công khai.
-Một mục là `public, max-age=300` với `ETag` là `"{entryId}-{revision}-{language}"`, trong đó
-ngôn ngữ là ngôn ngữ giao diện của người đọc, và `304` khi `If-None-Match` khớp; một bản sửa đổi
+Một mục là `public, max-age=300` với `ETag` là `"{entryId}-{revision}-{language}-{build}"`, trong
+đó ngôn ngữ là ngôn ngữ giao diện của người đọc còn `{build}` là 12 chữ số thập lục phân đầu của
+SHA-256 của phiên bản và commit của bản build, và `304` khi `If-None-Match` khớp; một bản sửa đổi
 trước là `public, max-age=86400, immutable` với `X-Robots-Tag: noindex`. Xem
 [Changelog công khai](automation.md#public-changelog) và
 [Một mục đã sửa](automation.md#a-corrected-entry).
@@ -340,5 +378,5 @@ trước là `public, max-age=86400, immutable` với `X-Robots-Tag: noindex`. X
 | Bảng thuật ngữ | `409` | `glossary_term_taken`, `glossary_limit` |
 | Release | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
 | Release | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete` |
+| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable` |
 | Automation | `400`, `404`, `409` | Xem [Automation](automation.md#rest) |

@@ -15,8 +15,8 @@ trigger, public changelog, wiki page action, chat and help centre action,
 deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
-health, member management, and audience retirement slices: one Spring Boot application,
-PostgreSQL/Flyway V1-V44,
+health, member management, audience retirement, review history, and foreign word slices: one
+Spring Boot application, PostgreSQL/Flyway V1-V47,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -170,6 +170,14 @@ changing behavior.
   code change holding its key from its own tracker, or a confirmed duplicate. It never
   removes, excludes, or blocks anything; **Add all available** leaves such a change out only
   when no code change of the release, or among those added, holds it, and names it.
+- Every review of a change is one `change_reviews` row, written by
+  `ChangeReviewService.review`, the only way to review, in the change's transaction after it
+  locks the change; no row is ever updated or deleted. The change's own review columns always
+  equal its latest row, which `changes_review_in_history` checks at commit, and only
+  `Change.review` writes them. A review recorded before `V45` is one
+  `RECORDED_BEFORE_HISTORY` row, and its origin is never guessed. Nothing deletes a change or
+  a member with history; a transaction that locks more than one change takes them in
+  ascending ID after the release (ADR-0048).
 - A `PROCESSING` change cannot be reviewed, sent to AI, or released.
 - A release's changes are chosen while it is a draft; during review a change
   can only be rejected, which removes it. A release is approved only when every
@@ -242,6 +250,12 @@ changing behavior.
   A language's text count is every field its translations hold, a shared text once per
   field, and is never read as #146's characters, which count each distinct text once per
   language; counts are recorded from V44 on and never backfilled.
+- A word a Vietnamese answer may have left in another language (Latin, no Vietnamese syllable,
+  in neither its source text nor the glossary) is evidence for reviewers only: listed on the
+  release page, a correction's preview, and the authenticated API, and never on a public page, in
+  a feed, or in anything an Action sends. It changes, blocks, and retries nothing, calls no
+  provider, and is null when not checked: another language, or words a person wrote (ADR-0036,
+  amended 2026-12-22).
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.
@@ -265,6 +279,12 @@ changing behavior.
   answer and never change the request. Every OpenAI and DeepSeek classification
   request uses the same temperature, set by `RELEASEFLOW_AI_TEMPERATURE`, `0` by default
   (ADR-0038), until a model refuses it (ADR-0039).
+- An AI narrative's closing sentence is left out only when it is the last of at least two and
+  only says nothing needs doing; one that says more, or "manual", "immediate", or "at this
+  stage", stays, and nothing is left out of a breaking change, one with a migration step, a
+  headline, a limitation, or a person's words. The sentence is kept beside the narrative for
+  reviewers and never sent to the AI or DeepL or published. The rule was measured on gpt-4.1;
+  another model is measured before it is relied on (ADR-0035, amended 2026-12-23).
 - Anthropic requests follow the SDK's API version, `2026-10-21`, and carry no
   `temperature`, `top_p`, or `top_k` whatever `RELEASEFLOW_AI_TEMPERATURE` says; the
   setting is still checked at startup, and ReleaseFlow sets no version of its own. A
@@ -278,6 +298,19 @@ changing behavior.
   retired audience's note is corrected by hand only, and a rendered revision is saved only
   with the hash of the preview a person read. A note whose latest revision a person wrote is
   delivered as written.
+- Translating a published note again reads each text the note uses under today's Project
+  context and glossary, and sends DeepL only the texts with no answer there, through the queue,
+  after an administrator confirmed the characters they cost; a count that grew is refused. It
+  never writes a note, a language the note lacks, or a revision on its own: a finished
+  translation changes nothing until a person saves the preview, and a preview with a missing
+  text is never saved as translated. It makes no AI request.
+- A correction run is started only by a person. Each of its action runs is a correction, naming
+  the delivery it replaces, or a first delivery, naming none, decided when the run is created
+  and never at run time. A first delivery goes only to an action whose runs for the release were
+  all skipped, is delivered as at publication, skips as any delivery does, and shows no reason;
+  a correction is never skipped for having nothing to say. A message destination's correction
+  is a new message and never repeats unless a person confirms the duplicate. The release page
+  offers a correction only where the correction form does, asking the same code.
 - Categories come from the Organization's catalog, and a change keeps a
   snapshot of its category. A category the AI proposes is never added to the
   catalog without an administrator's decision, and a change that takes it still
@@ -352,9 +385,14 @@ changing behavior.
   left, so no rule can hold up or undo a release. A rule with nothing to deliver
   becomes a failed action, never a refused publication.
 - A delivery cannot be repeated safely. An action whose outcome nobody could
-  confirm is recorded as unknown, never retried on its own, and repeated only
-  when a person confirms the duplicate. The first action of a run that does not
-  succeed stops the ones behind it, and a retry resets only that action.
+  confirm is recorded as unknown, never retried on its own, and repeated only when
+  a person confirms the duplicate. A request that provably never left is a
+  failure, not unknown: only a `ConnectException`, `HttpConnectTimeoutException`,
+  or `SSLHandshakeException` as the exception's own cause, or a mail server never
+  connected to, and never while `jdk.httpclient.enableAllMethodRetry` is set. A
+  connection gets half the call's timeout, so a connect timeout can be told apart.
+  The first action of a run that does not succeed stops the ones behind it, and a
+  retry resets only that action.
 - An action for a retired audience is `SKIPPED` with `audience_retired` before it calls
   anything; a skipped action stops nothing and records no delivery metric, and a run
   whose actions all succeeded or were skipped succeeds. Enabling a rule that delivers a
@@ -388,9 +426,10 @@ changing behavior.
   CI tools to SHA-256 checksums. Compose secrets never get default values.
 - The documentation site is published from `main` alone, so it describes the latest
   release, and only its deploy job may write to GitHub Pages. Its dependencies pass
-  a high-severity audit; an advisory is excused only when no release fixes it, with
-  its reason in `scripts/ci/audit-npm.sh`, which fails once it is fixed. The
-  application's own npm dependencies pass the same audit by the same rule.
+  a high-severity audit; an advisory is excused only when no release fixes it, as
+  `scripts/ci/audit-npm.sh` defines that (a fix no parent accepts, after a failed
+  override, counts as none), with its reason there; the script fails once it is
+  fixed. The application's own npm dependencies pass the same audit by the same rule.
 - The quickstart reads its configuration only from the `.env` beside it. It never
   overwrites one, never prints a secret it wrote, and refuses to start against a
   database volume whose `.env` is gone. It installs nothing, asks for no privilege,

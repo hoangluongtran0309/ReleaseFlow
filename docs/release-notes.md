@@ -78,6 +78,18 @@ longer, runs over several lines, or remarks on missing evidence is dropped, and 
 sentence of a narrative that remarks on it ("not provided", "not specified"). An unknown
 relevance reads as `full`.
 
+A narrative's closing sentence that only says nothing needs doing, such as "No operational
+changes are required." or "No action is required unless you want to use this feature in your
+scripts.", is left out of the narrative. Only the last sentence is read, never a narrative's
+only one, and only when it says nothing more: a reason, a condition, a "but", or "manual",
+"immediate", or "at this stage" keeps it, and so does a sentence about what changed, such as
+"No product behavior has changed." Nothing is left out of a breaking change or one with a
+migration step, of a headline, or of anything a person wrote. The change page shows the
+sentence under its narrative, after **Left out of the note:**, and the changes API gives it as
+`leftOut`; it never reaches a note, a translation, or the AI. To keep it, write it back with
+**Edit summary**, which clears `leftOut`. Narratives written before 1.5.0 are not filtered. See
+[ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing).
+
 A note leaves out a change that is `none` for its audience, unless the change is
 breaking: a breaking change is in every note, and `none` on it reads as `brief`. A change
 with no narrative for the audience (no AI, a failure, or an audience added later) is
@@ -247,7 +259,7 @@ change. A change the AI did not classify is refused with `409 change_not_eligibl
 without AI the answer is `503 ai_classification_unavailable`, and a failed request
 `502 ai_classification_failed`, which records nothing.
 
-![Changes with no narrative for an audience on a release's Review tab: two changes with no narrative for the audience brought back, each with Ask the AI and its estimate in tokens](assets/release-notes/rn-19-missing-narratives.webp)
+![Changes with no narrative for an audience, each with the audiences it lacks and Ask the AI with its estimated tokens](assets/release-notes/rn-19-missing-narratives.webp)
 
 ![The preview of a brought-back audience's note before its narratives exist: each change under its neutral summary in bold](assets/release-notes/rn-21-restored-note.webp)
 
@@ -352,9 +364,9 @@ when every note is ready: otherwise publishing returns
 summary after approval translates the new text. See
 [ADR-0015](adr/0015-multilingual-release-notes.md).
 
-![Seconds after approving v1.3.0: the Vietnamese Contributor note is Translating and still shows the untranslated summary, while the release details name v1.2.0 as the previous release and no upgrade guide](assets/release-notes/rn-3-translating.webp)
+![Seconds after approving v1.6.0: six Vietnamese notes are translating, Contributor · vi shows Translating and still the English summary, and the release details show the summary and no upgrade guide](assets/release-notes/rn-3-translating.webp)
 
-![The same note once its translations arrived: the release summary and every change are in Vietnamese, and the glossary was Sent with every translation](assets/release-notes/rn-4-translated.webp)
+![The Vietnamese Contributor note of v1.2.0 once its translations arrived: the release summary and every change are in Vietnamese, and the glossary was Sent with every translation](assets/release-notes/rn-4-translated.webp)
 
 ```text
 GET  /api/organization/release-languages
@@ -382,8 +394,14 @@ Administrators edit it and every member can read it. Nothing is added on its own
 offers a list of terms common in software release notes, and only the ones an
 administrator ticks are kept. A term is 1 to 100 characters on one line, the glossary
 holds at most 500 entries, and uniqueness is exact: "Image" and "image" are two entries.
-A lowercase entry usually keeps the capitalized word at the start of a sentence too, so
-add another form only for one DeepL still changes.
+A lowercase entry usually keeps the capitalized word at the start of a sentence too, but
+not always: DeepL still translated "Migration" and "Secrets" there in the notes ReleaseFlow is
+tested with. Adding the capitalized form as its own entry has a cost. In ADR-0036's checks, a dictionary holding
+both "image" and "Image" kept "Image" but translated the lowercase "image" later in the same
+sentence, which "image" alone had kept. So the second form can trade the word at the start
+of a sentence for the same word everywhere else. Add it only for a word DeepL still changes,
+and read the lowercase word in the next translated note; if it is translated now, remove the
+second form again.
 
 ![The Glossary page: the terms kept as written in every language, the fixed en → vi translations, and the DeepL sync state of the pair](assets/release-notes/rn-10-glossary.webp)
 
@@ -487,6 +505,51 @@ other Organization's sync fails at once with `quota_exceeded` (DeepL's `456`, wh
 never retried), its release page says the glossary was not applied, and its notes are
 translated without one. ReleaseFlow never deletes a glossary in DeepL.
 
+### Words that may not be Vietnamese
+
+DeepL translates each text on its own, and now and then leaves a word in another language:
+in the notes ReleaseFlow is tested with, it wrote the German "skript" where the rest of the
+notes say "tập lệnh". Under each Vietnamese note, the release page lists **Words that may not
+be Vietnamese**: the words of DeepL's answers that are written in Latin letters, are not spelled
+as a Vietnamese syllable, and are neither in the text DeepL was sent nor in the glossary. A
+listed word can be right, such as a loanword or a name; the list only points at what to read.
+
+![Words that may not be Vietnamese, under a Vietnamese note: "skript", the label, and the line saying DeepL wrote them, a listed word can be right, and nothing is changed or blocked](assets/release-notes/rn-33-foreign-words.webp)
+
+These are never listed:
+
+- anything in a code span, a URL, a path, a file name, a flag (`--target-id`), or an
+  identifier (`retention_days`, `cli.properties`);
+- a word with a capital after its first letter (`API`, `CLI`, `PRs`, `MongoDB`, `dbVault`); a
+  word that only begins with a capital, such as "Skript" at the start of a sentence, is checked
+  like any other;
+- letters touching a digit, as in `V14` or `S3`, a version such as `v1.4.0`, and single
+  letters;
+- a word that a word of its source text begins with, ignoring case, since Vietnamese does not
+  inflect: "client" for "clients", "logic" for "logical"; a word ending in a consonant and "y"
+  also when its source has the "ies" form, as "proxy" for "proxies";
+- the glossary's terms, kept or fixed.
+
+A word is judged in its composed form and without its tone, so "hoà" and "hòa", however they
+are encoded, are the same syllable; the list shows each word as DeepL wrote it. The check
+prefers silence to noise: an English word spelled like a Vietnamese syllable, such as "can",
+is missed rather than listed.
+
+The list is evidence for the people who review a release, and nothing else. Nothing is
+changed, blocked, retried, or added to the glossary because of it, and approval and publication
+never wait for it. It calls neither DeepL nor the AI: it reads the answers ReleaseFlow already
+has. It is on the release page, on a correction's preview, and in the API as `foreignWords`,
+and never on the public changelog, in its feed, or in anything an Action delivers. Once a
+release is published, its page lists the words of the revision each note shows, so a revision
+a person wrote shows none.
+
+Only Vietnamese notes are checked. A note in another language, a note a person edited, a
+revision a person wrote, and a note written before this check existed list nothing, and their `foreignWords`
+is `null`. The list is written with the note and frozen with it at publication, and a revision
+that is rendered or translated again keeps its own, so its preview shows whether the word is
+gone before you save. To change the word, correct the note, or give its source term a fixed
+translation in the [glossary](#glossary) for the next release.
+
 ## Releases
 
 Open **Releases** to prepare a Project's releases. The page creates a release
@@ -501,7 +564,8 @@ change belongs to at most one release.
 The **upgrade guide** is an absolute `http://` or `https://` address of at most 2,000
 characters, without a user name or password; a query and a fragment are allowed. When the
 release has breaking changes, the warning in every note links **read the upgrade guide**
-to it, and the [footer](#footer) may link it too. The **previous release** is a published
+to it, and an audience's [footer](#footer) that includes it links it on every release, with or
+without breaking changes; the operator and contributor presets do. The **previous release** is a published
 release of the same Project that the notes compare this one with. A new release follows
 the Project's most recently published release unless a person chooses another or none;
 the choice stays when another release is published later. The previous release can be
@@ -524,7 +588,25 @@ A release moves through four steps, shown at the top of its page:
    them, and
    **Reject** removes the change from the release so it becomes available for
    another one. Approving and editing record the reviewer on the change itself,
-   exactly like a review in the Change Inbox, with an optional note. An Unknown
+   exactly like a review in the Change Inbox, with an optional note. Each one is
+   also kept: under each change, **Reviews (n)** lists every review of it, newest
+   first, from the Inbox, from a release's decisions with that release's version,
+   and from a fold, the way the Change Inbox does (see
+   [Human review](changes.md#human-review)). Rejecting, returning to draft, and
+   discarding the release leave that list as it is. **Narratives (n)**, under each change
+   while the release is in review or approved, shows every active audience's narrative of
+   the change side by side, beside its evidence: what changed, its limitations and
+   migration step, and its changed files: the heading counts them all, the first ten are
+   listed and up to ninety more under **Show n more**, and a longer list says first that it is
+   cut and that the Change Inbox lists every file. With no list, it says whether the source does
+   not report changed files or they could not be listed, and a link opens the change's
+   description, linked issues, and review reasons in the Change Inbox. Each
+   audience's line says what its note will do: the relevance the note reads the change with,
+   the sentence left out of the narrative, "Not in this audience's note" for a change that is
+   not for that audience, or, when there is no narrative, that the note shows the change with
+   its neutral summary, or under its title. A claim that only one narrative makes, or that no
+   changed file supports, deserves a second look. It is evidence only: it flags, decides, and
+   blocks nothing. An Unknown
    change must be edited. **Approve release** becomes available once every
    change has a decision. A change whose title is fewer than three words, once
    its Conventional Commit prefix and issue keys are removed (`fix`,
@@ -542,6 +624,8 @@ A release moves through four steps, shown at the top of its page:
 4. **Published.** See [Publishing](#publishing).
 
 ![Creating v1.3.0 with a summary, no upgrade guide, and v1.2.0 as the previous release, adding every available change, and requesting review: 17 changes wait for a decision](assets/release-notes/rn-6-add-all.webp)
+
+![The narratives panel of a change: the evidence beside what each audience reads; only End user's narrative says "largest to smallest", a claim the evidence does not make, and the source reports no changed files](assets/release-notes/rn-34-narratives-panel.webp)
 
 Any member can take every step, so one person can prepare, review, approve, and publish
 the same release. ReleaseFlow records who reviewed each change, who approved, and who
@@ -600,7 +684,7 @@ release-note entry.", and which can be edited; it is kept with the fold. A membe
 
 The suggestion says what each removal leaves before you choose.
 
-![Folding suggestions on a release's Review tab: six tracker changes, each to fold into the code change that names it or that a person confirmed as its duplicate; the one for OPS-17 says #67 would become security, and each offers Fold and reject, Not the same work, and Fold and exclude with a prefilled reason](assets/release-notes/rn-14-folding.webp)
+![Folding suggestions on v1.6.0's Review tab: fold OPS-22 into !18, which names it as a linked issue, with a prefilled reason, Fold and exclude first, Fold and reject, and Not the same work](assets/release-notes/rn-14-folding.webp)
 
 Either fold keeps the issue as linked context of the code change, adding it from the
 tracker change when the code change did not list it yet; an issue added that way is read
@@ -624,6 +708,8 @@ decided, choosing it decides that suggestion. ReleaseFlow does not suggest pairs
 similarity: inside dbvault's releases, the story and pull request written apart score no
 higher than different work does
 ([ADR-0041](adr/0041-linked-context-and-folding.md#amendment-2026-11-30-after-the-release-and-without-evidence)).
+
+![OPS-22's review card with Fold into… open: !18 chosen as the code change and the reason written, before folding](assets/release-notes/rn-27-fold-into.webp)
 
 ![#67 after OPS-17 was folded into it: its decision is Edited by dbvault Lead, and it was marked security when OPS-17 was folded in](assets/release-notes/rn-15-folded-decision.webp)
 
@@ -682,6 +768,8 @@ reads stored data, calls no tracker, and is evidence only: it removes and blocks
 - The [Change Inbox](changes.md#where-a-change-went) says which release a change is in, and
   each fold that took a tracker change out of one.
 
+![A tracker story whose work shipped: available, marked "its work shipped in v1.5.0 with !17", with Exclude: already shipped and its prefilled reason](assets/release-notes/rn-32-shipped-mark.webp)
+
 `GET …/available-changes`, a release's `changes`, and the changes API give each change's
 `shippedWith`: a list of `changeId`, `reference`, `releaseId`, and `version`, empty for a code
 change and for a tracker change whose work has not shipped.
@@ -727,7 +815,7 @@ corrected later in the Change Inbox, return the release to draft and approve it
 again. See [ADR-0010](adr/0010-release-review-lifecycle.md) and
 [ADR-0011](adr/0011-audience-release-notes.md).
 
-![Edit summary on a release's Review tab: the migration kind and limitations, then each audience's relevance, headline, and narrative](assets/release-notes/rn-13-edit-summary.webp)
+![Editing a change's summary: what changed, why, technical detail, migration step and kind, limitations, and for the first two audiences their relevance, headline and narrative; the form goes on](assets/release-notes/rn-13-edit-summary.webp)
 
 REST clients use the same rules:
 
@@ -775,11 +863,16 @@ approval), and its
 `notes` (`id`, `audienceCode`, `audienceName`, `language`, `content`,
 `autoRerender`, `lastEditorName`, `lastEditedAt`, `updatedAt`, `translationStatus`:
 `READY`, `PENDING`, or `FAILED`, and `glossaryStatus`: `NONE`, `PENDING`, `APPLIED`, or
-`NOT_APPLIED` with a `glossaryReason`, and `glossaryTexts` and `glossaryTextsWithoutGlossary`), and
+`NOT_APPLIED` with a `glossaryReason`, `glossaryTexts` and `glossaryTextsWithoutGlossary`, and
+`foreignWords`, the [words that may not be Vietnamese](#words-that-may-not-be-vietnamese), or
+`null` when not checked), and
 `glossaries`: one entry per note language whose pair has a [glossary](#glossary), with its
 `language`, `status`, `reason`, `texts`, and `textsWithoutGlossary`. The two counts are the texts
 behind the note and those translated without the glossary, and null when not counted, before
-V44 or while a translation waits. The
+V44 or while a translation waits. `NONE` means the text claims no glossary: its language pair has
+none, or a person wrote it. A note edited by hand, or a revision written by hand, is `NONE` even
+when the text it started from was translated with the glossary. That status says nothing about
+those translations. The
 download is `text/markdown`, named
 `<version>-<audience code>-<language>.md`.
 `release-assignments` lists which release, by ID, version, and status, each
@@ -824,6 +917,8 @@ an administrator can open the rule and edit it before publishing: remove the fai
 or choose an audience and language the release has a note for. The warnings themselves do not
 block publication.
 
+![Before publishing, the approved release lists each rule action whose note check would skip, fail or not run: R1 Announce's Slack, Email and Microsoft Teams (Operator) and Confluence (Database administrators) would skip because nothing in the release concerns their audience, with a link to edit the rule](assets/release-notes/rn-29-publication-warnings.webp)
+
 A rule can change, an audience can retire, and a note or its changes can be reviewed before
 the action runs. Refresh the page after an edit. Only rules triggered by publication appear.
 Manual, scheduled, reminder, and signed-call rules can run at other times. After publication,
@@ -845,7 +940,7 @@ span in it is translated like the rest of the text.
 
 Once the release is approved:
 
-- **The release says what changed after its approval.** Beside the approval, the page shows
+- **The release says what changed after its approval.** Under **Release details**, the page shows
   **Summary changed after approval by** a person **on** a date, and the same for the upgrade
   guide, so whoever publishes knows the approver did not see that text. A member removed
   later keeps the name recorded then. Returning to draft clears both, with the approval.
@@ -862,6 +957,8 @@ Once the release is approved:
   send to DeepL. For each language, a text shared by several changes, fields, or the release
   summary counts once under the same context and glossary version. Saving again confirms it.
   Without a translation provider nothing is sent and nothing is held.
+
+![An approved release whose summary and upgrade guide were changed after approval: the form, the help, and who changed each and when; the approval stays](assets/release-notes/rn-31-edited-after-approval.webp)
 
 REST clients send the same `PUT …/releases/{releaseId}` as for a draft, with the version and
 previous release left out or unchanged. An edit held for its translation returns
@@ -917,6 +1014,8 @@ choose **Show the difference**. **Save as revision 3**, or whichever number is n
 only once the difference is shown, and saving is refused if the text changed after that.
 A retired audience's note is corrected the same way.
 
+![Correcting a published note by hand: the 'verify' headline gains its articles, the reason, and the difference from revision 1 with one line removed and one added](assets/release-notes/rn-25-correct-this-note.webp)
+
 **Render again** fills the editor with the note as today's writer renders it: its own
 template and footer as they were at approval, the release's changes as they read now, and,
 for a translated note, the translations the release was published with, with placeholders,
@@ -927,10 +1026,33 @@ recorded as rendered again and claims the glossary only as those translations us
 edit makes it a correction by hand. A text whose translation the release was not published
 with, such as a summary rewritten since, stays untranslated. The preview marks each missing
 field and counts the characters of each distinct missing text once per translation. A note
-with missing translations can be corrected by hand. A note a person wrote, before publication or
-in a later correction, and a retired audience's note, are corrected by hand only. A
-translation that needs a new answer, such as a glossary term DeepL got wrong, needs a hand
-too: translating a note again is not part of this release.
+with missing translations can be corrected by hand, or translated again. A note a person
+wrote, before publication or in a later correction, and a retired audience's note, are
+corrected by hand only.
+
+![Rendering a published note again: the notice that this is the note rendered again by today's writer, the corrected Markdown, the reason, and the start of the difference from revision 1, where "dbvault-CLI" becomes "dbvault-cli"](assets/release-notes/rn-24-render-again.webp)
+
+**Translate again** is the same rendering, with each text the note uses (the changes' summary
+fields, the release summary, and this audience's headlines and narratives) looked up under the
+Project context and the language pair's glossary as they are today, instead of as the release
+was published with them. It is how a glossary change or a new Project context reaches a
+published note. With neither changed since publication, every text is answered from the cache
+and nothing is sent, but the preview is the text **Render again** would show, which is not always
+the text as it was saved: ADR-0040's repairs apply, so the text can differ from the published one, for example in an
+identifier's letter case. Otherwise the page counts the texts with no
+answer and the characters sending them costs, and **Send to DeepL** sends only those, through
+the translation queue, as ordinary translation jobs: the glossary sync, bounded retries, and a
+`456` stop are as at approval. The page says how many texts are waiting; choose **Translate
+again** once they are done. A failed translation offers **Retry the translation** with its own
+count. A finished translation writes nothing to the note: saving the preview unchanged records
+a revision translated again, which claims the glossary only when every translation behind it
+used the version it asked for, and a preview with a missing text cannot be saved as translated
+again: the page offers no save for it, rendered or translated, until it is edited by hand. A
+note is never translated into a language it does not already have. Translating again is refused
+for a note a person wrote, a retired audience, a language the Organization no longer writes, and
+when no translation provider is configured. No AI request is made.
+
+![The Correct the Contributor note in vi page after Translate again: 81 texts have no translation under today's glossary, and sending them to DeepL costs 12,530 characters](assets/release-notes/rn-35-translate-again.webp)
 
 Once saved, the latest revision is the note wherever a note is read without a number: its
 tab, **Copy**, **Download**, and what a new automation run delivers. Saving delivers
@@ -939,21 +1061,38 @@ lists every revision, newest first, with how its text was made, when, by whom, i
 its difference from the one before, its Markdown, and a download named
 `<version>-<audience>-<language>.r<n>.md`. **Where it went** lists each automation action
 that delivered the note, with the revision it carried, and marks one **Behind** when the
-note has been corrected since; an administrator's **Deliver the correction** beside it opens
-the rule's correction form ([Delivering a correction](automation.md#delivering-a-correction)).
+note has been corrected since. Beside a destination the rule's correction form would offer, an
+administrator's **Deliver the correction** opens that form
+([Delivering a correction](automation.md#delivering-a-correction)); beside any other, the page
+gives the form's reason, and beside a Zendesk article it says **Correct it in Zendesk**, linked to
+the article, with the download of the latest revision to correct it from.
 A revision is never changed or removed; only a newer one
 supersedes it. Every member reads revisions; only administrators correct.
+
+![A note's revisions, newest first (by hand, rendered again, as published), each with its reason and difference, and where it went: the public changelog at revision 3, Zendesk behind at revision 1 with Correct it in Zendesk](assets/release-notes/rn-26-note-revisions.webp)
 
 REST clients call `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions`
 with `{"corrects", "content", "reason"}`, where `corrects` is the number of the revision being
 corrected, and get `201` with the new revision. To render again, they read
 `GET …/notes/{noteId}/correction-preview?origin=RENDERED`, which answers `content`,
-`previewHash`, `changed`, `missingTexts`, and `missingCharacters`, and save it with
+`previewHash`, `changed`, `missingTexts`, `missingCharacters`, and the preview's own
+`foreignWords`, which the revision keeps, and save it with
 `{"origin": "RENDERED", "corrects", "previewHash", "reason"}`. Rendering again is refused for
 a note a person wrote with `409 release_note_manual` and for a retired audience with
 `409 audience_retired`; saving a preview that rendering no longer gives with
 `409 release_note_preview_changed`, and one with untranslated texts with
-`409 release_note_render_incomplete`. Any `origin` but `RENDERED` in the preview is
+`409 release_note_render_incomplete`. To translate again, they read
+`GET …/correction-preview?origin=TRANSLATED`, which adds `characters`, what sending the missing
+texts costs now, and `translation`: `NONE` when nothing has been sent for them, `PENDING` while
+a translation waits, `FAILED` when one failed, and `READY` when every text has an answer. They
+send the missing texts with `POST …/notes/{noteId}/translations` and `{"characters": n}`, the
+count they were shown, and get `202` with `characters`, `missingTexts`, and `translation`; a
+count that has grown since is refused with `409 release_note_translation_grown` and the current
+`characters`, and a smaller one goes ahead. They save the preview with
+`{"origin": "TRANSLATED", "corrects", "previewHash", "reason"}`. Translating again is refused
+like rendering again, and also for a language the Organization no longer writes with
+`409 release_note_language_not_written` and without a translation provider with
+`409 release_note_translation_unavailable`. Any other `origin` in the preview is
 `400 release_note_correction_origin_invalid`. A revision that is no longer the latest is
 refused with `409 release_note_revision_stale`, text identical to the latest with
 `409 release_note_correction_unchanged`, a note of a release that is not published with

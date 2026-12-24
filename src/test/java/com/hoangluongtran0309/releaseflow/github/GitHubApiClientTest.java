@@ -5,12 +5,16 @@ import com.hoangluongtran0309.releaseflow.source.ChangedFileKind;
 import com.hoangluongtran0309.releaseflow.source.ChangedFiles;
 import com.hoangluongtran0309.releaseflow.source.ProviderAccess;
 import com.hoangluongtran0309.releaseflow.source.ProviderListing;
+import com.hoangluongtran0309.releaseflow.support.DeadEnds;
 import com.hoangluongtran0309.releaseflow.support.GitHubStub;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
@@ -21,6 +25,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GitHubApiClientTest {
 
     private static final String TOKEN = "github_pat_test-token";
@@ -183,13 +188,130 @@ class GitHubApiClientTest {
                     .isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> client.checkPullRequestAccess("acme", "releaseflow", TOKEN))
                     .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> client.updateReleaseBody("acme", "releaseflow", 42, "Notes.", TOKEN))
+                    .isInstanceOf(IllegalStateException.class);
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
         assertThat(GITHUB.requests()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"refused", "unresolved", "tls", "connect-timeout"})
+    void aCreateThatNeverLeftIsUnreachable(String kind, CapturedOutput output) {
+        try (DeadEnds closesOnAccept = DeadEnds.closesOnAccept(); DeadEnds connectTimeout = DeadEnds.connectTimeout()) {
+            String baseUrl = switch (kind) {
+                case "refused" -> "http://127.0.0.1:" + DeadEnds.closedPort();
+                case "unresolved" -> "http://" + DeadEnds.UNRESOLVABLE_HOST;
+                case "tls" -> closesOnAccept.origin("https");
+                default -> connectTimeout.origin("http");
+            };
+
+            GitHubReleaseResult created = client(baseUrl, Duration.ofSeconds(1))
+                    .createRelease("acme", "releaseflow", "1.5.0", "Notes.", TOKEN);
+
+            assertThat(created.status()).isEqualTo(GitHubReleaseResult.Status.UNREACHABLE);
+            assertThat(output).contains(
+                    "Could not reach GitHub to create the release of acme/releaseflow tagged 1.5.0; nothing was sent.");
+        }
+    }
+
+    @Test
+    void aCreateThatMayHaveArrivedIsUnavailable(CapturedOutput output) {
+        try (DeadEnds drops = DeadEnds.dropsAfterRequest()) {
+            GitHubReleaseResult created = client(drops.origin("http"), Duration.ofSeconds(1))
+                    .createRelease("acme", "releaseflow", "1.5.0", "Notes.", TOKEN);
+
+            assertThat(created.status()).isEqualTo(GitHubReleaseResult.Status.UNAVAILABLE);
+            // It may have been created, so the log does not say otherwise.
+            assertThat(output).contains("Could not reach GitHub to create the release of acme/releaseflow tagged 1.5.0.")
+                    .doesNotContain("nothing was sent");
+        }
+    }
+
+    @Test
+    void readsAReleasesIdAndWhetherItIsADraftAndEditsOnlyItsBody() {
+        GITHUB.publishedRelease("1.5.0", "Notes.\n\n<!-- releaseflow-action:x -->");
+
+        GitHubReleaseResult read = client.releaseByTag("acme", "releaseflow", "1.5.0", TOKEN);
+        assertThat(read.status()).isEqualTo(GitHubReleaseResult.Status.FOUND);
+        assertThat(read.release().id()).isPositive();
+        assertThat(read.release().draft()).isFalse();
+
+        GitHubReleaseResult edited = client.updateReleaseBody("acme", "releaseflow", read.release().id(),
+                "Corrected.", TOKEN);
+
+        assertThat(edited.status()).isEqualTo(GitHubReleaseResult.Status.FOUND);
+        assertThat(edited.release().body()).isEqualTo("Corrected.");
+        assertThat(GITHUB.releaseBody("1.5.0")).isEqualTo("Corrected.");
+        GitHubStub.RecordedRequest request = GITHUB.releaseRequests().getLast();
+        assertThat(request.method()).isEqualTo("PATCH");
+        assertThat(request.path()).isEqualTo("/repos/acme/releaseflow/releases/" + read.release().id());
+        assertThat(request.authorization()).isEqualTo("Bearer " + TOKEN);
+        assertThat(request.apiVersion()).isEqualTo("2022-11-28");
+
+        GITHUB.draftRelease("1.5.0");
+        assertThat(client.releaseByTag("acme", "releaseflow", "1.5.0", TOKEN).release().draft()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 403, 409, 422, 429, 500, 502, 503})
+    void endsARefusedEditAsRejectedAndAFailedOneAsUnavailable(int status) {
+        GITHUB.publishedRelease("1.5.0", "Notes.");
+        long id = client.releaseByTag("acme", "releaseflow", "1.5.0", TOKEN).release().id();
+        GITHUB.failReleaseUpdate(status, false);
+
+        GitHubReleaseResult edited = client.updateReleaseBody("acme", "releaseflow", id, "Corrected.", TOKEN);
+
+        // A 4xx wrote nothing; a 5xx may have written it.
+        assertThat(edited.status()).isEqualTo(status < 500
+                ? GitHubReleaseResult.Status.REJECTED
+                : GitHubReleaseResult.Status.UNAVAILABLE);
+        assertThat(GITHUB.releaseBody("1.5.0")).isEqualTo("Notes.");
+    }
+
+    @Test
+    void endsAnEditOfAReleaseThatIsGoneAsAbsent() {
+        assertThat(client.updateReleaseBody("acme", "releaseflow", 42, "Corrected.", TOKEN).status())
+                .isEqualTo(GitHubReleaseResult.Status.ABSENT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"refused", "unresolved", "tls", "connect-timeout"})
+    void anEditThatNeverLeftIsUnreachable(String kind, CapturedOutput output) {
+        try (DeadEnds closesOnAccept = DeadEnds.closesOnAccept(); DeadEnds connectTimeout = DeadEnds.connectTimeout()) {
+            String baseUrl = switch (kind) {
+                case "refused" -> "http://127.0.0.1:" + DeadEnds.closedPort();
+                case "unresolved" -> "http://" + DeadEnds.UNRESOLVABLE_HOST;
+                case "tls" -> closesOnAccept.origin("https");
+                default -> connectTimeout.origin("http");
+            };
+
+            GitHubReleaseResult edited = client(baseUrl, Duration.ofSeconds(1))
+                    .updateReleaseBody("acme", "releaseflow", 42, "Corrected.", TOKEN);
+
+            assertThat(edited.status()).isEqualTo(GitHubReleaseResult.Status.UNREACHABLE);
+            assertThat(output).contains("Could not reach GitHub to edit release 42 of acme/releaseflow; nothing was sent.");
+        }
+    }
+
+    @Test
+    void anEditThatMayHaveArrivedIsUnavailable(CapturedOutput output) {
+        try (DeadEnds drops = DeadEnds.dropsAfterRequest()) {
+            GitHubReleaseResult edited = client(drops.origin("http"), Duration.ofSeconds(1))
+                    .updateReleaseBody("acme", "releaseflow", 42, "Corrected.", TOKEN);
+
+            assertThat(edited.status()).isEqualTo(GitHubReleaseResult.Status.UNAVAILABLE);
+            assertThat(output).contains("Could not reach GitHub to edit release 42 of acme/releaseflow.")
+                    .doesNotContain("nothing was sent");
+        }
+    }
+
     private static GitHubApiClient client(Duration timeout) {
-        return new GitHubApiClient(GITHUB.baseUrl(), timeout, new ObjectMapper(), Clock.systemUTC());
+        return client(GITHUB.baseUrl(), timeout);
+    }
+
+    private static GitHubApiClient client(String baseUrl, Duration timeout) {
+        return new GitHubApiClient(baseUrl, timeout, new ObjectMapper(), Clock.systemUTC());
     }
 }

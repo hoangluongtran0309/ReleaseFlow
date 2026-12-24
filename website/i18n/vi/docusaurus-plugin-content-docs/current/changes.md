@@ -293,9 +293,21 @@ review không thể là Unknown, có thể gỡ cờ phá vỡ tương thích ho
 
 Xác nhận mà không thay đổi gì sẽ giữ nguồn phân loại ban đầu (quy tắc hoặc AI). Đổi category,
 cờ phá vỡ tương thích hoặc cờ bảo mật sẽ khiến người review trở thành nguồn phân loại, hiển thị là "Sửa lại
-bởi". Một thay đổi có thể được review lại; lần review gần nhất được giữ.
+bởi". Một thay đổi có thể được review lại; thẻ ghi tên lần review gần nhất.
+
+Mọi lần review đều được giữ ([ADR-0048](adr/0048-keeping-every-review-of-a-change.md)). Dưới dòng
+ghi lần gần nhất, **Các lần review (2)** mở ra danh sách mọi lần review của thay đổi, mới nhất trước:
+ai và khi nào, review ở đâu (trong Hộp thay đổi, khi quyết định một release kèm phiên bản và việc
+duyệt hay sửa, hoặc khi gộp một thay đổi tracker vào nó), category cùng cờ phá vỡ tương thích và cờ
+bảo mật đã ghi, lần đó sửa lại hay xác nhận phân loại, và ghi chú của quyết định. Tab Review của một
+release hiển thị cùng danh sách dưới mỗi thay đổi. Việc đưa release về nháp, từ chối một thay đổi
+trong release, hay huỷ bỏ release đều để nguyên danh sách. Với thay đổi được review trước khi ReleaseFlow giữ
+mọi lần review, mục cũ nhất là thay đổi như lúc đó, dưới lần review gần nhất khi ấy: các lần review
+trước đó không được lưu. Tên người, phiên bản, ghi chú và tên category giữ nguyên như lúc được ghi.
 
 ![Một thay đổi sau khi một người sửa category thành Fix: thẻ ghi ai đã sửa](assets/changes/c-8-correct.webp)
+
+![Các lần review của một thay đổi, mới nhất trước: xác nhận khi quyết định release v1.5.1, và lần review trong Hộp thay đổi trước đó, mỗi lần có người review và thời gian](assets/changes/c-16-reviews.webp)
 
 REST client gọi `POST /api/projects/{projectId}/changes/{changeId}/review` với phiên đăng nhập,
 CSRF token và `{"category": "fix", "breaking": false, "security": true}`. Category là một mã
@@ -304,6 +316,9 @@ có nó: khi đó review xác nhận cờ mà thay đổi đang có, còn `false
 đổi API trả về đều có `security`. Lời gọi trả về thay đổi đã cập nhật; `400 invalid_change_review` cho
 `unknown`, một category đã lưu trữ, hoặc một mã không có trong danh mục; `400 validation_failed`
 khi thiếu trường; và `404 change_not_found` cho thay đổi của Organization khác.
+
+`GET /api/projects/{projectId}/changes` trả về `reviews` cho mỗi thay đổi, mới nhất trước; xem
+[tài liệu API](api.md#changes--changes-and-review).
 
 ## Loại một thay đổi khỏi release {#excluding-a-change-from-releases}
 

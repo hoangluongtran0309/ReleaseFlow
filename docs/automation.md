@@ -139,8 +139,17 @@ delivery and how it ended. The first action that fails stops the ones behind it,
 and **Run again** repeats only that one. An action whose outcome nobody could
 confirm — a connection that dropped after the request went out, or a worker that
 stopped for five minutes — is recorded as unknown and never sent again on its
-own; repeating it asks you to confirm the delivery may happen twice. **Cancel**
-lets the action already on its way record its result and stops the rest.
+own; repeating it asks you to confirm the delivery may happen twice. An action whose
+request provably never went out — the destination refused the connection, its host did not
+resolve, the connection timed out opening, or the TLS handshake failed; for email, a mail
+server that could not be connected to — fails as `destination_unreachable` instead: nothing
+can have arrived, so **Run again** sends it without asking. A Zendesk help centre that cannot
+be reached fails this way at its token request; any other failure of that request is
+`zendesk_auth_rejected` or `zendesk_auth_unavailable`. Every call connects within half
+of `RELEASEFLOW_AUTOMATION_TIMEOUT` and answers within all of it, email included. **Cancel**
+lets the action already on its way record its result and stops the rest. It is offered only
+while an action is still pending or on its way; on a run with nothing left, a cancel through the
+API, or from a page opened earlier, answers with the run exactly as it was and changes nothing.
 
 An action for an audience that has been [retired](release-notes.md#retiring-an-audience)
 is **skipped** with `audience_retired` before it calls anything: nothing is sent for it,
@@ -192,7 +201,7 @@ disables a rule: the confirmation page lists the enabled rules it leaves without
 and the Automation page marks each one **No GitHub source connected** until the project
 has one again.
 
-![An action whose outcome is unknown: running it again may deliver twice](assets/automation/a-8-run-unknown.webp)
+![A run whose outcome is unknown: the Zendesk action marked Outcome unknown, the warning that it may deliver twice, and Run again as the only button](assets/automation/a-8-run-unknown.webp)
 
 ## Delivering a correction
 
@@ -201,37 +210,169 @@ person delivers it: saving a revision sends nothing, and publication, a schedule
 or a signed call never start a correction
 ([ADR-0046](adr/0046-correcting-a-published-note.md#amendment-2026-11-21-the-correction-run)).
 An administrator opens **Deliver a correction** on a rule, or **Deliver the correction** beside a
-destination the release page marks **Behind**, and chooses a published release. The form lists
-every action of the rule:
+destination the release page marks **Behind**, and chooses a published release. The release page
+shows that link only where the form offers the destination; anywhere else it gives the form's
+reason, and beside a Zendesk delivery it says **Correct it in Zendesk**, linked to the article,
+with the download of the latest revision. The form lists every action of the rule:
 
-- **Offered:** it delivered this release, and the note has a later revision than that delivery
-  carried. Public changelog actions are picked, and the line says which revision it delivers
-  and which the destination holds.
+- **Offered as a correction:** it delivered this release, and the note has a later revision
+  than that delivery carried. The line says which revision it delivers and which the destination
+  holds. Public changelog, GitHub Release, Confluence, and Notion actions are picked, since a
+  correction replaces the text people read there; Slack, Microsoft Teams, and email actions are offered but not picked,
+  since each correction there is one more message.
+- **Offered as a first delivery:** every run of it for this release was skipped, so it never
+  received the note
+  ([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)).
+  It gets the latest revision as a publication would deliver it, with no reason and no
+  "Corrected" subject, and is never picked by default.
 - **Not offered**, with the first reason that holds, in this order: its audience is retired;
-  Zendesk keeps the article it published, so correct it there by hand; correcting GitHub
-  Releases, Confluence, Notion, Slack, Microsoft Teams, and email comes later
-  ([#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88)); nobody knows whether its
-  last delivery arrived, so settle that run first; a delivery of it has not finished; it was
-  only ever skipped; it never delivered the release; or it already holds the latest revision.
-  An action only skipped or never delivered has nothing to correct: deliver it through a rule
-  run by hand that holds the same action, which is a first delivery of the latest revision
-  ([#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135) proposes a direct
-  path). One whose run failed can also be run again, which delivers the revision that run
+  Zendesk keeps the article it published, so correct it there by hand; nobody knows whether its
+  last delivery arrived, so settle that run first; a delivery of it has not finished; it was only
+  skipped and nothing in the release concerns its audience, so it would be skipped again; it
+  never delivered the release; its last delivery recorded no link to a page, so nothing says which
+  page to correct; its last delivery wrote a page on another Confluence site than the action's, so
+  correct that page there by hand; or it already holds the latest revision. An action that never ran
+  for the release, such as one added to the rule afterwards, is delivered through a rule run by
+  hand that holds it. One whose run failed can be run again, which delivers the revision that run
   carried; a correction is offered after it.
 
-The **reason** is what every picked destination shows under "Corrected on". It starts as the
-reasons of the revisions they have not received; edit it to say what readers will see change.
-It is at most 500 characters, in the note's language, and one correction is in one language:
-deliver each language in a correction of its own.
+Settling an unknown delivery to Slack, Teams, or email by running it again sends the revision
+that run carried, a second time if the first arrived; a newer revision follows in a correction
+of its own.
+
+The **reason** is what every picked correction shows under "Corrected on"; a first delivery
+shows none. It starts as the reasons of the revisions the picked corrections have not received;
+edit it to say what readers will see change. It is at most 500 characters, in the note's
+language, and the corrections of one run are in one language: deliver each language in a
+correction of its own. A first delivery in another language may share the run.
+
+![R1's Deliver a correction form for v1.6.0: GitHub Release, Notion and Confluence picked, Slack, email and Microsoft Teams ticked too, the public changelog and Zendesk not offered, and the reason written](assets/automation/a-14-deliver-a-correction.webp)
+
+What each destination receives:
+
+| Destination | A correction |
+| --- | --- |
+| Public changelog | A revision appended to the entry; see [A corrected entry](#a-corrected-entry). |
+| Confluence | A new version of the page the delivery recorded: the line "Corrected on 13 December 2026: {reason}" and the note, with the reason and `releaseflow-action:{run}` as the version message, so the page's history says who changed it and why. Its title stays. |
+| Notion | The content of the page the delivery created, replaced in place: the line "Corrected on 13 December 2026: {reason}" and the note. Its title and place stay, and Notion's page history keeps the earlier text. |
+| GitHub Release | The release of the version's tag, edited in place: its body becomes the line "Corrected on 13 December 2026: {reason}", the note, and the marker of the delivery that created the release, so every later correction finds the same release. Its tag, name, and assets stay. |
+| Slack, Microsoft Teams, email | One new message: "Corrected: Release 1.4.0", the line "Corrected on 13 December 2026: {reason}", then the note. The subject and the line are in the note's language, and the day is the one the run was created, in UTC. A message cannot be edited or taken back, so the earlier one stays. |
+
+![ReleaseFlow's correction in Slack: a new message "Corrected: Release v1.6.0" with the reason, then the operator note with the completed upgrade step](assets/automation/a-20-correction-messages.webp)
 
 The run is a **Correction** in the run history, with its reason and who asked for it, and each
-action says which revision it delivers and which it replaces. It holds only the picked actions,
-in the rule's order, and otherwise runs as any other run: the first action that does not
-succeed stops those behind it, an unknown outcome is repeated only when a person confirms, and
-an action whose audience was retired meanwhile is skipped with `audience_retired`. It is never
-skipped with `nothing_for_audience`: a correction replaces what a destination already holds, and
-skipping it would leave text the note no longer says. A public changelog action appends a
-revision to the entry; see [A corrected entry](#a-corrected-entry).
+action says "Correction: revision 3, replaces revision 1" or "First delivery of revision 3". It
+holds only the picked actions, in the rule's order, and otherwise runs as any other run: the
+first action that does not succeed stops those behind it, an unknown outcome is repeated only
+when a person confirms, and an action whose audience was retired meanwhile is skipped with
+`audience_retired`. A correction is never skipped with `nothing_for_audience`: it replaces what
+a destination already holds, and skipping it would leave text the note no longer says. A first
+delivery is, as any delivery is.
+
+![The correction run of R1 Announce on v1.6.0: started by dbvault Lead with its reason, succeeded, six deliveries each marked "Correction: revision 2, replaces revision 1"](assets/automation/a-15-correction-run.webp)
+
+### Correcting a GitHub Release
+
+A GitHub Release correction reads the release of the version's tag first, and writes only over
+the body the corrected delivery sent
+([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+ReleaseFlow records the SHA-256 of every body a GitHub Release action sends, so it knows that
+body again; GitHub keeps a body byte for byte, and only its line endings are read as `\n`. Nothing
+is written, and the action fails, when:
+
+- the tag has no release, or the release became a draft: `github_release_missing`;
+- the body lacks the marker of the delivery that created the release, so it is somebody else's:
+  `github_release_conflict`;
+- the body is not what the corrected delivery sent, because a person edited it on GitHub:
+  `github_release_edited`. Correct that release on GitHub by hand; ReleaseFlow never writes over
+  a person's edit;
+- reading the release failed: `github_unavailable`, or `github_rejected` when GitHub refused the
+  token; or GitHub refused the edit itself (`github_rejected`; a `404` is
+  `github_release_missing`).
+
+A failed correction can be run again, which starts from the read. An edit whose outcome nobody
+heard, a `5xx` or a connection lost after it was sent, is unknown, as any delivery is; running it
+again with the duplicate confirmed reads the release first, and a body it already sent means the
+edit landed, so it succeeds without editing twice. Editing a release takes the same token
+permission as creating one, so a token that publishes releases also corrects them. A delivery
+from before ReleaseFlow recorded these hashes was the release's first, and its body is rebuilt
+from the note it carried and its marker.
+
+![The v1.6.0 GitHub Release edited in place: the line "Corrected on 24 December 2026" with the reason, then the note's revision 2 with the completed upgrade step; tag and assets as before](assets/automation/a-17-correction-github.webp)
+
+### Correcting a Confluence page
+
+A Confluence correction reads the page the corrected delivery recorded, with
+`GET /wiki/api/v2/pages/{id}?body-format=storage`, and writes its next version only over the
+version ReleaseFlow last wrote: version 1 of a page the first delivery created, or a version
+whose message names the corrected delivery
+([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+It names the next version number, so Confluence refuses it with `409` if anybody saved a version
+in between. Nothing is written, and the action fails, when:
+
+- the page is gone, or is not current (in the trash, or archived), somebody saved a version
+  ReleaseFlow did not write, or Confluence answered `409`: `confluence_page_edited`. Correct the
+  page in Confluence by hand; ReleaseFlow never writes over a person's version;
+- reading the page failed: `correction_read_failed`, or `confluence_rejected` when Confluence
+  refused the token; or Confluence refused the new version (`confluence_rejected`);
+- the delivery it corrects recorded no link to a page: `correction_target_unknown`; or a page on
+  another site than the action's: `correction_target_other_site`. Either fails before any call.
+  Such a delivery is not offered in the first place (`TARGET_UNKNOWN` or `OTHER_SITE`): the offer
+  reads the recorded link exactly as the run does. A run takes the action's configuration when it
+  is created, so editing the site afterwards does not change where that run writes; the run still
+  reads the link again before calling anything. The site is compared as an origin, so writing it
+  again in another case or with a trailing slash keeps it the same site.
+
+A failed correction can be run again, which reads the page again. A version whose outcome nobody
+heard is unknown; running it again with the duplicate confirmed reads first, and a current
+version whose message names this run means the write landed, so nothing is written twice.
+
+A scoped API token also needs `read:page:confluence` to correct a page, where creating one needs
+only `write:page:confluence`. With a classic token, the account must still be allowed to view and
+edit the page, which a page restriction can refuse. Enabling a rule does not check either: a
+missing permission fails the correction as `confluence_rejected`, with nothing written.
+
+![The database administrators' Confluence page after the correction: the line "Corrected on 24 December 2026" with the reason, then the note with the added sentence about cli.properties and DBVAULT_URL](assets/automation/a-18-correction-confluence.webp)
+
+### Correcting a Notion page
+
+A Notion correction reads the page the corrected delivery created, with `GET /v1/pages/{id}`, and
+replaces its content with `PATCH /v1/pages/{id}/markdown` (`replace_content`) only while the
+integration is still the page's last editor
+([ADR-0046, amended 2026-12-13](adr/0046-correcting-a-published-note.md#1-what-each-destination-receives)).
+The page's ID is the 32 hexadecimal digits at the end of the link the delivery recorded, which is
+the link Notion answered with: `https://www.notion.so/…` for a page made before Notion moved its
+links in 2026, `https://app.notion.com/p/…` since; both are found. The reason is escaped so that
+Notion's markdown shows it as written, and its line breaks become spaces. The correction is written for Notion-Version `2026-03-11`, the version ReleaseFlow pins. Nothing is
+written, and the action fails, when:
+
+- the page is gone or no longer shared with the integration (Notion answers both with `404`), in
+  the trash, or archived, or anybody but the integration edited it last: `notion_page_edited`.
+  Correct the page in Notion by hand; ReleaseFlow never writes over a person's edit made before
+  its read;
+- reading the page failed: `correction_read_failed`, or `notion_rejected` when Notion refused the
+  token; or Notion refused the replacement (`notion_rejected`);
+- the content is over Notion's request limit of 500 KB, or would make more than 5,000 blocks:
+  `notion_content_too_large`, before any call;
+- the delivery it corrects recorded no link to a page: `correction_target_unknown`, before any
+  call. Such a delivery is not offered in the first place (`TARGET_UNKNOWN`): the offer reads the
+  recorded link exactly as the run does.
+
+Notion has no version number to name in the replacement, so unlike Confluence nothing refuses an
+edit a person makes between ReleaseFlow's read and its write, a window of about one request; the
+replacement then wins, and Notion's page history keeps the person's text. A failed correction can
+be run again, which reads the page again. A replacement whose outcome nobody heard (a `5xx`, which
+Notion says may still have saved it, or a connection lost after it was sent) is unknown; running
+it again with the duplicate confirmed reads first and, while the integration is still the last
+editor, replaces the content again. Notion cannot tell which call wrote the page, so that second
+replacement is made even when the first landed; it writes the same content, and the page's
+history shows two edits.
+
+Correcting a page needs the integration's **Read content** and **Update content** capabilities,
+besides **Insert content**, and the page must still be shared with it. Enabling a rule does not
+check them: a missing capability fails the correction as `notion_rejected`, with nothing written.
+
+![The contributors' Notion page with its content replaced by the correction: the line "Corrected on 24 December 2026", then revision 2; Activity shows it was edited and created by the ReleaseFlow integration](assets/automation/a-19-correction-notion.webp)
 
 ## REST
 
@@ -296,18 +437,23 @@ a run made before revisions existed carried revision `1`.
 
 `GET /{id}/corrections?releaseId=` answers `{"ruleId", "releaseId", "releaseVersion", "items",
 "suggestedReason"}`. Each item is `{"ruleActionId", "position", "actionType", "audienceName",
-"language", "unavailable", "picked", "carriedRevision", "latestRevision"}`, where
-`unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`, `LATER`,
-`UNKNOWN`, `IN_PROGRESS`, `ONLY_SKIPPED`, `NEVER_DELIVERED`, or `NOTHING_NEWER`.
-`POST /{id}/corrections` answers `202` with the run, whose `triggerType` is `CORRECTION` and
-whose `reason` is the one given; the request ID makes a repeat the same run, as `execute`'s
-does. Each action of a correction has `correctsRevision`, the revision the delivery it replaces
-had carried, and `null` on any other run. A rule's `triggerType` can never be `CORRECTION`.
+"language", "kind", "unavailable", "picked", "carriedRevision", "latestRevision"}`, where
+`kind` is `CORRECTION` or `FIRST_DELIVERY` for an offered action and `null` otherwise, and
+`unavailable` is `null` for an offered action, or `AUDIENCE_RETIRED`, `NOT_SUPPORTED`,
+`UNKNOWN`, `IN_PROGRESS`, `NOTHING_FOR_AUDIENCE`, `NEVER_DELIVERED`, `TARGET_UNKNOWN`,
+`OTHER_SITE`, or `NOTHING_NEWER`. `POST /{id}/corrections` answers `202` with the run, whose `triggerType` is
+`CORRECTION` and whose `reason` is the one given; the request ID makes a repeat the same run,
+as `execute`'s does. Each action of a correction run has `kind`, `CORRECTION` or
+`FIRST_DELIVERY`, and `null` on any other run; a correction also has `correctsRevision`, the
+revision the delivery it replaces had carried, which is `null` on anything else. A rule's
+`triggerType` can never be `CORRECTION`.
 
 A public changelog action's refusal is `public_changelog_conflict`, recorded on the
 action rather than returned to anybody; see [Public changelog](#public-changelog).
 Likewise, an action whose release has no ready note for its audience and language fails
 as `release_note_missing` when the worker reaches it; the release is published either way.
+An action whose destination could not be reached fails as `destination_unreachable`, and
+retrying its run needs no `confirmUnknown` ([Runs](#runs)).
 A skipped action is `SKIPPED` with its reason in `errorCode`, `audience_retired` or
 `nothing_for_audience` ([Runs](#runs)); a skip is not a refusal and has no Problem
 Details.
@@ -367,8 +513,11 @@ with `hreflang` and `lang`, and marked **Corrected** when that entry has a corre
 entry's own page names its language and does not list the other languages. The page
 around a note follows the reader's interface language, so `<html lang>` is that language
 and the note itself carries the entry's. An entry's `ETag` names its entry, its revision,
-and that interface language, such as `"{entry}-1-en"`: a reader who switches language gets
-the page in the new one rather than `304` for the old.
+that interface language, and the build that serves it, such as `"{entry}-1-en-9ce1462536ce"`:
+a reader who switches language gets the page in the new one rather than `304` for the old, and
+after a deployment every reader gets the page again once, since its template or stylesheet may
+have changed. The build is a short hash of ReleaseFlow's version and commit, so the tag does not
+say which version a deployment runs.
 
 ![A public changelog read signed out: one card per release, with a link for each language](assets/automation/a-9-public-changelog.webp)
 
@@ -403,7 +552,7 @@ was published. See [Delivering a correction](#delivering-a-correction).
   tháng 11 năm 2026: {reason}*, dated in UTC as the published date is. Below the note,
   **Earlier revisions** links to each one it replaced. It is cached as `public,
   max-age=300`, so a correction reaches a reader within five minutes, with an `ETag` of
-  `"{entry}-{revision}-{language}"`.
+  `"{entry}-{revision}-{language}-{build}"`.
 - **An earlier revision** answers at `…/releases/{entry}/revisions/{n}` for every `n` below
   the latest. It says which revision replaced it and when, never which is the latest now,
   so it never changes: `public, max-age=86400, immutable`. It asks search engines not to
@@ -420,3 +569,5 @@ was published. See [Delivering a correction](#delivering-a-correction).
   escaped once into the description's HTML, which the feed encodes as it encodes every
   description.
 - **Neither page names the person** who asked for the correction.
+
+![A corrected public changelog entry: the Vietnamese correction line with the run's reason above revision 3 ("dbvault-cli", "Endpoint"), and a link to revision 1 as published](assets/automation/a-16-corrected-entry.webp)

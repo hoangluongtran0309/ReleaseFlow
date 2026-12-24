@@ -15,7 +15,7 @@ triển khai, nên đăng ký lại cùng một email sẽ trả về `409 email
 Việc đăng ký cũng tạo sẵn [danh mục category](changes.md#categories) của Organization,
 bốn [audience](release-notes.md#audiences) mẫu, và địa chỉ changelog công khai.
 
-![Điền form đăng ký, rồi đăng nhập vào Organization vừa tạo](assets/workspace/w-1-register.webp)
+![Đăng ký một Organization: tên, ngôn ngữ note, tên của bạn, email và mật khẩu, rồi Tạo organization, kết thúc ở trang đăng nhập với thông báo organization đã sẵn sàng](assets/workspace/w-1-register.webp)
 
 Mật khẩu dài ít nhất 12 ký tự và tối đa 72 byte UTF-8, giới hạn mà BCrypt đọc được, và chỉ
 được lưu dưới dạng mã băm BCrypt. Quy tắc này cũng áp dụng khi chấp nhận lời mời.
@@ -82,7 +82,7 @@ quản trị viên cùng làm một lúc.
 
 ![Thành viên đã xoá, với người bị xoá, thời điểm và người xoá, phía trên Thay đổi thành viên: một lần xoá, một lần hạ quyền kèm một lời mời bị thu hồi, và một lần nâng quyền trước đó](assets/workspace/w-10-removed-members.webp)
 
-![Trang đăng nhập với thông báo phiên đã kết thúc vì quyền truy cập vào Organization đã thay đổi](assets/workspace/w-11-access-changed.webp)
+![Trang đăng nhập sau khi quyền thay đổi: phiên kết thúc vì quyền truy cập của người đó vào Organization này đã đổi, và họ có thể đăng nhập lại](assets/workspace/w-11-access-changed.webp)
 
 #### Khi có người rời đi {#when-someone-leaves}
 
@@ -149,7 +149,7 @@ Bên cạnh các con số, trang tổng quan liệt kê các nguồn của Proje
 chối vì chữ ký, và nguồn có đang im lặng, quá hạn hay đã ngắt kết nối không. Đây là thông tin,
 không phải một bước, nên nó không thay đổi bước nào được đề xuất.
 
-![Tổng quan của một Project mới: mọi bộ đếm bằng 0, và bước tiếp theo là kết nối nguồn](assets/workspace/w-5a-connect-a-source.webp)
+![Tổng quan của một Project mới: mọi bộ đếm bằng 0, và bước tiếp theo nên làm là Kết nối một nguồn](assets/workspace/w-5a-connect-a-source.webp)
 
 ![Tổng quan về sau: 125 thay đổi, một thay đổi cần review, 10 thay đổi phá vỡ tương thích và 7 release; bước tiếp theo là gom các thay đổi chưa thuộc release nào](assets/workspace/w-5b-collect-changes.webp)
 

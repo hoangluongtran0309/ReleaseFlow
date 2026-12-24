@@ -98,10 +98,13 @@ changes. A minor release only adds to a response: a new field goes beside the on
 already read rather than changing its shape. A change, for example, keeps
 `audienceNarratives` as a map from audience code to narrative text, and
 `audienceNarrativeDetails` beside it gives each narrative's `relevance`, `headline`, and
-`body` ([What each audience reads](release-notes.md#what-each-audience-reads)); Edit
-summary accepts either shape in `narratives`. Likewise a release gained `glossaries`, and
+`body`, and `leftOut`, the closing sentence the filter left out, only when there is one
+([What each audience reads](release-notes.md#what-each-audience-reads)); Edit
+summary accepts either shape in `narratives`, and never takes `leftOut`. Likewise a release gained `glossaries`, and
 each note `glossaryStatus` and `glossaryReason`, beside the fields it already had
-([Glossary](release-notes.md#glossary)). A change gained `security`, a release
+([Glossary](release-notes.md#glossary)), and each note, revision, and correction preview
+`foreignWords`, `null` when not checked
+([Words that may not be Vietnamese](release-notes.md#words-that-may-not-be-vietnamese)). A change gained `security`, a release
 `upgradeGuideUrl`, `previousReleaseId`, and `previousVersion`, and an audience
 `footerTemplateBody` and `footerTemplateVariants`; a request that leaves one of their
 fields out keeps working as before ([Footer](release-notes.md#footer)). The API has no version prefix and no
@@ -170,6 +173,15 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `GET /api/category-suggestions` | admin |
 | `POST /api/category-suggestions/{suggestionId}/decision` | admin |
 
+Each change of `GET …/changes`, and of a release's `GET …/releases/{releaseId}`, has `reviews`:
+every review of it, newest first ([ADR-0048](adr/0048-keeping-every-review-of-a-change.md)). A
+review has `reviewerId`, `reviewerName`, `reviewedAt`, `origin`, `releaseId`, `releaseVersion`,
+`decision`, `note`, `foldedChangeId`, `category` (`code` and `displayName`), `breaking`,
+`security`, and `corrected`. `origin` is `INBOX`, `RELEASE_DECISION`, `RELEASE_FOLD`, or
+`RECORDED_BEFORE_HISTORY`, a code that is never translated; the last is a change reviewed
+before history was kept, as it stood then, whose `corrected` is `null`. The fields that do not
+apply to a review's origin are `null`. Other responses that return a change leave `reviews` out.
+
 ### Releases and notes — [Release notes](release-notes.md)
 
 | Method and path | Role |
@@ -197,6 +209,7 @@ Roles: **public** needs no session; **member** needs any signed-in person;
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions` | admin |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | member |
+| `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations` | admin |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | member |
 | `GET /api/projects/{projectId}/release-assignments` | member |
 | `GET /api/audiences`, `POST /api/audiences` | admin |
@@ -263,7 +276,11 @@ a release that is not published yet has no revisions (`409 release_status_confli
 number the note does not have is `404 release_note_not_found`. An administrator corrects a
 note with `POST …/revisions` and `{"corrects", "content", "reason"}`, or renders it again from
 `GET …/correction-preview?origin=RENDERED` and saves `{"origin": "RENDERED", "corrects",
-"previewHash", "reason"}`, and the download takes `?revision={n}`; see [Correcting a published note](release-notes.md#correcting-a-published-note).
+"previewHash", "reason"}`, and the download takes `?revision={n}`. To translate it again under
+today's Project context and glossary, it reads `?origin=TRANSLATED`, which adds `characters` and
+`translation` (`NONE`, `PENDING`, `FAILED`, or `READY`), sends the missing texts with
+`POST …/notes/{noteId}/translations` and `{"characters": n}` (`202`), and saves
+`{"origin": "TRANSLATED", …}`; see [Correcting a published note](release-notes.md#correcting-a-published-note).
 
 ### Automation — [Automation](automation.md)
 
@@ -282,6 +299,26 @@ note with `POST …/revisions` and `{"corrects", "content", "reason"}`, or rende
 A run's action that was skipped is `SKIPPED`, and its `errorCode` says why:
 `audience_retired` or `nothing_for_audience`. A skip is not an error and has no Problem
 Details; see [Runs](automation.md#runs).
+A run's action whose destination could not be reached is `FAILED` with
+`destination_unreachable`: nothing was sent, so its retry needs no `confirmUnknown`.
+A GitHub Release correction writes nothing, and fails, when the tag has no release or it is a
+draft (`github_release_missing`), or when its body is not what the corrected delivery sent
+(`github_release_edited`); see [Correcting a GitHub Release](automation.md#correcting-a-github-release).
+A Confluence correction writes nothing, and fails, when the page is gone or somebody saved a
+version ReleaseFlow did not write (`confluence_page_edited`), when reading the page failed
+(`correction_read_failed`), or when the delivery it corrects recorded no link to a page
+(`correction_target_unknown`) or a page on another site than the action's
+(`correction_target_other_site`), both before any call; see
+[Correcting a Confluence page](automation.md#correcting-a-confluence-page).
+A Notion correction writes nothing, and fails, when the page is gone, in the trash, archived, or
+last edited by anybody but the integration (`notion_page_edited`), when reading the page failed
+(`correction_read_failed`), when the content is over Notion's limits (`notion_content_too_large`,
+before any call), or when the delivery it corrects recorded no link to a page
+(`correction_target_unknown`, before any call); see
+[Correcting a Notion page](automation.md#correcting-a-notion-page).
+An action of a correction run has `kind`: `CORRECTION` when it replaces a delivery, which
+`correctsRevision` names, or `FIRST_DELIVERY` when it delivers the latest revision to an action
+that was only skipped; see [Delivering a correction](automation.md#delivering-a-correction).
 
 ### Signed webhooks
 
@@ -302,8 +339,10 @@ Anonymous, `GET` only, and never given a session: `/changelog/{slug}`,
 `/changelog/{slug}/releases/{entryId}`, `/changelog/{slug}/releases/{entryId}/revisions/{n}`,
 and `/changelog/{slug}/rss.xml`. They answer pages and a feed, never Problem Details: an
 address nobody answers, and a number that is not an earlier revision, is `404` with no public
-caching. An entry is `public, max-age=300` with an `ETag` of `"{entryId}-{revision}-{language}"`,
-the language being the reader's interface language, and `304` to a matching `If-None-Match`;
+caching. An entry is `public, max-age=300` with an `ETag` of
+`"{entryId}-{revision}-{language}-{build}"`, the language being the reader's interface language and
+`{build}` the first 12 hexadecimal digits of the SHA-256 of the build's version and commit, and
+`304` to a matching `If-None-Match`;
 an earlier revision is `public, max-age=86400, immutable` with `X-Robots-Tag: noindex`. See
 [Public changelog](automation.md#public-changelog) and
 [A corrected entry](automation.md#a-corrected-entry).
@@ -337,5 +376,5 @@ an earlier revision is `public, max-age=86400, immutable` with `X-Robots-Tag: no
 | Glossary | `409` | `glossary_term_taken`, `glossary_limit` |
 | Releases | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
 | Releases | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete` |
+| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable` |
 | Automation | `400`, `404`, `409` | See [Automation](automation.md#rest) |

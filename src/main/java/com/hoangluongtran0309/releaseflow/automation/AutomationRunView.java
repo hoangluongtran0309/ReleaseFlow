@@ -39,7 +39,12 @@ public record AutomationRunView(
         return status == ExecutionStatus.UNKNOWN;
     }
 
+    /**
+     * Only an action still to come is something a cancellation can stop. A failed or unknown
+     * run whose actions have all ended has nothing left, and stays failed or unknown.
+     */
     public boolean cancellable() {
-        return status != ExecutionStatus.SUCCEEDED && status != ExecutionStatus.CANCELLED;
+        return actions.stream().anyMatch(action ->
+                action.status() == ExecutionStatus.PENDING || action.status() == ExecutionStatus.RUNNING);
     }
 }

@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -53,17 +53,21 @@
              carries it: the Release workflow refuses a tag without a CHANGELOG entry
              and builds that tag with -Drevision set. -->
         <revision>0.0.0-SNAPSHOT</revision>
+        <!-- The commit a build comes from, recorded with the version in
+             META-INF/build-info.properties. The Dockerfile and the Release workflow pass it;
+             any other build is "unknown", never a time, so a build stays reproducible. -->
+        <releaseflow.commit>unknown</releaseflow.commit>
         <java.version>21</java.version>
         <!-- An override of a version the Spring Boot parent manages goes here, with a
              comment naming the CVE it pulls a fix in for, and is listed in
              scripts/ci/check-version-overrides.sh, which fails CI once the parent
              manages the same version or a newer one, so an override can never quietly
-             hold a dependency back after a Boot upgrade. Spring Boot 4.2.0 manages
-             Tomcat 11.0.27 and Jackson 3.1.8 and 2.21.8, past every fix an override
+             hold a dependency back after a Boot upgrade. Spring Boot 4.2.1 manages
+             Tomcat 11.0.30 and Jackson 3.1.9 and 2.21.9, past every fix an override
              pulled in, so none is needed. -->
-        <alpinejs.version>3.17.5</alpinejs.version>
-        <anthropic-java.version>3.11.0</anthropic-java.version>
-        <commonmark.version>0.32.0</commonmark.version>
+        <alpinejs.version>3.17.6</alpinejs.version>
+        <anthropic-java.version>3.22.0</anthropic-java.version>
+        <commonmark.version>0.33.0</commonmark.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <frontend-maven-plugin.nodeVersion>v22.22.3</frontend-maven-plugin.nodeVersion>
         <frontend-maven-plugin.npmVersion>10.9.8</frontend-maven-plugin.npmVersion>
@@ -115,6 +119,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <!-- The starter's own implementation, at compile scope: an email delivery whose
+             server never connected is told apart by Angus's MailConnectException. -->
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>angus-mail</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -260,6 +270,24 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- The build's identity, its version and commit, for the public
+                         changelog's ETags. No time: the file depends on nothing else. -->
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                        <configuration>
+                            <excludeInfoProperties>
+                                <excludeInfoProperty>time</excludeInfoProperty>
+                            </excludeInfoProperties>
+                            <additionalProperties>
+                                <commit>${releaseflow.commit}</commit>
+                            </additionalProperties>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>com.github.eirslett</groupId>

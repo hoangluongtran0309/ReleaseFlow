@@ -1,5 +1,7 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.changelog.CorrectionLine;
+import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,17 +17,24 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Files the release note as a child page under a Notion page an administrator chose.
  * Notion is one known host the deployment configures, so unlike Slack there is no
  * address here that a request could choose: only the parent page and the integration
  * token come from the Action.
+ *
+ * <p>A correction replaces the content of the page the corrected delivery created (ADR-0046,
+ * amended 2026-12-13, parts 1 and 2): the page ID comes from the link it recorded, one read
+ * tells whether anybody but the integration edited the page last, and then
+ * {@code PATCH /v1/pages/{id}/markdown} with {@code replace_content} writes the correction line
+ * and the note. Notion has no version to name in the write, so a person's edit landing between
+ * the read and the write is replaced; Notion's page history keeps it.
  */
 @Component
 class NotionActionExecutor implements RuleActionExecutor {
@@ -34,6 +43,11 @@ class NotionActionExecutor implements RuleActionExecutor {
     static final String CONTENT_TOO_LARGE = "notion_content_too_large";
     static final String REJECTED = "notion_rejected";
     static final String CONFIGURATION_INVALID = "notion_configuration_invalid";
+    static final String PAGE_EDITED = "notion_page_edited";
+    // Notion's documented request limit, "500KB overall", applied to the whole body sent.
+    static final int MAX_REQUEST_BYTES = 500_000;
+    // Notion's documented limit on the blocks markdown may create in one call.
+    static final int MAX_BLOCKS = 5_000;
 
     private static final Logger log = LoggerFactory.getLogger(NotionActionExecutor.class);
 
@@ -49,14 +63,7 @@ class NotionActionExecutor implements RuleActionExecutor {
     ) {
         this.objectMapper = objectMapper;
         this.apiVersion = apiVersion;
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder()
-                        .connectTimeout(timeout)
-                        // A redirect proves nothing about who answered, so it is never followed.
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        JdkClientHttpRequestFactory requestFactory = OutboundCalls.requestFactory(timeout);
         this.restClient = RestClient.builder()
                 .baseUrl(apiBaseUrl)
                 .requestFactory(requestFactory)
@@ -85,6 +92,9 @@ class NotionActionExecutor implements RuleActionExecutor {
             parentPageId = NotionParentPage.normalized(command.configuration().get(NotionParentPage.KEY));
         } catch (AutomationActionInvalidException exception) {
             return ActionResult.failed(CONFIGURATION_INVALID);
+        }
+        if (command.correction() != null) {
+            return correct(command);
         }
         String content = command.noteContent();
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_CONTENT_BYTES) {
@@ -121,10 +131,187 @@ class NotionActionExecutor implements RuleActionExecutor {
             log.warn("Notion refused the note of release {} with HTTP {}.", command.releaseId(), status);
             return ActionResult.failed(REJECTED);
         } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Notion with the note of release {}; nothing was sent.", command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
             // Notion may have created the page before the connection failed.
             log.warn("Could not reach Notion with the note of release {}.", command.releaseId());
             return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);
         }
+    }
+
+    /**
+     * Reads the page, then replaces its content only while the integration is still its last
+     * editor. The read writes nothing, so any failure of it is a failure; a page that is gone,
+     * in the trash, or archived, or that anybody else edited last, is refused with nothing
+     * written. A repeat of a write nobody heard about reads the same way and writes the same
+     * content again: Notion cannot tell which call wrote it, and the content is the same either
+     * way.
+     */
+    private ActionResult correct(ActionCommand command) {
+        ActionCommand.Correction correction = command.correction();
+        // Read as the offer read it when the run was created; read again here, so a link changed
+        // since cannot point the correction elsewhere. Nothing is called without a page.
+        Optional<String> found = NotionPageLink.pageId(correction.correctedExternalReference());
+        if (found.isEmpty()) {
+            return ActionResult.failed(ActionResult.CORRECTION_TARGET_UNKNOWN);
+        }
+        String pageId = found.get();
+        String content = escapeLine(CorrectionLine.of(command.language(), correction.correctedAt(),
+                correction.reason())) + "\n\n" + command.noteContent();
+        Map<String, Object> body = Map.of(
+                "type", "replace_content",
+                "replace_content", Map.of("new_str", content)
+        );
+        if (tooLarge(body) || blocks(content) > MAX_BLOCKS) {
+            return ActionResult.failed(CONTENT_TOO_LARGE);
+        }
+        final Page page;
+        try {
+            ResponseEntity<String> read = restClient.get()
+                    .uri("/v1/pages/{id}", pageId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + command.rawSecret())
+                    .header("Notion-Version", apiVersion)
+                    .retrieve()
+                    .toEntity(String.class);
+            Optional<Page> parsed = read.getStatusCode().is2xxSuccessful() ? page(read.getBody()) : Optional.empty();
+            if (parsed.isEmpty()) {
+                log.warn("Notion answered HTTP {} without a page reading page {} for release {}.",
+                        read.getStatusCode().value(), pageId, command.releaseId());
+                return ActionResult.failed(ActionResult.CORRECTION_READ_FAILED);
+            }
+            page = parsed.get();
+        } catch (RestClientResponseException exception) {
+            int status = exception.getStatusCode().value();
+            log.warn("Notion answered HTTP {} reading page {} for release {}.", status, pageId, command.releaseId());
+            if (status == 404) {
+                // Gone, or no longer shared with the integration: Notion answers both alike.
+                return ActionResult.failed(PAGE_EDITED);
+            }
+            return ActionResult.failed(status == 401 || status == 403 ? REJECTED : ActionResult.CORRECTION_READ_FAILED);
+        } catch (RestClientException exception) {
+            log.warn("Could not reach Notion to read page {} for release {}.", pageId, command.releaseId());
+            return ActionResult.failed(ActionResult.CORRECTION_READ_FAILED);
+        }
+        if (page.removed() || !page.lastEditedBy().equals(page.createdBy())) {
+            return ActionResult.failed(PAGE_EDITED);
+        }
+        try {
+            ResponseEntity<String> replaced = restClient.patch()
+                    .uri("/v1/pages/{id}/markdown", pageId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + command.rawSecret())
+                    .header("Notion-Version", apiVersion)
+                    .body(body)
+                    .retrieve()
+                    .toEntity(String.class);
+            if (replaced.getStatusCode().is2xxSuccessful()) {
+                return ActionResult.succeeded(correction.correctedExternalReference());
+            }
+            // A redirect is not followed, so nothing was written wherever it pointed.
+            log.warn("Notion answered HTTP {} replacing page {} for release {}.",
+                    replaced.getStatusCode().value(), pageId, command.releaseId());
+            return ActionResult.failed(REJECTED);
+        } catch (RestClientResponseException exception) {
+            int status = exception.getStatusCode().value();
+            log.warn("Notion answered HTTP {} replacing page {} for release {}.", status, pageId, command.releaseId());
+            // Notion documents that a write may save its change and still answer 503.
+            return exception.getStatusCode().is5xxServerError()
+                    ? ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN)
+                    : ActionResult.failed(REJECTED);
+        } catch (RestClientException exception) {
+            if (OutboundCalls.neverSent(exception)) {
+                log.warn("Could not reach Notion to replace page {} for release {}; nothing was sent.",
+                        pageId, command.releaseId());
+                return ActionResult.failed(ActionResult.DESTINATION_UNREACHABLE);
+            }
+            // The content may have been replaced before the connection failed.
+            log.warn("Could not reach Notion to replace page {} for release {}.", pageId, command.releaseId());
+            return ActionResult.unknown(ActionResult.OUTCOME_UNKNOWN);
+        }
+    }
+
+    // The page as Notion's read gives it, with what a correction decides on; empty when it is not one.
+    private Optional<Page> page(String body) {
+        try {
+            JsonNode page = objectMapper.readTree(body == null ? "" : body);
+            if (page == null || !page.isObject()) {
+                return Optional.empty();
+            }
+            String createdBy = page.path("created_by").path("id").asString("");
+            String lastEditedBy = page.path("last_edited_by").path("id").asString("");
+            if (createdBy.isBlank() || lastEditedBy.isBlank()) {
+                return Optional.empty();
+            }
+            // 2026-03-11 answers in_trash and is_archived; archived is the older name of in_trash.
+            boolean removed = page.path("in_trash").asBoolean(false)
+                    || page.path("is_archived").asBoolean(false)
+                    || page.path("archived").asBoolean(false);
+            return Optional.of(new Page(createdBy, lastEditedBy, removed));
+        } catch (JacksonException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private boolean tooLarge(Map<String, Object> body) {
+        try {
+            return objectMapper.writeValueAsBytes(body).length > MAX_REQUEST_BYTES;
+        } catch (JacksonException exception) {
+            return true;
+        }
+    }
+
+    /**
+     * At least as many blocks as Notion makes of this markdown: every line that is not blank,
+     * outside a fenced code block, and one for each fenced block. A paragraph written over two
+     * lines is one block, so this counts too many rather than too few.
+     */
+    static int blocks(String markdown) {
+        int blocks = 0;
+        String fence = null;
+        for (String line : markdown.split("\\R", -1)) {
+            String trimmed = line.strip();
+            if (fence != null) {
+                if (trimmed.startsWith(fence)) {
+                    fence = null;
+                }
+                continue;
+            }
+            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                fence = trimmed.substring(0, 3);
+                blocks++;
+            } else if (!trimmed.isEmpty()) {
+                blocks++;
+            }
+        }
+        return blocks;
+    }
+
+    /**
+     * The correction line as one paragraph of Notion's markdown that reads as written: line
+     * breaks become a space, so nothing in it starts another block, and each character Notion's
+     * enhanced markdown says to escape outside code is escaped with a backslash, and so is {@code _},
+     * which it does not list but shows as written once escaped.
+     */
+    static String escapeLine(String text) {
+        StringBuilder escaped = new StringBuilder(text.length() + 16);
+        for (int index = 0; index < text.length(); index++) {
+            char character = text.charAt(index);
+            if (character == '\r' || character == '\n') {
+                if (escaped.isEmpty() || escaped.charAt(escaped.length() - 1) != ' ') {
+                    escaped.append(' ');
+                }
+                continue;
+            }
+            if ("\\*~`$[]<>{}|^_".indexOf(character) >= 0) {
+                escaped.append('\\');
+            }
+            escaped.append(character);
+        }
+        return escaped.toString();
+    }
+
+    private record Page(String createdBy, String lastEditedBy, boolean removed) {
     }
 
     /** The page Notion says it created, or nothing: the delivery happened either way. */

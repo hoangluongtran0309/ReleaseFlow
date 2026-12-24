@@ -7,7 +7,7 @@ where it first appears; ADRs are linked from the slice they record.
 
 ### Foundation (V1–V3)
 
-- One Java 21, Spring Boot 4.1.1 Maven application.
+- One Java 21, Spring Boot 4.2.1 Maven application.
 - JSON status endpoint and server-rendered home page.
 - Organization plus administrator AppUser registration through REST and
   Thymeleaf.
@@ -243,7 +243,14 @@ where it first appears; ADRs are linked from the slice they record.
     `CANCELLED`: the first action that does not succeed stops the rest, an action
     whose worker stopped becomes unknown after five minutes and is never repeated
     without a person confirming the duplicate, a retry resets only that action,
-    and cancelling lets the action already running record its result;
+    cancelling lets the action already running record its result, and cancelling a run
+    with no action pending or running changes nothing (#187);
+  - a delivery whose request provably never left — refused, a host that does not resolve,
+    a connect timeout, a failed TLS handshake, or a mail server never connected to — is
+    `FAILED` with `destination_unreachable` and retried without confirmation; every call
+    connects within half of its timeout, and email is bounded like the rest;
+  - every scheduled worker on a scheduling thread of its own, so one held job no longer
+    stalls the others;
   - GitHub Release deliveries that borrow the project's source token and mark
     their own release, Slack deliveries to an allowlisted incoming webhook, and
     email deliveries through the deployment's SMTP server;
@@ -780,7 +787,7 @@ where it first appears; ADRs are linked from the slice they record.
   - a note's `updated_at` moves only when its ready text changes, by `ready_content_sha256`;
   - `V42` fills `last_edited_at` and the digest for approved releases' notes only, since a
     published release's notes cannot be written.
-- The review history of a change, #114's other part, is #143.
+- The review history of a change, #114's other part, is #143; see [Review history (V45)](#review-history-v45).
 
 ### Folds after the release, and without evidence (V43)
 
@@ -831,13 +838,214 @@ where it first appears; ADRs are linked from the slice they record.
     filter that rewrites the links runs in the error dispatch as well as the request;
   - the browser suite checks that a second page takes its stylesheet and scripts from the cache.
 
+### Review history (V45)
+
+- [ADR-0048](adr/0048-keeping-every-review-of-a-change.md) (#143), with Flyway `V45`:
+  - every review of a change is a `change_reviews` row, written by `ChangeReviewService` in the
+    change's transaction after it locks the change: who, when, where from (the Inbox, a
+    release's decision with its version, action, and note, or a fold with the folded change),
+    the category and flags it recorded, and whether it corrected or confirmed;
+  - the database refuses every update and delete of a row, and `changes_review_in_history`
+    refuses a commit that changes a change's review without one; a fold locks its two changes
+    in ascending ID;
+  - `V45` copies each change reviewed before it as `RECORDED_BEFORE_HISTORY`, and the pages say
+    earlier reviews were not kept;
+  - the Change Inbox and a release's Review tab list every review under **Reviews (n)**; the
+    changes API and a release's `GET` give each change `reviews`;
+  - a return to draft and a discarded release keep the reviews their decisions recorded.
+
+### Correcting a published note, Slice B: messages and first deliveries
+
+- The first part of #88 and all of #135, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  with no migration:
+  - the correction offer asks its reasons in the amendment's order, gives each offered item a
+    `kind`, `CORRECTION` or `FIRST_DELIVERY`, and drops `ONLY_SKIPPED`: an action whose runs were
+    all skipped is offered a first delivery of the latest revision unless ADR-0035's skip would
+    hold again (`NOTHING_FOR_AUDIENCE`), and is never picked by default;
+  - a first delivery is an action run of a `CORRECTION` run that names no corrected delivery,
+    decided when the run is created and delivered as at publication; one language per run counts
+    only the corrections;
+  - Slack, Microsoft Teams, and email take a correction as one new message, offered but not
+    picked: "Corrected: Release {version}" and the correction line, in the note's language, then
+    the note; GitHub's, Confluence's, and Notion's corrections came in the parts below;
+  - action runs give `kind` in a correction run, and the run history reads "Correction: revision
+    2, replaces revision 1" or "First delivery of revision 1";
+  - "Where it went" asks the form's own code: **Deliver the correction** only where the form
+    offers it, **Correct it in Zendesk** with the article and the latest revision's download
+    beside a Zendesk delivery (FINDINGS #44), and the form's reason anywhere else;
+  - the difference between two revisions is as tall as the note, so a later change is never
+    below a fixed box's fold (FINDINGS #46);
+  - the browser suite's stand-in answers Slack and Microsoft Teams, so a correction and a first
+    delivery reach them on the suite's stack.
+
+### Correcting a published note, Slice B: translating again
+
+- The second part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  part 3, with no migration:
+  - `GET …/correction-preview?origin=TRANSLATED` renders a published note with each text it uses
+    under today's Project context and glossary, and adds `characters` and `translation` (`NONE`,
+    `PENDING`, `FAILED`, or `READY`); with nothing changed since publication it costs nothing and
+    creates no job;
+  - `POST …/notes/{noteId}/translations` with `{"characters": n}` sends only the missing texts
+    through the queue, one job per subject with only this note's texts, retrying a failed one,
+    and answers `202`; a count that has grown is `409 release_note_translation_grown`;
+  - a finished translation writes nothing to the note; saving the preview records a `TRANSLATED`
+    revision, which claims the glossary only as its answers used it and counts its texts, and a
+    preview with a missing text is `409 release_note_render_incomplete`;
+  - translating again is refused for a note a person wrote, a retired audience, a language the
+    Organization no longer writes (`409 release_note_language_not_written`), and without a
+    translation provider (`409 release_note_translation_unavailable`); no AI request is made;
+  - the correction page offers **Translate again**, says how many texts are missing or waiting,
+    and offers **Send to DeepL** or **Retry the translation** with the characters it costs.
+
+### Correcting a published note, Slice B: GitHub Releases (V46)
+
+- The third part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  parts 1, 2, and 9, with Flyway `V46` and dbvault's confirmation of GitHub's body (part 7):
+  - a GitHub Release takes a correction, picked by default: `GET …/releases/tags/{tag}`, which
+    now reads the release's `id` and `draft`, then `PATCH …/releases/{id}` with the body alone,
+    the escaped correction line, the note, and the first delivery's marker;
+  - `V46` adds `automation_action_runs.sent_body_sha256`, the SHA-256 of every body a GitHub
+    Release action run sends, with `\n` line endings, recorded with its outcome whenever the
+    write was made, `UNKNOWN` included, and only for that type; no existing row changes;
+  - a correction writes only over the body the corrected delivery sent, by its hash, or rebuilt
+    as a first delivery's for a delivery from before `V46`; it refuses, with nothing written, no
+    release or a draft (`github_release_missing`), a body without the first delivery's marker
+    (`github_release_conflict`), and a body a person edited (`github_release_edited`); a failed
+    read is `github_unavailable` or `github_rejected`, and a refused edit `github_rejected`;
+  - a retry starts from the read, and a confirmed retry of an unknown edit that finds the body it
+    sent succeeds without editing twice;
+  - the run history explains `github_release_missing` and `github_release_edited` in both
+    interface languages.
+
+### Correcting a published note, Slice B: Confluence pages
+
+- The fourth part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  parts 1, 2, and 6, with no migration and dbvault's confirmation of the lab's page (part 7):
+  - a Confluence page takes a correction, picked by default: `GET /wiki/api/v2/pages/{id}?body-format=storage`
+    of the page the corrected delivery recorded, then `PUT` of its next version with the title as
+    read, the correction line and the note, and the reason with `releaseflow-action:{run}` as the
+    version message;
+  - it writes only over version 1 of a page the first delivery created, or a version whose message
+    names the corrected delivery; a page that is gone or not current, a version somebody else
+    saved, and Confluence's `409` are `confluence_page_edited`, with nothing written;
+  - a failed read is `correction_read_failed`, or `confluence_rejected` when the token is refused;
+    a refused write is `confluence_rejected`; a confirmed retry of an unknown write that finds its
+    own message succeeds without writing twice;
+  - the offer and the run read the recorded link the same way (`ConfluencePageLink`): a delivery
+    that recorded no link to a page is not offered (`TARGET_UNKNOWN`, seventh in the amendment's
+    order), nor is one that wrote a page on another Confluence site than the action's
+    (`OTHER_SITE`, eighth); a run that meets either fails as `correction_target_unknown` or
+    `correction_target_other_site` before any call. The site is compared as an origin, so a
+    change of case or a trailing slash keeps it the same site;
+  - the run history explains `confluence_page_edited`, `correction_target_unknown`,
+    `correction_target_other_site`, and `correction_read_failed` in both interface languages.
+
+### Correcting a published note, Slice B: Notion pages
+
+- The fifth and last part of #88, under
+  [ADR-0046's 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form),
+  parts 1, 2, and 6, with no migration and dbvault's write to a throwaway page (part 7):
+  - a Notion page takes a correction, picked by default: `GET /v1/pages/{id}` of the page the
+    corrected delivery created, then `PATCH /v1/pages/{id}/markdown` with `replace_content`, on
+    Notion-Version `2026-03-11`, of the correction line and the note. No marker is added;
+  - it writes only while the integration is still the page's last editor; a page that is gone,
+    no longer shared, in the trash, or archived, or that anybody else edited last, is
+    `notion_page_edited`, with nothing written. Notion has no version to name in the write, so an
+    edit between the read and the write is replaced, and Notion's page history keeps it;
+  - a failed read is `correction_read_failed`, or `notion_rejected` when the token is refused; a
+    refused write is `notion_rejected`; a confirmed retry of an unknown write reads again and
+    writes the same content again, since nothing on the page names the call that wrote it;
+  - the content is refused before any call as `notion_content_too_large` over Notion's 500 KB
+    request limit or 5,000 blocks, and the reason is escaped for Notion's enhanced markdown, `_`
+    included;
+  - the offer and the run read the recorded link the same way (`NotionPageLink`): the page ID is
+    the 32 hexadecimal digits at its end, for the `www.notion.so` and the `app.notion.com/p/`
+    links alike; a delivery whose link has none is not offered (`TARGET_UNKNOWN`), and a run that
+    meets one fails as `correction_target_unknown` before any call;
+  - `LATER` is gone from the offer: every destination but Zendesk takes a correction;
+  - the run history explains `notion_page_edited` in both interface languages.
+
+### A public page's ETag names its build
+
+- #204, with no migration and no new error code: every public changelog page's ETag is
+  `"{entryId}-{revision}-{language}-{build}"`, so a deployment changes every tag once and a tag
+  never names two different bodies, under
+  [ADR-0046's 2026-12-16 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-16-the-build-in-a-public-pages-etag);
+  - `{build}` is 12 hexadecimal digits of the SHA-256 of the version and commit in the JAR's
+    `META-INF/build-info.properties`, which has no time; the tag does not spell out the version
+    or the commit, though like the hashed asset URLs it can be matched against published
+    releases; the image's build stage and the Release workflow record the commit, and any other
+    build records `unknown`;
+  - the Release workflow checks that the JAR's build information names the tag's version and
+    commit.
+
+### Words that may not be Vietnamese (V47)
+
+- [ADR-0036, amended 2026-12-22](adr/0036-translation-glossary.md#amendment-2026-12-22-words-that-may-not-be-vietnamese)
+  (#112, its first part), with Flyway `V47`:
+  - each Vietnamese note and revision rendered or translated again keeps the words its
+    translations may have left in another language: Latin, no Vietnamese syllable, and neither in
+    the text DeepL was sent nor in the glossary; code spans, URLs, paths, identifiers, capitals,
+    versions, and single letters are no words, a word that only begins with a capital is one, and a
+    word a source word begins with is in it, as is a consonant and "y" whose "ies" form begins one;
+  - the release page lists them under each note, with what they mean, in both interface
+    languages, and a published release's page lists those of the revision each note shows; a
+    correction's preview lists its own; the API gives `foreignWords` on notes, revisions, and
+    correction previews, and `null` when not checked;
+  - no public changelog page, feed, or Action delivery carries them, nothing is changed or
+    blocked, and no provider is called;
+  - the golden replay lists "skript" on exactly the six Vietnamese notes whose snapshots hold it.
+
+### A narrative's closing filler
+
+- The first part of
+  [ADR-0035's 2026-12-23 amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing)
+  (#113), with no migration:
+  - an AI narrative's closing sentence that only says nothing needs doing is left out of the
+    narrative when the AI classifies a change or writes its missing narratives; never the only
+    sentence, never one that says more, "manual", "immediate", or "at this stage", never on a
+    breaking change or one with a migration step, and never a headline, a limitation, or a
+    person's words;
+  - the sentence is kept beside the narrative as `leftOut`, shown on the change page in both
+    interface languages and in the changes API, and cleared by Edit summary; it never reaches a
+    note, DeepL, or the AI;
+  - measured on gpt-4.1's recorded answers: 102 distinct sentences from 294 of 3,410 bodies,
+    the same in the Java rule as in the scan, and to be measured again on another model.
+- #113's limitation that restates a narrative, and code spans, are not done.
+
+### Narratives beside their evidence
+
+- The first part of #111: on a release's Review tab, in review or approved, **Narratives (n)**
+  under each change shows every active audience's narrative beside the change's evidence:
+  - what changed, its limitations and migration step, and its changed files, all counted: the
+    first ten, up to ninety more under **Show n more**, and for a longer list a line, before
+    any path, that it is cut and the Change Inbox lists every file; or why the files are not
+    there. A change of 999 files, the most a source hands over, makes a 330 KB panel uncut and
+    about 37 KB cut;
+  - for each audience, the relevance its note reads the change with, the sentence left out,
+    and whether the change reaches the note, from the note's own rule; a missing narrative
+    says what the note shows instead;
+  - a person's edit named once; retired audiences are not listed;
+  - plain, escaped text, no extra query (30 statements for a release of 25 changes, before and
+    after), no API field, no AI call, and nothing it decides or blocks.
+- #111's second part, the AI naming the evidence each narrative rests on, is not done.
+
 ## In progress
 
-Nothing is in progress.
+- ADR-0046's Slice B for 1.5.0, as
+  [its 2026-12-13 amendment](adr/0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)
+  decides it. Messages, first deliveries, translating a published note again, and GitHub
+  Release, Confluence, and Notion corrections are in place (above); part 8's acceptance on the
+  lab remains, with the release that carries them (#88). Zendesk stays out.
 
 ## Planned
 
-Nothing is planned beyond the slices above. New work starts from the
+Nothing else is planned beyond the slices above. New work starts from the
 deliberately deferred list below, one reviewed slice at a time.
 
 ## Deliberately deferred
@@ -881,13 +1089,9 @@ deliberately deferred list below, one reviewed slice at a time.
 - A release that collects changes from more than one Project.
 - Change Inbox pagination and search.
 - A dashboard beyond one Project at a time, and figures on it that are not counts.
-- Review history, comments, reviewer roles, and bulk review.
+- Comments on a review, reviewer roles, and bulk review.
 - Item reordering.
 - Unpublishing a release or withdrawing a public changelog entry; ADR-0046 corrects a
   published note with a new revision and decides neither.
-- Translating a published note again, and carrying a correction to GitHub Releases,
-  Confluence, Notion, Slack, Teams, and email (ADR-0046's Slice B, #88), and delivering
-  directly to an action that was only ever skipped (#135): 1.5.0, designed together (ADR-0046,
-  amended 2026-12-01).
 - Deleting an audience together with its notes, archiving its published notes, and asking
   the AI for a returning audience's missing narratives without a person asking.

@@ -21,7 +21,11 @@
   2026-11-21, for the correction run's reason, the delivery it replaces, what it offers, and
   the release lock; see [the correction run](#amendment-2026-11-21-the-correction-run); and
   2026-12-01, for Slice B moving to 1.5.0; see
-  [that amendment](#amendment-2026-12-01-slice-b-moves-to-150)
+  [that amendment](#amendment-2026-12-01-slice-b-moves-to-150); and 2026-12-13, for Slice B and
+  a first delivery from the correction form; see
+  [that amendment](#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form);
+  and 2026-12-16, for the build in a public page's ETag; see
+  [that amendment](#amendment-2026-12-16-the-build-in-a-public-pages-etag)
 
 This record decides issue #22 and writes no code. Nothing it describes exists yet.
 
@@ -631,3 +635,321 @@ and the same offer.
   could be split, what each destination would be sent, what translating again would cost, a
   possible `V45`, its error codes, and its open questions. It is a starting point for the
   amendment that decides Slice B, not a decision.
+
+## Amendment, 2026-12-13: Slice B, and a first delivery from the correction form
+
+- Status: Accepted
+- Tracked by: [#88](https://github.com/hoangluongtran0309/ReleaseFlow/issues/88) and
+  [#135](https://github.com/hoangluongtran0309/ReleaseFlow/issues/135)
+- Amends: part 5, "Schema and API", "Size, and which release", and the offer of
+  [the correction run](#amendment-2026-11-21-the-correction-run); refers to
+  [ADR-0020](0020-automation-rules-and-runs.md) as amended on 2026-12-09 (#136),
+  [ADR-0024](0024-notion-and-confluence-actions.md),
+  [ADR-0035](0035-evidence-bound-notes-and-audience-relevance.md), and
+  [ADR-0047](0047-editing-an-approved-release.md)
+
+The decision above stands. This amendment decides how a correction reaches each destination
+Slice B adds and what it finds there first, how a correction ends and is repeated,
+translating a note again, a first delivery of the latest revision to an action that was only
+skipped, why Zendesk stays out, and how the slice is accepted. It replaces what part 5 and
+"Schema and API" say where they disagree, and the third and sixth reasons of the correction
+run's offer.
+
+### 1. What each destination receives
+
+The **correction line** is `correctedOn` from `release-note.properties`, in the note's
+language: "Corrected on {date}: {reason}", with the day the correction run was created and the
+run's reason. A message destination starts with `correctedSubject`, "Corrected: Release
+{version}", where it starts with "Release {version}" today.
+
+| Destination | A correction | Found by | Refused, with nothing written, when |
+| --- | --- | --- | --- |
+| Public changelog | Appends a revision (part 4), as in Slice A. | The entry the corrected delivery wrote. | As in Slice A. |
+| GitHub Release | Edits the body in place: the line, the note, and the **first** delivery's marker. | The version's tag: `GET …/releases/tags/{tag}`, which now also reads the release's `id`, then `PATCH …/releases/{id}`. | No release for the tag, or it became a draft (`github_release_missing`); the body lacks the first delivery's marker (`github_release_conflict`); the body is not what the corrected delivery sent (`github_release_edited`). |
+| Confluence | Writes a new version of the same page: the line and the note, with the reason followed by `releaseflow-action:{this action run}` as the version message. | The page ID in the link the first delivery recorded. | The page is gone, its current version is not the one ReleaseFlow last wrote, or Confluence answers `409` to the update (`confluence_page_edited`). |
+| Notion | Replaces the page's content in place: the line and the note. | The page ID at the end of the recorded link. | The page is gone, archived, or in the trash, or `last_edited_by.id` is not `created_by.id` (`notion_page_edited`). |
+| Slack, Teams, email | Sends one new message: `correctedSubject`, the line, then the note, through the same webhook, Workflows callback, or recipients. | Nothing: it is a new message. | Never for what is already there; a message cannot be edited or taken back. |
+| Zendesk | Not in Slice B (part 5 below). | — | — |
+
+**What the first delivery stored, and what a correction compares with it.**
+
+- **GitHub.** A first delivery sent `note_content_snapshot + "\n\n" + <!-- releaseflow-action:{id} -->`,
+  which the stored row rebuilds. A correction's body also holds the wording of `correctedOn`,
+  which an upgrade may change, and rebuilding it would then refuse a release nobody touched. So
+  `V46` records the SHA-256 of every body a GitHub Release action run sends. A correction
+  compares the body it reads, with `\r\n` read as `\n`, with the hash of the delivery it
+  corrects; a delivery from before `V46` was a first delivery, and its body is rebuilt as above,
+  allowing for whatever else GitHub is confirmed to change (part 7). The first delivery's marker
+  is kept, so every later correction finds the same release.
+- **Confluence.** The first delivery recorded only the page's link, and Confluence's create makes
+  version 1. A correction reads `GET /wiki/api/v2/pages/{id}?body-format=storage` and writes only
+  when the corrected delivery was the first and the page is at version 1, or the current
+  version's message carries the corrected delivery's marker. It then sends
+  `PUT /wiki/api/v2/pages/{id}` with the title as read and `version.number` one above the
+  current, which Confluence refuses with `409` if somebody saved a version in between. Nothing is
+  counted and no version is stored. The marker shows in the page's history, which is where
+  Confluence keeps who changed a page and why. The `<!-- -->` comment in the body is still never
+  read (ADR-0024).
+- **Notion.** The first delivery recorded the page's URL, whose last 32 hexadecimal digits are its
+  ID. The integration created the page, so `created_by.id` is the integration, and one
+  `GET /v1/pages/{id}` tells whether anybody else edited it last. The correction then sends
+  `PATCH /v1/pages/{id}/markdown` with `replace_content` on the pinned version, `2026-03-11`.
+  Notion pages carry no ReleaseFlow marker, and none is added. Every release since v1.0.0 recorded
+  the `url` Notion answered its create with, as it was: `https://www.notion.so/{title}-{id}` before
+  Notion moved its links in 2026, `https://app.notion.com/p/{title}-{id}` since. The offer and the
+  run read it in one place, which takes the 32 hexadecimal digits ending the link's last segment,
+  after a hyphen or on their own, and does not check the host, which is never called. The reason
+  is escaped for Notion's enhanced markdown, a backslash before each character it lists and before
+  `_`, which it does not list but shows as written once escaped (dbvault saw `\_x\_` read `_x_`), and
+  its line breaks become a space. The content is refused before any call, as
+  `notion_content_too_large`, over Notion's documented request limit of 500 KB or its 5,000 blocks
+  for markdown, counted from above. Notion has no version to name in the write, so an edit made
+  between the read and the write, about one request, is replaced; Notion's page history keeps it.
+  This window is narrowed, not closed.
+- **A delivery that recorded no link** (a Confluence or Notion `2xx` that named no page), or a
+  link that names no page, is not offered, with the new reason `target_unknown`. The run checks
+  again and fails as `correction_target_unknown` without a call.
+- **A Confluence page on another site than the action's** (its site was edited after it
+  delivered) is not offered either, with the reason `other_site`: a correction is only written to
+  the action's own site. The run checks again and fails as `correction_target_other_site` without a
+  call. The offer and the run read the link in one place, so whatever is offered the run can find;
+  sites are compared as origins, so a change of case or a trailing slash is the same site.
+
+**Permissions beyond today's.** GitHub: none; editing a release takes the same repository
+contents write access as creating one. Confluence: a scoped API token also needs
+`read:page:confluence` (creating needs `write:page:confluence` only); with a classic token the
+account must still be allowed to view and edit the page, which a page restriction can refuse.
+Notion: the integration needs **Read content** and **Update content** besides today's **Insert
+content**, and must still be connected to the page. A missing permission fails as
+`confluence_rejected` or `notion_rejected` with nothing written; enabling a rule does not check
+capabilities, and the guide says so. Slack, Teams, and email: none.
+
+### 2. How a correction ends, under ADR-0020's 2026-12-09 split
+
+- **It never left.** A write call refused at connect, or to a host that does not resolve, as
+  `OutboundCalls.neverSent` defines it, or a mail server never connected to: `FAILED`,
+  `destination_unreachable`.
+- **A read that fails.** GitHub's `GET` by tag and Confluence's and Notion's `GET` write nothing,
+  so any failure of the read is `FAILED`: GitHub keeps `github_unavailable`, and Confluence and
+  Notion use the new `correction_read_failed`. A `404` is the target being gone (the codes of
+  part 1), and a `401` or `403` is `*_rejected`.
+- **Refused by the destination.** A `4xx` to the write is `FAILED` with nothing written: GitHub's
+  `404` is `github_release_missing` and its `422`, `401`, and `403` are `github_rejected`;
+  Confluence's `409` is `confluence_page_edited` and its other `4xx` are `confluence_rejected`;
+  Notion's `4xx` is `notion_rejected`; Slack's and Teams' keep their `*_rejected` codes.
+- **It may have arrived.** A `5xx`, a read timeout, or a connection lost after the write was
+  sent: `UNKNOWN`, `execution_outcome_unknown`, as for every delivery.
+- **A retry** of a `FAILED` correction repeats that action alone, with the same snapshot,
+  reason, and corrected delivery, starting from the read. An `UNKNOWN` one is repeated only with
+  `confirmUnknown`, and the repeat reads before it writes:
+  - **GitHub:** a body with the hash this action run recorded means its write landed
+    (`SUCCEEDED`, no `PATCH`); the corrected delivery's body means it writes; anything else is
+    refused as in part 1.
+  - **Confluence:** a current version whose message carries this action run's marker means its
+    write landed (`SUCCEEDED`); the corrected delivery's version means it writes; anything else is
+    `confluence_page_edited`.
+  - **Notion:** a page a person edited last is `notion_page_edited`; otherwise it replaces the
+    content again, which is the same content if the first call landed. Nothing on the page names
+    the call that wrote it, and Notion's markdown comes back in its own rendering (part 7), so the
+    repeat cannot tell whether the first call landed: it writes the same content a second time.
+  - **Slack, Teams, email:** it sends again, the duplicate the person confirmed.
+- **A later revision.** A run carries each note's revision as of its creation, under the release
+  lock, so a revision saved while a correction is pending is not in it; when that run ends, the
+  offer offers the newer revision. An `UNKNOWN` correction holds the offer at `unknown` until a
+  person settles it with a confirmed retry, which delivers the run's own revision; nothing puts a
+  newer text into a run. For a message destination, settling sends the older revision again
+  before the newer one can follow, and the form's warning for an unknown delivery says so.
+
+### 3. Translating a note again
+
+- **What it reads.** Part 2's rendering, with each text the note uses (the neutral summary
+  fields, the release summary, and this audience's headline and narrative) looked up under
+  **today's** Project context and the pair's **current** glossary version, and repaired as
+  ADR-0040 says. With no context or glossary change since publication, every text is answered
+  from the cache: 0 characters, and no job.
+- **What DeepL is sent.** Only the distinct texts with no answer under today's key, as ordinary
+  `TranslationService.ensure` jobs: one per subject (a change, or the release for its summary)
+  with missing texts, carrying only that subject's texts for this note. The request shape, the
+  glossary sync, bounded retries, and the `456` stop are unchanged; a pending glossary sync is
+  waited for and a failed or unsupported one is not. The answers are cached raw under today's
+  key, as any job's are.
+- **The count shares its code with what it predicts.** The preview counts with
+  `TranslationService.textsToSend`, the lookup ADR-0047's edit count and #146's retry count use,
+  over exactly the texts `ensure` will be given: each distinct `MissingTranslation` once per
+  pair, context, and glossary version, in code points. The request carries the number it was
+  shown and is refused with `409 release_note_translation_grown`, carrying the current count, if
+  the count has grown; a smaller count goes ahead.
+- **While it runs**, the correction page says how many texts are waiting, from the jobs' states,
+  and the preview's `translation` field says the same. A failed job shows the existing retry with
+  its own count. A finished job writes nothing to the note: `onTranslationFinished` ignores a
+  release that is not `APPROVED`, and V13's trigger would refuse the write anyway. The person
+  opens the preview again and saves a `TRANSLATED` revision; a preview with a missing text cannot
+  be saved (`409 release_note_render_incomplete`).
+- **A note never claims a language it does not have.** Translating again only ever writes a
+  revision of a note that exists, never a note, and never one in a new language. Until a person
+  saves, the release page, the download, and every new run read the latest saved revision. A
+  `TRANSLATED` revision claims the glossary (`APPLIED`) only when every job behind it used the
+  version it asked for, and records V44's text counts.
+- **Refused:** a hand-edited note (`409 release_note_manual`), a retired audience
+  (`409 audience_retired`), a language the Organization no longer writes
+  (`409 release_note_language_not_written`), and no translation provider configured
+  (`409 release_note_translation_unavailable`).
+- **No AI request** is made anywhere in Slice B.
+
+### 4. A first delivery from the correction form (#135)
+
+- **Offered.** An action whose runs for the release were all `SKIPPED` has no successful delivery,
+  and is offered in the correction form as a **first delivery** of the latest revision, unless its
+  audience is retired or ADR-0035's skip would hold against the latest revision
+  (`nothing_for_audience`, asked of `ReleaseAccess.hasNothingFor`, which the run asks too). It is
+  never picked by default. An action that never ran for the release, such as one added to the
+  rule after publication, is not: a `MANUAL` rule holding it delivers it, as today.
+- **The kind is recorded when the run is created.** In a `CORRECTION` run, an action run that names
+  a corrected delivery is a correction, and one that names none is a first delivery. Nothing
+  works it out at run time, and `V41`'s column already holds it.
+- **A first delivery is today's delivery** of the snapshot the run took: `audience_retired`
+  first, then ADR-0035's skip, with a `MANUAL` latest revision delivered as written; no
+  correction line and no `correctedSubject`; the public changelog creates its entry, and GitHub
+  creates its release with this action run's marker.
+- **One language per run** counts only the corrections a run picks, since only they show its
+  reason.
+- **The run page** reads "First delivery of revision 3" or "Correction: revision 3, replaces
+  revision 1", and the API gives each offered item and each action run a `kind`, `CORRECTION` or
+  `FIRST_DELIVERY`.
+
+Retrying a skipped action instead is rejected, for #135's reasons: a run's snapshot would change
+under it, a `SUCCEEDED` run would reopen after the actions behind it ran, and a skip that was
+right would come out the same unless the retry overrode it.
+
+### 5. Zendesk stays out
+
+Correcting an article is a different call, per locale, and a help centre shows readers no
+history. The lab's Zendesk is a stand-in, so the path could never be accepted against a real
+help centre, which the slice requires of every destination. "Updating a Zendesk article in
+place" stays under "Not decided here".
+
+The lab found "Deliver the correction" beside a Zendesk delivery's **Behind** mark although the
+form refuses it (FINDINGS #44). "Where it went" therefore asks the same code the form asks and
+shows "Deliver the correction" only for a destination the form would offer. A Zendesk delivery
+that is behind shows "Correct it in Zendesk", linked to the recorded article, and the download of
+the latest revision; a retired audience's shows the form's reason.
+
+### 6. The offer, in order
+
+1. Its audience is retired.
+2. Zendesk: `not_supported`.
+3. Its latest delivery for the release is `UNKNOWN`.
+4. A delivery of it for the release has not finished.
+5. It was only skipped, and the latest revision would be skipped again (`nothing_for_audience`);
+   otherwise it is offered as a first delivery.
+6. It never delivered the release otherwise (`never_delivered`).
+7. Its last successful delivery recorded no link to a page (`target_unknown`).
+8. Its last successful delivery wrote a Confluence page on another site than the action's
+   (`other_site`).
+9. The note has no revision later than that delivery carried (`nothing_newer`).
+
+Every other action is offered as a correction. The public changelog, GitHub, Confluence, and
+Notion are picked by default, since they replace a text people read; Slack, Teams, and email are
+not, since each correction there is another message. `later` and `only_skipped` are no longer
+given.
+
+### 7. Each provider call is confirmed before it is relied on
+
+The dbvault workspace confirms the calls against the lab's real accounts before the PR that
+relies on them, read-only except one write to a throwaway Notion page:
+
+- **GitHub:** whether `GET …/releases/tags/v1.2.0` returns the body byte for byte as ReleaseFlow
+  sent it, the snapshot and the marker, apart from `\r\n`. If GitHub changes anything else, the
+  rebuild of a pre-`V46` body allows for exactly that.
+- **Confluence:** `GET` of the `dba`/en page with `body-format=storage`: its version number,
+  whether the version's message can be read, and whether the lab's token has
+  `read:page:confluence`.
+- **Notion:** `GET` of R1's page, for `created_by` and `last_edited_by`, and one
+  `PATCH …/markdown` with `replace_content` on `2026-03-11` to a throwaway page.
+
+GitHub's correction waits for GitHub's result, Confluence's for Confluence's, and Notion's for
+Notion's. A result that differs from this amendment changes the amendment first.
+
+All three were confirmed on 2026-12-13, and none changes this amendment:
+
+- **GitHub:** the body comes back byte for byte as it was sent, the snapshot and the marker,
+  with no `\r\n`. The release's `updated_at` moves when the release workflow attaches its JARs,
+  so only the body tells an edit, as part 1 has it.
+- **Confluence:** R1's `dba`/en page is at version 1, as R1 created it, and the v2 `GET` returns
+  `version.message`, empty since R1 sent none. The lab uses a classic token.
+- **Notion:** the `GET` and a `PATCH …/markdown` with `replace_content` on `2026-03-11` both
+  answered `200`, and the integration was still the page's last editor afterwards. Notion's
+  markdown comes back in its own rendering and its times are rounded to the minute, so neither
+  is compared; `last_edited_by` is the check.
+
+### 8. Acceptance on the lab
+
+The dbvault workspace plans its next release so that a real upgrade step is left out of its
+English notes at approval. It is published with the release candidate, and the missing step is
+then a genuine correction: written by hand in `contributor`/en, `dba`/en, and `operator`/en with
+one reason, and delivered by one correction run of R1 to the GitHub Release, Notion, Confluence,
+Slack, email, and Teams (on its stand-in). The three Vietnamese notes of those audiences get the
+same correction by hand, since translating again works from the change texts and cannot carry a
+step written only in a revision a person made. R1 delivers none of them, so they are saved as
+revisions and show only in ReleaseFlow; had an action delivered them, they would go in a
+correction run of their own, since a run's corrections are in one language. The acceptance also
+refuses, on the real services, a GitHub body, a Confluence version, and a Notion page a person
+edited, and delivers a first delivery to an action R1 only skipped.
+
+Translating again is accepted on the lab's DeepL, keeping the account at or above 200,000
+characters left. First with nothing changed (0 characters), then, after a kept term for
+"Endpoint", `contributor`/vi, `operator`/vi, and `support`/vi of v1.2.0: at most 17,795
+characters by the second golden package's counts (12,530, then 2,635, then 2,630), checked
+against the preview on a copy of the lab first and against DeepL's usage after.
+
+### 9. Schema, API, and what does not change
+
+- **`V46`**, one column: `automation_action_runs.sent_body_sha256`, the lowercase hexadecimal
+  SHA-256 of the body a GitHub Release action run sends, with `\n` line endings, recorded with
+  its outcome whenever the write was made, `UNKNOWN` included, and only for `GITHUB_RELEASE`. No
+  existing row changes.
+- **Not touched:** V13's trigger on `release_audience_notes`, which refuses notes of a release that
+  is not `APPROVED` and every change to a published one; V40's revision triggers, which already
+  accept `TRANSLATED`; V41's columns; V44's counts.
+- **Endpoints**, under the existing paths: the correction preview with `origin=TRANSLATED` gains
+  `characters`, `missingTexts`, and `translation` (`NONE`, `PENDING`, `FAILED`, or `READY`);
+  `POST …/notes/{noteId}/translations` takes `{"characters": n}` and answers `202` with the same;
+  the correction offer's items gain `kind` and the new reasons; action runs gain `kind`.
+- **New codes:** action-run codes `github_release_missing`, `github_release_edited`,
+  `confluence_page_edited`, `notion_page_edited`, `correction_target_unknown`,
+  `correction_target_other_site`, and
+  `correction_read_failed`; `409 release_note_translation_grown`,
+  `409 release_note_language_not_written`, and `409 release_note_translation_unavailable`. Each
+  has both interface languages. No metric is added; `correction` is already registered at zero.
+
+### 10. Size
+
+Six pull requests: this amendment; the offer and run, the first delivery, and Slack, Teams, and
+email, with "Where it went" and the correction form; translating again; GitHub; Confluence;
+Notion. Translating again comes before the three edited destinations, which wait for part 7.
+
+## Amendment, 2026-12-16: the build in a public page's ETag
+
+[The 2026-11-21 amendment](#amendment-2026-11-21-the-language-in-a-public-pages-etag) gives every
+public page the ETag `"{entryId}-{revision}-{language}"`: the note and the reader's language, not
+the page around the note. A deployment that changes that page (a template, a message, the
+stylesheet link #120 hashed) keeps every tag, so a reader who revalidates is answered `304` and
+keeps the old page, and one strong tag names two different bodies (#204). An earlier revision,
+cached for a day, can keep its old page for a day after every revalidation.
+
+- **Every public page's ETag also names the build that rendered it**, as
+  `"{entryId}-{revision}-{language}-{build}"`, and stays strong: a deployment changes every tag
+  once, and a tag never names two different bodies, whatever in the page around the note changed.
+  A weak validator is not enough: it would still answer `304` with the old page.
+- **`{build}` is the first 12 hexadecimal digits of the SHA-256 of the build's version and
+  commit**, a line feed between them, as `META-INF/build-info.properties` records them. The tag
+  does not spell out the version or the commit. The hash is unsalted over public values, though,
+  so like the content-hashed asset URLs (#120) it can be matched against published releases;
+  hiding which release a deployment runs is not a goal. The image's build stage and the Release
+  workflow's `verify` record the commit
+  they build; a build given none, such as a local one, the demo stack's, or CI's image, records
+  `unknown`, never a time, so builds stay reproducible and a file-identical comparison of two
+  builds still holds. Release images always carry the commit.
+- Nothing else changes: the caching of an entry and of an earlier revision, `Vary`, and `304`
+  only to the tag of the page's own revision and language, now of this build. A copy cached
+  under a tag without a build, or another build's, is sent again in full once.

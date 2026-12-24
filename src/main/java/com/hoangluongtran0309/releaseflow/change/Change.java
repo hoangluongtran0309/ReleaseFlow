@@ -419,7 +419,10 @@ class Change {
             // A summary a person wrote is never replaced by the AI.
             if (summaryEditedAt == null) {
                 this.neutralSummary = ai.classification().summary();
-                this.audienceNarratives = new LinkedHashMap<>(ai.classification().narratives());
+                // A closing sentence that only says nothing needs doing is kept beside the
+                // narrative, never in it (ADR-0035, amended 2026-12-23).
+                this.audienceNarratives = new LinkedHashMap<>(NarrativeFiller.apply(ai.classification().narratives(),
+                        fillerGuarded()));
                 this.contentLanguage = ai.language().tag();
             }
         } else {
@@ -435,8 +438,10 @@ class Change {
     }
 
     // Stores exactly what the reviewer confirmed. Changing any of the values makes the
-    // reviewer the source of the classification.
-    void review(
+    // reviewer the source of the classification. Answers whether it corrected the
+    // classification rather than confirming it (ADR-0048). The only write to the three review
+    // columns: V45's changes_review_in_history requires a history row for each new value.
+    boolean review(
             CategoryRef reviewedCategory,
             boolean reviewedBreaking,
             boolean reviewedSecurity,
@@ -447,7 +452,9 @@ class Change {
         if (isProcessing()) {
             throw new ChangeProcessingException();
         }
-        if (!reviewedCategory.code().equals(category) || reviewedBreaking != breaking || reviewedSecurity != security) {
+        boolean corrected = !reviewedCategory.code().equals(category) || reviewedBreaking != breaking
+                || reviewedSecurity != security;
+        if (corrected) {
             this.classificationSource = ClassificationSource.HUMAN;
         }
         setCategory(reviewedCategory);
@@ -457,6 +464,7 @@ class Change {
         this.reviewedBy = reviewer;
         this.reviewerName = name;
         this.reviewedAt = at;
+        return corrected;
     }
 
     /**
@@ -558,12 +566,18 @@ class Change {
         Map<String, AudienceNarrative> narratives = audienceNarratives == null
                 ? new LinkedHashMap<>()
                 : new LinkedHashMap<>(audienceNarratives);
-        answered.forEach((code, narrative) -> {
+        NarrativeFiller.apply(answered, fillerGuarded()).forEach((code, narrative) -> {
             if (asked.contains(code) && !narratives.containsKey(code) && !narrative.saysNothing()) {
                 narratives.put(code, narrative);
             }
         });
         this.audienceNarratives = narratives;
+    }
+
+    // A breaking change, or one with a migration step: "nothing to do" may contradict it, so a
+    // reviewer reads it in the narrative.
+    private boolean fillerGuarded() {
+        return breaking || neutralSummary != null && neutralSummary.migrationKind() != MigrationKind.NONE;
     }
 
     UUID getId() {

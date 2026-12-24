@@ -36,7 +36,7 @@ Never commit or share these values.
 | --- | --- | --- |
 | `RELEASEFLOW_WEBHOOK_MAX_BODY_BYTES` | `1048576` | The largest delivery any provider may send |
 | `RELEASEFLOW_GITHUB_API_BASE_URL` | `https://api.github.com` | Where GitHub is called |
-| `RELEASEFLOW_GITHUB_TIMEOUT` | `PT10S` | Connect and read timeout for GitHub |
+| `RELEASEFLOW_GITHUB_TIMEOUT` | `PT10S` | Bound on every call to GitHub; a connection must open within half of it |
 | `RELEASEFLOW_GITLAB_ALLOWED_HOSTS` | `gitlab.com` | The GitLab instances a source may name: `host`, `host:port` (HTTPS), or a full origin such as `http://gitlab.internal:8080` |
 | `RELEASEFLOW_GITLAB_TIMEOUT` | `PT5S` | Connect and read timeout for GitLab |
 | `RELEASEFLOW_GITLAB_WEBHOOK_CLOCK_SKEW` | `PT5M` | How stale a signed GitLab delivery may be |
@@ -130,7 +130,7 @@ See [Release note languages](release-notes.md#release-note-languages).
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `RELEASEFLOW_AUTOMATION_TIMEOUT` | `PT10S` | Bound on every delivery that leaves the application |
+| `RELEASEFLOW_AUTOMATION_TIMEOUT` | `PT10S` | Bound on every call a delivery makes, email included; a connection must open within half of it |
 | `RELEASEFLOW_AUTOMATION_EMAIL_FROM` | (empty) | Sender address. Without it and an SMTP host, an email action cannot be enabled |
 | `RELEASEFLOW_SMTP_HOST` | (empty) | SMTP server |
 | `RELEASEFLOW_SMTP_PORT` | `587` | SMTP port |
@@ -192,5 +192,5 @@ Prometheus can scrape the application, and publishes nothing on that port.
 
 | Variable | Used by | What it does |
 | --- | --- | --- |
-| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | `Dockerfile` build arguments | The version and commit stamped into the image by the `Release` workflow |
+| `RELEASEFLOW_VERSION`, `RELEASEFLOW_REVISION` | `Dockerfile` build arguments | The version and commit stamped into the image by the `Release` workflow; both are also recorded in the JAR's build information, a hash of which the public changelog's ETags carry, and the commit is `unknown` when none is passed |
 | `RELEASEFLOW_E2E_BASE_URL` | Playwright | Points the browser suite at an application that is already running |

@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Classes come from the templates alone. Left to find sources itself, Tailwind also read
+   whatever lay around the build, the Node executable in the image among it, and generated
+   rules no page uses. A class a template builds at runtime must still be written whole in a
+   template, or it gets no rule. */
+@import "tailwindcss" source(none);
 @source "../../templates";
 @plugin "daisyui";
 @plugin "@tailwindcss/forms";

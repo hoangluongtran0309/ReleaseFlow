@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -26,8 +27,8 @@ public final class AnthropicStub implements AutoCloseable {
     private final HttpServer server;
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
-    private volatile int status = 200;
-    private volatile String body = message(OpenAiStub.classification("feature", false, false, "Adds a capability."), "end_turn");
+    private volatile StubResponse response = new StubResponse(
+            200, message(OpenAiStub.classification("feature", false, false, "Adds a capability."), "end_turn"), Duration.ZERO);
 
     private AnthropicStub() {
         try {
@@ -49,8 +50,12 @@ public final class AnthropicStub implements AutoCloseable {
     }
 
     public void respond(int status, String body) {
-        this.status = status;
-        this.body = body;
+        respond(status, body, Duration.ZERO);
+    }
+
+    /** Answers after {@code delay}, to hold the response past a client's timeout. */
+    public void respond(int status, String body, Duration delay) {
+        response = new StubResponse(status, body, delay);
     }
 
     public void respondWithClassification(String category, boolean breaking, boolean needsReview, String summary) {
@@ -95,9 +100,16 @@ public final class AnthropicStub implements AutoCloseable {
                 exchange.getRequestHeaders().getFirst("anthropic-version"),
                 requestBody
         ));
-        byte[] payload = body.getBytes(StandardCharsets.UTF_8);
+        StubResponse current = response;
+        try {
+            Thread.sleep(current.delay());
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        byte[] payload = current.body().getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
-        exchange.sendResponseHeaders(status, payload.length);
+        exchange.sendResponseHeaders(current.status(), payload.length);
         exchange.getResponseBody().write(payload);
         exchange.close();
     }
@@ -108,5 +120,8 @@ public final class AnthropicStub implements AutoCloseable {
      */
     public record RecordedRequest(
             String method, String path, String authorization, String xApiKey, String anthropicVersion, String body) {
+    }
+
+    private record StubResponse(int status, String body, Duration delay) {
     }
 }

@@ -4,6 +4,8 @@
 - Date: 2026-09-14
 - Amended: 2026-11-23, by [ADR-0047](0047-editing-an-approved-release.md): an approved
   release's summary and upgrade guide link change without a return to draft
+- Amended: 2026-12-10, by [ADR-0048](0048-keeping-every-review-of-a-change.md): a return to
+  draft keeps the reviews its decisions recorded
 
 ## Context
 
