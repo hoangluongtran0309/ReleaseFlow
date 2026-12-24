@@ -33,7 +33,7 @@ on two providers is two separate sources. A source can be
 [disconnected](#disconnect-a-source) and [reconnected](#reconnect-a-source), and its
 webhook secret [rotated](#rotate-a-webhook-secret) without changing its path.
 
-![Connecting a GitHub repository on the Projects page; the webhook secret, shown once, is covered](assets/sources/sr-1-connect-github.webp)
+![The page after connecting a GitHub repository: the repository, the webhook path and the webhook secret, both covered, and where to set them in GitHub](assets/sources/sr-1-connect-github.webp)
 
 An unknown source returns `404 source_not_found`, and one already connected returns
 `409 github_repository_already_connected`, `409 gitlab_project_already_connected`,
@@ -118,7 +118,7 @@ secret:
 printf 'whsec_%s\n' "$(printf '%s=' "$WEBHOOK_SECRET" | tr '_-' '/+' | base64 -d | base64 -w0)"
 ```
 
-![The page after connecting a GitLab project: the webhook path, the secret, and the Signing token for GitLab, both values covered](assets/sources/sr-1-gitlab-connected.webp)
+![The page after connecting a GitLab project: the project, the GitLab instance, the webhook path, the webhook secret and the signing token for GitLab, all three covered, and how to set up the webhook in GitLab](assets/sources/sr-1-gitlab-connected.webp)
 
 `POST /webhooks/gitlab/{webhookId}` needs no session or CSRF token, and
 ReleaseFlow proves the delivery with that source's own secret before it reads

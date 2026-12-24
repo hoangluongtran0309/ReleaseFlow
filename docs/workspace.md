@@ -16,7 +16,7 @@ Registration also seeds the Organization's [category catalog](changes.md#categor
 its four preset [audiences](release-notes.md#audiences), and its public changelog
 address.
 
-![Filling in the registration form, then signing in to the new Organization](assets/workspace/w-1-register.webp)
+![Registering an Organization: name, note language, your name, email and password, then Create organization, ending on the sign-in page with "Your organization is ready"](assets/workspace/w-1-register.webp)
 
 A password has at least 12 characters and at most 72 UTF-8 bytes, the most BCrypt reads,
 and is stored only as a BCrypt hash. The same rule applies when an invitation is accepted.
@@ -84,7 +84,7 @@ the same moment.
 
 ![Removed members, with who was removed, when and by whom, above Membership changes: a removal, a demotion with one pending invitation revoked, and an earlier promotion](assets/workspace/w-10-removed-members.webp)
 
-![The sign-in page with the notice that the session ended because access to the Organization changed](assets/workspace/w-11-access-changed.webp)
+![The sign-in page after an access change: the session ended because the person's access to this Organization changed, and they can sign in again](assets/workspace/w-11-access-changed.webp)
 
 #### When someone leaves
 
@@ -152,7 +152,7 @@ Beside the figures, the overview lists the Project's sources with their
 refused for their signature, and whether it is quiet, overdue, or disconnected. It is
 information, never a step, so it changes nothing about which step is offered.
 
-![The overview of a new Project: every counter at zero, and the next step is to connect a source](assets/workspace/w-5a-connect-a-source.webp)
+![The overview of a new Project: every counter at zero, and the recommended next step, Connect a source](assets/workspace/w-5a-connect-a-source.webp)
 
 ![The overview later: 125 changes, one needing review, 10 breaking, and 7 releases; the next step is to collect the changes not yet in a release](assets/workspace/w-5b-collect-changes.webp)
 

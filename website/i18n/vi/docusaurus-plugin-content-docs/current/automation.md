@@ -196,7 +196,7 @@ nó thất bại với `github_source_missing`. Ngắt kết nối không bao gi
 nhận liệt kê các quy tắc đang bật mà nó để lại không có token, và trang Automation đánh dấu từng
 quy tắc **Chưa kết nối nguồn GitHub** cho tới khi project có lại một nguồn.
 
-![Một action không rõ kết quả: chạy lại có thể gửi hai lần](assets/automation/a-8-run-unknown.webp)
+![Một lần chạy không rõ kết quả: action Zendesk ghi Không rõ kết quả, cảnh báo việc này có thể gửi hai lần, và Chạy lại là nút duy nhất](assets/automation/a-8-run-unknown.webp)
 
 ## Gửi một bản sửa {#delivering-a-correction}
 
@@ -242,6 +242,8 @@ hiển thị. Ban đầu nó là lý do của các bản sửa đổi mà các b
 một lần chạy dùng một ngôn ngữ: hãy gửi mỗi ngôn ngữ bằng một bản sửa riêng. Một lần gửi đầu tiên
 bằng ngôn ngữ khác có thể đi chung lần chạy.
 
+![Biểu mẫu Gửi bản sửa của R1 cho v1.6.0: GitHub Release, Notion và Confluence được chọn sẵn, Slack, email và Microsoft Teams cũng được đánh dấu, changelog công khai và Zendesk không được đề xuất, và lý do đã viết](assets/automation/a-14-deliver-a-correction.webp)
+
 Mỗi nơi nhận nhận được gì:
 
 | Nơi nhận | Một bản sửa |
@@ -252,6 +254,8 @@ Mỗi nơi nhận nhận được gì:
 | GitHub Release | Release của tag phiên bản, được sửa tại chỗ: phần nội dung của nó trở thành dòng "Corrected on 13 December 2026: {lý do}", note, và dấu đánh dấu của lần gửi đã tạo release, để mọi bản sửa sau tìm đúng release đó. Tag, tên và tệp đính kèm của nó giữ nguyên. |
 | Slack, Microsoft Teams, email | Một tin nhắn mới: "Corrected: Release 1.4.0", dòng "Corrected on 13 December 2026: {lý do}", rồi tới note. Tiêu đề và dòng đó theo ngôn ngữ của note (tiếng Việt: "Đã sửa: Bản phát hành 1.4.0" và "Đã sửa vào ngày 13 tháng 12 năm 2026: {lý do}"), và ngày là ngày lần chạy được tạo, theo UTC. Tin nhắn không sửa hay thu hồi được, nên tin trước vẫn còn. |
 
+![Hiệu chỉnh của ReleaseFlow trên Slack: một tin mới "Corrected: Release v1.6.0" kèm lý do, rồi note cho operator với bước nâng cấp đã bổ sung](assets/automation/a-20-correction-messages.webp)
+
 Trong lịch sử chạy, lần chạy là một **Bản sửa**, kèm lý do và người yêu cầu, và mỗi action ghi
 "Bản sửa: bản sửa đổi 3, thay cho bản sửa đổi 1" hoặc "Lần gửi đầu tiên của bản sửa đổi 3". Nó chỉ
 gồm các action được chọn, theo thứ tự của quy tắc, và ngoài ra chạy như mọi lần chạy khác: action
@@ -260,6 +264,8 @@ người xác nhận, và action có audience đã ngừng dùng trong lúc đó
 Một bản sửa không bao giờ bị bỏ qua với `nothing_for_audience`: nó thay thế thứ mà nơi nhận đang
 giữ, và bỏ qua nó sẽ để lại một nội dung mà note không còn nói. Lần gửi đầu tiên thì có thể bị bỏ
 qua, như mọi lần gửi.
+
+![Lượt chạy "Bản sửa" của R1 Announce trên v1.6.0: dbvault Lead khởi chạy kèm lý do, thành công, sáu lần gửi đều ghi "Bản sửa: bản sửa đổi 2, thay cho bản sửa đổi 1"](assets/automation/a-15-correction-run.webp)
 
 ### Sửa một GitHub Release {#correcting-a-github-release}
 
@@ -286,6 +292,8 @@ nơi, nên nó thành công mà không sửa lần hai. Sửa một release cầ
 nên token publish được release thì cũng sửa được. Một lần gửi từ trước khi ReleaseFlow ghi lại các
 mã hash này là lần gửi đầu tiên của release, và nội dung của nó được dựng lại từ note nó mang theo
 cùng dấu đánh dấu của nó.
+
+![GitHub Release v1.6.0 được sửa tại chỗ: dòng "Corrected on 24 December 2026" kèm lý do, rồi bản 2 của note với bước nâng cấp đã bổ sung; tag và tệp đính kèm giữ nguyên](assets/automation/a-17-correction-github.webp)
 
 ### Sửa một trang Confluence {#correcting-a-confluence-page}
 
@@ -319,6 +327,8 @@ Một API token có phạm vi cần thêm `read:page:confluence` để sửa tra
 `write:page:confluence`. Với token kiểu cũ, tài khoản vẫn phải được phép xem và sửa trang, điều mà
 một hạn chế trên trang có thể từ chối. Bật quy tắc không kiểm tra điều nào trong số này: thiếu quyền
 làm bản sửa thất bại với `confluence_rejected`, và không gì được ghi.
+
+![Trang Confluence của DBA sau hiệu chỉnh: dòng "Corrected on 24 December 2026" kèm lý do, rồi note với câu bổ sung về cli.properties và DBVAULT_URL](assets/automation/a-18-correction-confluence.webp)
 
 ### Sửa một trang Notion {#correcting-a-notion-page}
 
@@ -358,6 +368,8 @@ cho thấy hai lần sửa.
 Sửa trang cần các quyền **Read content** và **Update content** của integration, bên cạnh **Insert
 content**, và trang vẫn phải được chia sẻ với nó. Bật quy tắc không kiểm tra các quyền này: thiếu
 quyền làm bản sửa thất bại với `notion_rejected`, và không gì được ghi.
+
+![Trang Notion của contributor được thay nội dung khi hiệu chỉnh: dòng "Corrected on 24 December 2026", rồi bản 2; Activity cho thấy integration ReleaseFlow đã sửa và tạo trang](assets/automation/a-19-correction-notion.webp)
 
 ## REST {#rest}
 
@@ -551,3 +563,5 @@ bản sửa đổi 1 là mục đúng như lúc được publish. Xem [Gửi m�
 - **Lý do là văn bản của một người**, và được hiển thị dưới dạng văn bản: được escape trên trang,
   và được escape một lần vào HTML của phần mô tả, rồi feed mã hoá HTML đó như mọi phần mô tả khác.
 - **Không trang nào nêu tên người** đã yêu cầu lần sửa.
+
+![Một entry changelog công khai đã sửa: dòng "Đã sửa vào…" kèm lý do của lần chạy, phía trên bản sửa đổi 3 ("dbvault-cli", "Endpoint"), và liên kết tới bản sửa đổi 1 như lúc publish](assets/automation/a-16-corrected-entry.webp)
