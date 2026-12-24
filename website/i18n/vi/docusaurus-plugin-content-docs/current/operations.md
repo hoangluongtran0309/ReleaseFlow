@@ -257,6 +257,10 @@ RELEASEFLOW_OPENAI_MODEL=gpt-6-luna
 RELEASEFLOW_AI_TEMPERATURE=default
 ```
 
+Với Docker Compose, sửa cả hai dòng trong file `.env` cạnh file Compose, thay giá trị cũ nếu đã
+có, rồi chạy lại `bash quickstart.sh` nếu dùng bộ quickstart, hoặc lệnh `docker compose up -d` bạn
+vẫn dùng. Chỉ `docker compose restart` thì chưa đủ: lệnh đó giữ nguyên giá trị cũ.
+
 `gpt-6-luna` từ chối temperature `0` mà ReleaseFlow gửi theo mặc định. Không có dòng thứ hai thì
 vẫn chạy được, nhưng mỗi lần khởi động tốn một request bị từ chối và một cảnh báo trong log.
 

@@ -263,6 +263,10 @@ RELEASEFLOW_OPENAI_MODEL=gpt-6-luna
 RELEASEFLOW_AI_TEMPERATURE=default
 ```
 
+With Docker Compose, change both lines in the `.env` beside the Compose file, replacing any older
+value, then run `bash quickstart.sh` again for the quickstart bundle, or your usual
+`docker compose up -d`. `docker compose restart` is not enough: it keeps the old values.
+
 `gpt-6-luna` refuses the temperature `0` that ReleaseFlow sends by default. Without the second
 line it still works, but each start costs one refused request and a warning in the log.
 
