@@ -225,9 +225,9 @@ From 1.1.0 every classification request asks for the same temperature, `0` unles
 `RELEASEFLOW_AI_TEMPERATURE` names another
 ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md),
 [ADR-0038](adr/0038-configurable-ai-temperature.md)); 1.0 sent none. A model that accepts
-only its default temperature refuses a request that names one: OpenAI's reasoning models do,
-and so did Claude models released after Opus 4.6 until Anthropic requests stopped carrying a
-temperature (see [Upgrading with Anthropic](#upgrading-with-anthropic)).
+only its default temperature refuses a request that names one: OpenAI's reasoning models,
+such as o4-mini and `gpt-6-luna`, do, and so did Claude models released after Opus 4.6 until
+Anthropic requests stopped carrying a temperature (see [Upgrading with Anthropic](#upgrading-with-anthropic)).
 
 **No action is needed.** When the provider refuses the temperature, ReleaseFlow sends the
 same request once more without it, and leaves it out of every later request until it
@@ -247,6 +247,34 @@ Requests then leave the temperature out from the first, as every request did bef
 Docker Compose, put it in the `.env` beside the Compose file, which forwards it and sends `0`
 when it is not set. A deployment whose model accepts a temperature sends `0` and sees no
 refusal.
+
+### Moving to another OpenAI model
+
+OpenAI retires models. GPT-4.1, GPT-4.1 mini, GPT-4o, and GPT-4o mini shut down on 14 January
+2027, and OpenAI recommends `gpt-6-luna` instead; see
+[OpenAI's deprecations](https://developers.openai.com/api/docs/deprecations). ReleaseFlow
+never switches models by itself. Once the model is gone, each new change keeps the rules'
+result, is marked **AI classification failed**, and waits for review.
+
+Before that date, set the new model and restart ReleaseFlow:
+
+```bash
+RELEASEFLOW_OPENAI_MODEL=gpt-6-luna
+RELEASEFLOW_AI_TEMPERATURE=default
+```
+
+With Docker Compose, change both lines in the `.env` beside the Compose file, replacing any older
+value, then run `bash quickstart.sh` again for the quickstart bundle, or your usual
+`docker compose up -d`. `docker compose restart` is not enough: it keeps the old values.
+
+`gpt-6-luna` refuses the temperature `0` that ReleaseFlow sends by default. Without the second
+line it still works, but each start costs one refused request and a warning in the log.
+
+- Changes already classified, and published notes, stay as they are.
+- A change that failed while the model was unavailable can be sent again with **Retry with AI**
+  in the Change Inbox, as long as nobody has reviewed it.
+- Another model words things differently and may flag more changes for review. Read the first
+  release's notes with extra care.
 
 ### Upgrading with Anthropic
 

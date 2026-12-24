@@ -12,6 +12,13 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Changed
+
+- The operations guide explains
+  [moving to another OpenAI model](docs/operations.md#moving-to-another-openai-model) before
+  OpenAI shuts yours down, as it does GPT-4.1 and GPT-4o on 14 January 2027, and that
+  `gpt-6-luna` wants `RELEASEFLOW_AI_TEMPERATURE=default`.
+
 ## [1.5.0] - 2026-12-24
 
 ### Upgrade notes
