@@ -33,7 +33,7 @@ nhà cung cấp là hai nguồn riêng biệt. Một nguồn có thể được
 [ngắt kết nối](#disconnect-a-source) và [kết nối lại](#reconnect-a-source), và webhook secret của
 nó có thể được [đổi](#rotate-a-webhook-secret) mà không đổi đường dẫn.
 
-![Kết nối một repository GitHub trên trang Projects; webhook secret, chỉ hiện một lần, đã được che](assets/sources/sr-1-connect-github.webp)
+![Trang sau khi kết nối một repository GitHub: repository, đường dẫn webhook và webhook secret, cả hai được che, và nơi đặt chúng trong GitHub](assets/sources/sr-1-connect-github.webp)
 
 Nguồn không tồn tại trả về `404 source_not_found`, và nguồn đã được kết nối trả về
 `409 github_repository_already_connected`, `409 gitlab_project_already_connected`,
@@ -115,7 +115,7 @@ Cả hai chỉ hiện một lần, trên trang và trong trường `signingToken
 printf 'whsec_%s\n' "$(printf '%s=' "$WEBHOOK_SECRET" | tr '_-' '/+' | base64 -d | base64 -w0)"
 ```
 
-![Trang sau khi kết nối một project GitLab: webhook path, secret và Signing token cho GitLab, cả hai giá trị đã được che](assets/sources/sr-1-gitlab-connected.webp)
+![Trang sau khi kết nối một project GitLab: project, máy chủ GitLab, đường dẫn webhook, webhook secret và signing token cho GitLab, cả ba được che, và cách thiết lập webhook trong GitLab](assets/sources/sr-1-gitlab-connected.webp)
 
 `POST /webhooks/gitlab/{webhookId}` không cần phiên đăng nhập hay CSRF token, và ReleaseFlow
 xác minh lần gửi bằng chính secret của nguồn đó trước khi đọc payload. Cách kiểm tra nào được

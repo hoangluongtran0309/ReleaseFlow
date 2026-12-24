@@ -201,7 +201,7 @@ disables a rule: the confirmation page lists the enabled rules it leaves without
 and the Automation page marks each one **No GitHub source connected** until the project
 has one again.
 
-![An action whose outcome is unknown: running it again may deliver twice](assets/automation/a-8-run-unknown.webp)
+![A run whose outcome is unknown: the Zendesk action marked Outcome unknown, the warning that it may deliver twice, and Run again as the only button](assets/automation/a-8-run-unknown.webp)
 
 ## Delivering a correction
 
@@ -246,6 +246,8 @@ edit it to say what readers will see change. It is at most 500 characters, in th
 language, and the corrections of one run are in one language: deliver each language in a
 correction of its own. A first delivery in another language may share the run.
 
+![R1's Deliver a correction form for v1.6.0: GitHub Release, Notion and Confluence picked, Slack, email and Microsoft Teams ticked too, the public changelog and Zendesk not offered, and the reason written](assets/automation/a-14-deliver-a-correction.webp)
+
 What each destination receives:
 
 | Destination | A correction |
@@ -256,6 +258,8 @@ What each destination receives:
 | GitHub Release | The release of the version's tag, edited in place: its body becomes the line "Corrected on 13 December 2026: {reason}", the note, and the marker of the delivery that created the release, so every later correction finds the same release. Its tag, name, and assets stay. |
 | Slack, Microsoft Teams, email | One new message: "Corrected: Release 1.4.0", the line "Corrected on 13 December 2026: {reason}", then the note. The subject and the line are in the note's language, and the day is the one the run was created, in UTC. A message cannot be edited or taken back, so the earlier one stays. |
 
+![ReleaseFlow's correction in Slack: a new message "Corrected: Release v1.6.0" with the reason, then the operator note with the completed upgrade step](assets/automation/a-20-correction-messages.webp)
+
 The run is a **Correction** in the run history, with its reason and who asked for it, and each
 action says "Correction: revision 3, replaces revision 1" or "First delivery of revision 3". It
 holds only the picked actions, in the rule's order, and otherwise runs as any other run: the
@@ -264,6 +268,8 @@ when a person confirms, and an action whose audience was retired meanwhile is sk
 `audience_retired`. A correction is never skipped with `nothing_for_audience`: it replaces what
 a destination already holds, and skipping it would leave text the note no longer says. A first
 delivery is, as any delivery is.
+
+![The correction run of R1 Announce on v1.6.0: started by dbvault Lead with its reason, succeeded, six deliveries each marked "Correction: revision 2, replaces revision 1"](assets/automation/a-15-correction-run.webp)
 
 ### Correcting a GitHub Release
 
@@ -291,6 +297,8 @@ edit landed, so it succeeds without editing twice. Editing a release takes the s
 permission as creating one, so a token that publishes releases also corrects them. A delivery
 from before ReleaseFlow recorded these hashes was the release's first, and its body is rebuilt
 from the note it carried and its marker.
+
+![The v1.6.0 GitHub Release edited in place: the line "Corrected on 24 December 2026" with the reason, then the note's revision 2 with the completed upgrade step; tag and assets as before](assets/automation/a-17-correction-github.webp)
 
 ### Correcting a Confluence page
 
@@ -323,6 +331,8 @@ A scoped API token also needs `read:page:confluence` to correct a page, where cr
 only `write:page:confluence`. With a classic token, the account must still be allowed to view and
 edit the page, which a page restriction can refuse. Enabling a rule does not check either: a
 missing permission fails the correction as `confluence_rejected`, with nothing written.
+
+![The database administrators' Confluence page after the correction: the line "Corrected on 24 December 2026" with the reason, then the note with the added sentence about cli.properties and DBVAULT_URL](assets/automation/a-18-correction-confluence.webp)
 
 ### Correcting a Notion page
 
@@ -361,6 +371,8 @@ history shows two edits.
 Correcting a page needs the integration's **Read content** and **Update content** capabilities,
 besides **Insert content**, and the page must still be shared with it. Enabling a rule does not
 check them: a missing capability fails the correction as `notion_rejected`, with nothing written.
+
+![The contributors' Notion page with its content replaced by the correction: the line "Corrected on 24 December 2026", then revision 2; Activity shows it was edited and created by the ReleaseFlow integration](assets/automation/a-19-correction-notion.webp)
 
 ## REST
 
@@ -557,3 +569,5 @@ was published. See [Delivering a correction](#delivering-a-correction).
   escaped once into the description's HTML, which the feed encodes as it encodes every
   description.
 - **Neither page names the person** who asked for the correction.
+
+![A corrected public changelog entry: the Vietnamese correction line with the run's reason above revision 3 ("dbvault-cli", "Endpoint"), and a link to revision 1 as published](assets/automation/a-16-corrected-entry.webp)

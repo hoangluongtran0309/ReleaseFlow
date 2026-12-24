@@ -12,7 +12,13 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-12-23
+## [1.5.0] - 2026-12-24
+
+### Upgrade notes
+
+- Read [Upgrading to 1.5.0](docs/operations.md#upgrading-to-150) before upgrading: the order of
+  work, what the migrations `V45` to `V47` do, the two settings that cover more, what API callers
+  see change, and why going back to 1.4.x takes the backup from before the upgrade.
 
 ### Added
 

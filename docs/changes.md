@@ -323,6 +323,8 @@ were recorded.
 
 ![A change after a person corrected its category to Fix: the card says who corrected it](assets/changes/c-8-correct.webp)
 
+![A change's reviews, newest first: confirmed while deciding release v1.5.1, and the Inbox review before it, each by its reviewer and time](assets/changes/c-16-reviews.webp)
+
 REST clients call `POST /api/projects/{projectId}/changes/{changeId}/review`
 with the session, a CSRF token, and `{"category": "fix", "breaking": false, "security": true}`.
 The category is a code of the catalog in any case. `security` may be left out, as clients
