@@ -282,7 +282,7 @@ Merges into `main` represent a reviewed release decision.
 
 | Workflow | Runs on | Checks |
 | --- | --- | --- |
-| `CI` | push to `develop` and `main`, and pull request to `develop`, `main`, `release/**`, and `hotfix/**` | Conventional pull request title (pull requests only), actionlint, ShellCheck, a whole release run against a local remote, the quickstart under bash 3.2, the application's npm dependency audit (`scripts/ci/audit-npm.sh .`), the browser and accessibility suite, `./mvnw clean verify`, and a check that no version override has outlived its reason |
+| `CI` | push to `develop` and `main`, and pull request to `develop`, `main`, `release/**`, and `hotfix/**` | Conventional pull request title (pull requests only), actionlint, ShellCheck, a whole release run against a local remote, the quickstart under bash 3.2, the application's npm dependency audit (`scripts/ci/audit-npm.sh .`), a job that fills the Maven repository cache once for the two that follow it, the browser and accessibility suite, `./mvnw clean verify`, and a check that no version override has outlived its reason |
 | `CodeQL` | push and pull request to `develop` and `main`, and weekly | Java and JavaScript analysis |
 | `Dependency Review` | pull requests only | Fails pull requests that add high or critical vulnerabilities |
 | `Secret Scan` | push and pull request, and weekly | Gitleaks over the complete Git history |
@@ -342,25 +342,34 @@ them weekly).
   when it sends one and otherwise doubles its pause from 1 s, and starts no retry after
   15 minutes (#128, #188). CI's browser suite
   and the Container job build the image with Docker Buildx and GitHub's layer cache
-  (scope `releaseflow-image`, shared by both), so the build stage reaches Maven Central
-  only when the POM or the wrapper changes or the cache is evicted. That layer is filled by
+  (scope `releaseflow-image`, shared by both), so the build stage fills its dependency layer
+  only when the POM or the wrapper changes or the cache is evicted. Both restore CI's
+  `maven-verify-` cache by its exact key and pass it to the build as the `maven-seed` (the
+  repository) and `maven-dists` (Maven itself) contexts, so that layer is filled from the
+  runner rather than from Maven Central (#244); the same seed on both sides is what lets them
+  share it. The browser suite waits for the job that fills the cache. The Container workflow
+  can't wait for another workflow's job, so its first run on a new POM may find no cache, and
+  then downloads both with the retries above. A build given no seed, such as a local
+  `docker build`, does the same. That layer is filled by
   the build's own `package` lifecycle on the POM alone, never by `dependency:go-offline`,
   which sometimes stores a different version than the build uses (#188), and it installs
   Node too; the package step then runs `--offline`, so an artifact the layer lacks fails
   the build instead of reaching Maven Central. The suite then starts the stack with
   `RELEASEFLOW_E2E_PREBUILT_IMAGE=true`, which makes Playwright run Compose with
   `--no-build`. A release builds its image without that cache, but passes the local
-  repository its own verify filled as the build stage's `maven-seed` context, so it fetches
-  the repository from Maven Central once, not twice. CI's Maven verification keeps its local
-  repository under keys of its own. It first runs the whole lifecycle with one plain JUnit
-  test, `PublicChangelogBuildTest`, which resolves every plugin and dependency `verify` uses,
-  surefire's JUnit provider included (selecting no test resolves no provider), and saves that
-  complete repository at once under `maven-verify-`, so a test that fails later still leaves
-  it to the next run. A resolution that fails saves what it fetched under
-  `maven-verify-partial-`, without the `.lastUpdated` records of its failed downloads, which
-  would stop Maven from trying them again; a re-run of the same POM starts from it, and a
-  changed POM from the newest complete repository. The release does the same under
-  `maven-release-`, and also starts from `main`'s `maven-verify-` entries, never from
+  repository its own verify filled as `maven-seed`, so it fetches the repository from Maven
+  Central once, not twice. It passes no `maven-dists`: `install-maven.sh` takes a Maven that is
+  already there without checking it, so a release's build downloads Maven and checks it. CI keeps its local Maven repository under keys of its own, filled by
+  the `Maven repository` job before Maven verification and the browser suite start; if it
+  fails, both still run and download what they lack. It first runs the whole lifecycle with
+  one plain JUnit test, `PublicChangelogBuildTest`, which resolves every plugin and
+  dependency `verify` uses, surefire's JUnit provider included (selecting no test resolves
+  no provider), and saves that complete repository at once under `maven-verify-`, so a test
+  that fails later still leaves it to the next run. A resolution that fails saves what it
+  fetched under `maven-verify-partial-`, without the `.lastUpdated` records of its failed
+  downloads, which would stop Maven from trying them again; a re-run of the same POM starts
+  from it, and a changed POM from the newest complete repository. The release does the same
+  under `maven-release-`, and also starts from `main`'s `maven-verify-` entries, never from
   setup-java's key, which CodeQL shares and saves without the test providers.
   `.mvn/maven.config` makes every Maven run (CI, the image's build stage, a release, and a
   local build) retry a `429`, `502`, `503`, or `504` up to six times, waiting the server's

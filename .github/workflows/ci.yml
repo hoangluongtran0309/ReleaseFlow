@@ -96,10 +96,87 @@ jobs:
       - name: Audit all npm dependencies
         run: ./scripts/ci/audit-npm.sh .
 
+  # Fills the Maven repository cache once, before the two jobs that need it. The browser job
+  # started beside Maven verification used to look for that cache before it was saved, and
+  # then downloaded Maven itself while it built the image (#244). With an exact hit, the usual
+  # case, this job only finds it there.
+  maven-repository:
+    name: Maven repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      # The local repository under keys of CI's own: CodeQL, which never runs the tests,
+      # cannot save a repository without the test providers under it. The exact key only ever
+      # holds a complete repository; one a failed resolution left is saved under its own prefix,
+      # which no exact lookup meets. A re-run of this POM starts from its newest partial
+      # repository, and a changed POM from the newest complete one, so only what is missing
+      # comes from Maven Central (#188).
+      - name: Restore the local Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-verify-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-
+            maven-verify-${{ runner.os }}-
+      # mvnw downloads Maven once and fails on any error, a 429 included. A run whose cache
+      # holds no Maven (a tag, a first push to main, an evicted entry) gets it from this script
+      # instead, which waits out a 429 and installs it where mvnw looks (#128, #188).
+      - name: Install the wrapper's Maven, retrying its download
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        run: ./scripts/install-maven.sh
+      # Every plugin and dependency verify uses, before any test that needs Docker: the whole
+      # lifecycle with one plain JUnit test, because surefire resolves its JUnit provider only
+      # when it runs a test. A repository filled by this step alone lets verify pass --offline.
+      - name: Resolve the build's plugins and dependencies
+        id: resolve
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        run: ./mvnw -B --no-transfer-progress clean verify -Dtest=PublicChangelogBuildTest
+      # Saved now, so a test that fails later still leaves the next run a complete repository.
+      - name: Save the complete local Maven repository
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+      # Maven records a failed download in a .lastUpdated file and does not try it again until
+      # the update interval passes, so a partial repository restored with those files would fail
+      # at once on what it lacks. They go before it is saved; resolver-status.properties keeps
+      # the same record for metadata.
+      - name: Forget the downloads that failed
+        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
+        run: find ~/.m2/repository \( -name '*.lastUpdated' -o -name resolver-status.properties \) -delete
+      - name: Save the partial local Maven repository
+        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
   # The browser suite drives the demo stack, which brings its own PostgreSQL. It is the
   # only gate that can see an accessibility violation or a page that needs JavaScript.
   ui:
     name: Browser and accessibility tests
+    # Runs even when the cache could not be filled, and then downloads what it lacks itself: a
+    # skipped job would read as a passed one.
+    needs: maven-repository
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -124,9 +201,21 @@ jobs:
             echo "RELEASEFLOW_CREDENTIAL_MASTER_KEY=$(openssl rand -base64 32)"
             echo "RELEASEFLOW_GRAFANA_PASSWORD=$(openssl rand -hex 16)"
           } > .env
-      # The image is built once here, with its layers from GitHub's cache, so the build stage
-      # reaches Maven Central only when the POM or the wrapper changed or the cache was
-      # evicted (#128). The suite then starts the stack on this image without rebuilding it.
+      # Maven and its repository, as the maven-repository job left them, for the image's build
+      # stage: when GitHub's layer cache lacks the dependency layer, the stage takes them from here
+      # instead of Maven Central (#244). Only the exact key: the seed is part of that layer's cache
+      # key, and the Container workflow restores the same one, so both still share the layer.
+      - name: Restore the local Maven repository for the image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Make sure the image's seeds exist
+        run: mkdir -p ~/.m2/repository ~/.m2/wrapper/dists
+      # The image is built once here, with its layers from GitHub's cache (#128). The suite then
+      # starts the stack on this image without rebuilding it.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the image from the layer cache
@@ -135,6 +224,9 @@ jobs:
           context: .
           load: true
           tags: releaseflow:demo
+          build-contexts: |
+            maven-seed=/home/runner/.m2/repository
+            maven-dists=/home/runner/.m2/wrapper/dists
           cache-from: type=gha,scope=releaseflow-image
           cache-to: type=gha,scope=releaseflow-image,mode=max
       - name: Run the browser and accessibility suite
@@ -157,6 +249,10 @@ jobs:
 
   backend:
     name: Maven verification
+    # Runs even when the cache could not be filled, and then downloads what it lacks itself: a
+    # skipped job would read as a passed one.
+    needs: maven-repository
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -182,14 +278,9 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-      # The local repository under keys of this job's own: CodeQL, which never runs the tests,
-      # cannot save a repository without the test providers under it. The exact key only ever
-      # holds a complete repository; one a failed resolution left is saved under its own prefix,
-      # which no exact lookup meets. A re-run of this POM starts from its newest partial
-      # repository, and a changed POM from the newest complete one, so only what is missing
-      # comes from Maven Central (#188).
+      # What the maven-repository job resolved, or, if it failed, whatever there is to start from:
+      # verify then resolves the rest itself.
       - name: Restore the local Maven repository
-        id: maven-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -199,46 +290,13 @@ jobs:
           restore-keys: |
             maven-verify-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-
             maven-verify-${{ runner.os }}-
-      # mvnw downloads Maven once and fails on any error, a 429 included. A run whose cache
-      # holds no Maven (a tag, a first push to main, an evicted entry) gets it from this script
-      # instead, which waits out a 429 and installs it where mvnw looks (#128, #188).
       - name: Install the wrapper's Maven, retrying its download
         run: ./scripts/install-maven.sh
-      # Every plugin and dependency verify uses, before any test that needs Docker: the whole
-      # lifecycle with one plain JUnit test, because surefire resolves its JUnit provider only
-      # when it runs a test. A repository filled by this step alone lets verify pass --offline.
-      - name: Resolve the build's plugins and dependencies
-        id: resolve
-        run: ./mvnw -B --no-transfer-progress clean verify -Dtest=PublicChangelogBuildTest
-      # Saved now, so a test that fails later still leaves the next run a complete repository.
-      - name: Save the complete local Maven repository
-        if: steps.maven-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.m2/wrapper/dists
-          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
       - name: Verify with PostgreSQL Testcontainers
         run: ./mvnw -B --no-transfer-progress clean verify
       # After verify, so the parent's BOM is already in the local repository.
       - name: Refuse a version override the Spring Boot parent has caught up with
         run: ./scripts/ci/check-version-overrides.sh
-      # Maven records a failed download in a .lastUpdated file and does not try it again until
-      # the update interval passes, so a partial repository restored with those files would fail
-      # at once on what it lacks. They go before it is saved; resolver-status.properties keeps
-      # the same record for metadata.
-      - name: Forget the downloads that failed
-        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
-        run: find ~/.m2/repository \( -name '*.lastUpdated' -o -name resolver-status.properties \) -delete
-      - name: Save the partial local Maven repository
-        if: failure() && steps.resolve.outcome == 'failure' && steps.maven-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.m2/wrapper/dists
-          key: maven-verify-partial-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

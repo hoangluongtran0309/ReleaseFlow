@@ -5,11 +5,15 @@
 # responsibilities. The health check asks the management port, which reports the
 # database too; that port is private and must never be published.
 
-# ---- Maven seed -------------------------------------------------------------
-# The Release workflow passes the local repository its verify filled as this stage
-# (--build-context maven-seed=...), so the build stage starts from it instead of fetching it
-# from Maven Central a second time (#188). Any other build gets this empty one.
+# ---- Maven seeds ------------------------------------------------------------
+# maven-seed is a local Maven repository the runner already filled (--build-context
+# maven-seed=...), so the build stage starts from it instead of fetching it from Maven Central a
+# second time: the Release, CI, and Container workflows pass it (#188, #244). maven-dists is the
+# runner's Maven itself, which only CI and Container pass: install-maven.sh takes a Maven that is
+# already there without checking it again, so a release passes none and its build downloads Maven
+# and checks it. A build given neither, such as a plain docker build, gets these empty ones.
 FROM scratch AS maven-seed
+FROM scratch AS maven-dists
 
 # ---- Build stage ------------------------------------------------------------
 FROM eclipse-temurin:21-jdk@sha256:928e6025be4491872ec701d072bf7a0699a91555b7a346b02b54f3729d832bea AS build
@@ -22,10 +26,13 @@ COPY scripts/install-maven.sh scripts/
 # mvnw would download Maven itself, once, and without unzip, which this image lacks, it takes
 # the .tar.gz, which distributionSha256Sum (the .zip's) does not match. install-maven.sh fetches
 # the .zip with retries that wait out a 429, checks it, and installs it where mvnw looks, so
-# mvnw only runs it (#188).
+# mvnw only runs it (#188). A Maven from maven-dists is already there, so nothing is downloaded.
+# The seeds stay in this stage: the runtime image copies only the JAR.
 RUN --mount=type=bind,from=maven-seed,target=/tmp/maven-seed \
-    mkdir -p /root/.m2/repository \
+    --mount=type=bind,from=maven-dists,target=/tmp/maven-dists \
+    mkdir -p /root/.m2/repository /root/.m2/wrapper/dists \
  && cp -a /tmp/maven-seed/. /root/.m2/repository/ \
+ && cp -a /tmp/maven-dists/. /root/.m2/wrapper/dists/ \
  && chmod +x mvnw scripts/install-maven.sh \
  && scripts/install-maven.sh \
  && ./mvnw -B --no-transfer-progress -Prelease -DskipTests \
