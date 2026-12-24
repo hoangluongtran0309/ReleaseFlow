@@ -143,7 +143,7 @@ See [Release note languages](release-notes.md#release-note-languages).
 | `RELEASEFLOW_SMTP_STARTTLS` | `false` | Use STARTTLS |
 | `RELEASEFLOW_SLACK_ALLOWED_HOSTS` | `hooks.slack.com,hooks.slack-gov.com` | The only origins a Slack webhook URL may name |
 | `RELEASEFLOW_NOTION_API_BASE_URL` | `https://api.notion.com` | Where Notion is called |
-| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | The Notion API version pages are written against. Change it only together with the body the application sends |
+| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | The Notion API version pages are written against. Every write names Notion-flavored Markdown `v2` itself, whichever version this is. Change it only together with the body the application sends |
 | `RELEASEFLOW_CONFLUENCE_API_BASE_URL` | (empty) | Local testing only: stand in for Confluence Cloud. The site is still checked, and recorded links still point at it |
 | `RELEASEFLOW_TEAMS_API_BASE_URL` | (empty) | Local testing only: stand in for the Power Platform. The callback's path and signature are kept |
 | `RELEASEFLOW_ZENDESK_API_BASE_URL` | (empty) | Local testing only: stand in for `{subdomain}.zendesk.com`. The subdomain is still checked |

@@ -145,7 +145,7 @@ Xem [Ngôn ngữ release note](release-notes.md#release-note-languages).
 | `RELEASEFLOW_SMTP_STARTTLS` | `false` | Dùng STARTTLS |
 | `RELEASEFLOW_SLACK_ALLOWED_HOSTS` | `hooks.slack.com,hooks.slack-gov.com` | Những origin duy nhất mà một Slack webhook URL được phép trỏ tới |
 | `RELEASEFLOW_NOTION_API_BASE_URL` | `https://api.notion.com` | Địa chỉ gọi Notion |
-| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | Phiên bản Notion API dùng để viết trang. Chỉ đổi nó cùng lúc với body mà ứng dụng gửi đi |
+| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | Phiên bản Notion API dùng để viết trang. Mọi lần ghi đều tự nêu Notion-flavored Markdown `v2`, dù phiên bản này là gì. Chỉ đổi nó cùng lúc với body mà ứng dụng gửi đi |
 | `RELEASEFLOW_CONFLUENCE_API_BASE_URL` | (trống) | Chỉ để thử nghiệm cục bộ: đứng thay cho Confluence Cloud. Site vẫn được kiểm tra, và liên kết được ghi lại vẫn trỏ tới site đó |
 | `RELEASEFLOW_TEAMS_API_BASE_URL` | (trống) | Chỉ để thử nghiệm cục bộ: đứng thay cho Power Platform. Đường dẫn và chữ ký của callback được giữ nguyên |
 | `RELEASEFLOW_ZENDESK_API_BASE_URL` | (trống) | Chỉ để thử nghiệm cục bộ: đứng thay cho `{subdomain}.zendesk.com`. Subdomain vẫn được kiểm tra |

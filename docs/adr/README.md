@@ -33,7 +33,7 @@ they describe.
 | [0021](0021-scheduled-and-signed-automation-triggers.md) | Scheduled and signed automation triggers | Accepted | 2026-09-20 | |
 | [0022](0022-public-changelog.md) | A public changelog | Accepted | 2026-09-20 | Amended by [0025](0025-teams-and-zendesk-actions.md) (Teams on scheduled triggers); amended by [0046](0046-correcting-a-published-note.md) (revisions of an entry) |
 | [0023](0023-scoped-csrf-exemptions.md) | CSRF exemptions are scoped, never switched off | Accepted | 2026-09-20 | |
-| [0024](0024-notion-and-confluence-actions.md) | Notion and Confluence actions | Accepted | 2026-09-21 | Amended by [0046](0046-correcting-a-published-note.md) (corrections edit the page in place) |
+| [0024](0024-notion-and-confluence-actions.md) | Notion and Confluence actions | Accepted | 2026-09-21 | Amended by [0046](0046-correcting-a-published-note.md) (corrections edit the page in place); amended 2026-12-24 (Notion-flavored Markdown v2) |
 | [0025](0025-teams-and-zendesk-actions.md) | Microsoft Teams and Zendesk actions | Accepted | 2026-09-21 | Amends [0020](0020-automation-rules-and-runs.md) and [0022](0022-public-changelog.md); amended by [0046](0046-correcting-a-published-note.md) (corrections to Teams and Zendesk) |
 | [0026](0026-deployment-observability.md) | Deployment observability | Accepted | 2026-09-21 | Amends [0007](0007-ci-and-container-supply-chain.md) |
 | [0027](0027-ui-localization.md) | UI localization | Accepted | 2026-09-22 | Amended by [0034](0034-account-language-per-request.md) (the account's language read on each request) |

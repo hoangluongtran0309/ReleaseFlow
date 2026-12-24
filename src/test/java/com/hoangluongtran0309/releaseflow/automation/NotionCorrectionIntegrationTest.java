@@ -52,7 +52,9 @@ class NotionCorrectionIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.actions[0].kind").value("CORRECTION"))
                 .andExpect(jsonPath("$.actions[0].externalReference").value(NotionStub.PAGE_URL));
         NotionStub.Page page = NOTION.page(NotionStub.PAGE_ID);
-        assertThat(page.markdown()).startsWith("Corrected on ").contains(REASON).endsWith(REVISION_2);
+        assertThat(page.markdown()).startsWith("Corrected on ").contains(REASON)
+                // The page's title names the release, so the heading is left out.
+                .endsWith("\n\nThe inbox lists every new change.\n").doesNotContain("# Release");
         assertThat(page.lastEditedBy()).isEqualTo(NotionStub.INTEGRATION);
         assertThat(NOTION.requests()).extracting(NotionStub.RecordedRequest::method)
                 .containsExactly("POST", "GET", "PATCH");

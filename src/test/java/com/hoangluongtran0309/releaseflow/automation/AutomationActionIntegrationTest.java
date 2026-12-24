@@ -469,7 +469,7 @@ class AutomationActionIntegrationTest extends AutomationIntegrationTestBase {
         assertThat(request.notionVersion()).isEqualTo("2026-03-11");
         // The page id is sent the way Notion writes one, whichever way it was pasted in.
         assertThat(request.body()).contains("1a2b3c4d-5e6f-4a5b-8c9d-0e1f2a3b4c5d");
-        assertThat(request.body()).contains("Release 1.4.0");
+        assertThat(request.body()).contains("Release 1.4.0", "\"markdown_version\":\"v2\"").doesNotContain("# Release");
     }
 
     @Test

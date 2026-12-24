@@ -970,6 +970,18 @@ where it first appears; ADRs are linked from the slice they record.
   - `LATER` is gone from the offer: every destination but Zendesk takes a correction;
   - the run history explains `notion_page_edited` in both interface languages.
 
+### Notion-flavored Markdown v2
+
+- #247, under [ADR-0024's 2026-12-24 amendment](adr/0024-notion-and-confluence-actions.md#amendment-2026-12-24-notion-flavored-markdown-v2),
+  with no migration, dependency, or setting:
+  - a delivery and a correction both name `markdown_version` `v2`; `RELEASEFLOW_NOTION_VERSION`
+    stays `2026-03-11`;
+  - `<` and `$` in a note's text are escaped outside code, autolinks, and link targets, and text
+    already escaped is unchanged; an image inside a line becomes a link with its alt text;
+  - the heading ReleaseFlow wrote, in English or Vietnamese, is left out of both writes;
+  - the codes of the warnings Notion answers a correction with are logged, never their messages.
+- The links Notion adds by itself to names such as `README.md` stay (#238).
+
 ### A public page's ETag names its build
 
 - #204, with no migration and no new error code: every public changelog page's ETag is

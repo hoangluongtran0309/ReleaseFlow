@@ -11,6 +11,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,6 +53,7 @@ public final class NotionStub implements AutoCloseable {
     private volatile int updateStatus = 200;
     private volatile boolean applyRefusedUpdate;
     private volatile boolean stopAfterRead;
+    private volatile List<Map<String, String>> warnings = List.of();
 
     private NotionStub() {
         try {
@@ -127,6 +129,11 @@ public final class NotionStub implements AutoCloseable {
         applyRefusedUpdate = applied;
     }
 
+    /** Answers replacements with these warnings, each a code and a message, as v2 does. */
+    public void warnOnUpdates(List<Map<String, String>> warnings) {
+        this.warnings = warnings;
+    }
+
     public void allowUpdates() {
         updateStatus = 200;
         applyRefusedUpdate = false;
@@ -147,6 +154,7 @@ public final class NotionStub implements AutoCloseable {
         updateStatus = 200;
         applyRefusedUpdate = false;
         stopAfterRead = false;
+        warnings = List.of();
     }
 
     @Override
@@ -244,9 +252,14 @@ public final class NotionStub implements AutoCloseable {
             respond(exchange, updateStatus, error("service_unavailable"));
             return;
         }
-        respond(exchange, 200, JSON.writeValueAsString(Map.of(
+        Map<String, Object> answer = new LinkedHashMap<>(Map.of(
                 "object", "page_markdown", "id", dashed(id), "markdown", markdown, "truncated", false,
-                "unknown_block_ids", List.of())));
+                "unknown_block_ids", List.of()));
+        // Notion leaves the field out when there are none.
+        if (!warnings.isEmpty()) {
+            answer.put("warnings", warnings);
+        }
+        respond(exchange, 200, JSON.writeValueAsString(answer));
     }
 
     private static String error(String code) {
