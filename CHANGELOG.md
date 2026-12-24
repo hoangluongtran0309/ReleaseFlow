@@ -12,6 +12,14 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
+### Upgrade notes
+
+- Read [Upgrading to 1.5.0](docs/operations.md#upgrading-to-150) before upgrading: the order of
+  work, what the migrations `V45` to `V47` do, the two settings that cover more, what API callers
+  see change, and why going back to 1.4.x takes the backup from before the upgrade.
+
 ### Added
 
 - A release's Review tab shows, under each change, **Narratives (n)**: every active audience's
@@ -669,7 +677,8 @@ section into the version's entry, and the GitHub release is written from it.
   self-hosting, community, and security pages, a REST API reference checked against the
   code on every build, a changelog page read from this file, and search.
 
-[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.5.0
 [1.4.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.4.0
 [1.3.1]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.1
 [1.3.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.0

@@ -906,6 +906,9 @@
   "docs.meta.updated": {
     "message": "Cập nhật {date}"
   },
+  "docs.englishOnly": {
+    "message": "Trang này chỉ có tiếng Anh. Tài liệu kỹ thuật về kiến trúc và các quyết định thiết kế được giữ bằng tiếng Anh để luôn khớp với bản gốc."
+  },
   "docs.toc.report": {
     "message": "Báo cáo vấn đề"
   },

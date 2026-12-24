@@ -21,6 +21,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.HtmlUtils;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +64,9 @@ class CorrectionRunIntegrationTest extends AutomationIntegrationTestBase {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private AutomationTriggerWorker triggerWorker;
 
     private int changeNumber = 200;
 
@@ -587,6 +592,94 @@ class CorrectionRunIntegrationTest extends AutomationIntegrationTestBase {
     }
 
     @Test
+    void aScheduleDeliversTheLatestRevisionAsEverAndNeverStartsACorrection() throws Exception {
+        Published published = published();
+        UUID ruleId = createdRuleId(createRule(published.owner(), cronRule("Weekly digest", published.projectId(),
+                published.endUser(), published.releaseId(), "0 0 9 * * *", "Europe/Berlin"))
+                .andExpect(status().isCreated()));
+        enable(published.owner(), ruleId).andExpect(status().isOk());
+        setNextFireAt(ruleId, Instant.now().minusSeconds(60));
+        assertThat(triggerWorker.processOne()).isTrue();
+        deliverEverything();
+        String corrected = "# Release 1.4.0\n\nThe inbox lists every new change.\n";
+        correctByHand(published, corrected, REASON);
+
+        // The schedule comes round after its own delivery of revision 1, and revision 2 is saved.
+        setNextFireAt(ruleId, Instant.now().minusSeconds(30));
+        assertThat(triggerWorker.processOne()).isTrue();
+        deliverEverything();
+
+        deliveredAsEver(published, ruleId, "SCHEDULED_CRON", corrected);
+    }
+
+    @Test
+    void aSignedCallDeliversTheLatestRevisionAsEverAndNeverStartsACorrection() throws Exception {
+        Published published = published();
+        String created = createRule(published.owner(), webhookRule("Called from the status page",
+                published.projectId(), published.endUser()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID ruleId = UUID.fromString(JsonPath.read(created, "$.id"));
+        String path = JsonPath.read(created, "$.webhookPath");
+        String secret = JsonPath.read(created, "$.webhookSecret");
+        enable(published.owner(), ruleId).andExpect(status().isOk());
+        String release = body(Map.of("releaseId", published.releaseId()));
+        signedCall(path, secret, release).andExpect(status().isAccepted());
+        deliverEverything();
+        String corrected = "# Release 1.4.0\n\nThe inbox lists every new change.\n";
+        correctByHand(published, corrected, REASON);
+
+        // A second call, after its own delivery of revision 1, and revision 2 is saved.
+        signedCall(path, secret, release).andExpect(status().isAccepted());
+        deliverEverything();
+
+        deliveredAsEver(published, ruleId, "EXTERNAL_WEBHOOK", corrected);
+    }
+
+    @Test
+    void aReminderRemindsOnlyBeforeAReleaseGoesOutSoNeverStartsACorrection() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID endUser = audienceId(owner, "end_user");
+        UUID releaseId = approvedReleaseWithChange(owner, projectId, "1.4.0");
+        UUID ruleId = createdRuleId(createRule(owner, reminderRule("Warn the team", projectId, endUser, 3))
+                .andExpect(status().isCreated()));
+        enable(owner, ruleId).andExpect(status().isOk());
+        schedule(owner, projectId, releaseId, Instant.now().plus(2, ChronoUnit.DAYS));
+        assertThat(triggerWorker.processOne()).isTrue();
+        deliverEverything();
+        assertThat(SLACK.messages()).hasSize(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM automation_runs WHERE rule_id = ?", String.class, ruleId)).isEqualTo("SUCCEEDED");
+
+        // The release it reminded about goes out, and revision 2 of its note is saved.
+        mockMvc.perform(post("/api/projects/{p}/releases/{r}/publish", projectId, releaseId)
+                        .session(owner.session()).with(csrf()))
+                .andExpect(status().isOk());
+        Published published = new Published(owner, projectId, releaseId, ruleId, endUser, null, null);
+        correctByHand(published, "# Release 1.4.0\n\nThe inbox lists every new change.\n", REASON);
+        assertThat(triggerWorker.processOne()).isFalse();
+        deliverEverything();
+        assertThat(runs()).isOne();
+        assertThat(SLACK.messages()).hasSize(1);
+
+        // It goes on reminding about the next approved release as it always has.
+        UUID next = approvedReleaseWithChange(owner, projectId, "1.5.0");
+        schedule(owner, projectId, next, Instant.now().plus(2, ChronoUnit.DAYS));
+        assertThat(triggerWorker.processOne()).isTrue();
+        deliverEverything();
+        UUID runId = jdbcTemplate.queryForObject(
+                "SELECT id FROM automation_runs WHERE rule_id = ? AND release_id = ?", UUID.class, ruleId, next);
+        mockMvc.perform(get("/api/automation/runs/{id}", runId).session(owner.session()))
+                .andExpect(jsonPath("$.triggerType").value("UPCOMING_RELEASE_REMINDER"))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.actions[0].correctsRevision").doesNotExist())
+                .andExpect(jsonPath("$.actions[0].kind").doesNotExist());
+        assertThat(SLACK.messages()).hasSize(2);
+        assertThat(SLACK.messages().getLast()).doesNotContain("Corrected");
+        assertThat(correctionRuns()).isZero();
+    }
+
+    @Test
     void writesTheRowsThePublicChangelogTestsStandInFor() throws Exception {
         Published published = published();
         correctByHand(published, "# Release 1.4.0\n\nThe inbox lists every new change.\n", REASON);
@@ -783,6 +876,52 @@ class CorrectionRunIntegrationTest extends AutomationIntegrationTestBase {
 
     private static UUID runId(ResultActions result) throws Exception {
         return UUID.fromString(JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    /**
+     * The rule's last run delivered the note's latest revision as any delivery does, after an
+     * earlier run of its own delivered revision 1, and nothing anywhere became a correction.
+     */
+    private void deliveredAsEver(Published published, UUID ruleId, String trigger, String content) throws Exception {
+        List<UUID> ruleRuns = jdbcTemplate.queryForList(
+                "SELECT id FROM automation_runs WHERE rule_id = ? ORDER BY created_at", UUID.class, ruleId);
+        assertThat(ruleRuns).hasSize(2);
+        mockMvc.perform(get("/api/automation/runs/{id}", ruleRuns.getFirst()).session(published.owner().session()))
+                .andExpect(jsonPath("$.triggerType").value(trigger))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.actions[0].noteRevision").value(1));
+        mockMvc.perform(get("/api/automation/runs/{id}", ruleRuns.getLast()).session(published.owner().session()))
+                .andExpect(jsonPath("$.triggerType").value(trigger))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.reason").doesNotExist())
+                .andExpect(jsonPath("$.actions.length()").value(1))
+                .andExpect(jsonPath("$.actions[0].status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.actions[0].noteRevision").value(2))
+                .andExpect(jsonPath("$.actions[0].correctsRevision").doesNotExist())
+                .andExpect(jsonPath("$.actions[0].kind").doesNotExist());
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM automation_action_runs WHERE corrects_action_run_id IS NOT NULL", Integer.class))
+                .isZero();
+        // The publication, the earlier run, then this one, which is the note as it is now.
+        assertThat(SLACK.messages()).hasSize(3);
+        assertThat(SLACK.messages().getLast()).isEqualTo(SlackActionExecutor.slackMessage("1.4.0", content));
+        assertThat(correctionRuns()).isZero();
+    }
+
+    private ResultActions signedCall(String path, String secret, String body) throws Exception {
+        String timestamp = String.valueOf(Instant.now().getEpochSecond());
+        String delivery = UUID.randomUUID().toString();
+        return mockMvc.perform(post(path)
+                .header("X-ReleaseFlow-Timestamp", timestamp)
+                .header("X-ReleaseFlow-Delivery", delivery)
+                .header("X-ReleaseFlow-Signature-256", sign(secret, timestamp, delivery, "POST", path, body))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private int correctionRuns() {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM automation_runs WHERE trigger_type = 'CORRECTION'", Integer.class);
     }
 
     private long runs() {
