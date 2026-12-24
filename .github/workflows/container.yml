@@ -62,9 +62,21 @@ jobs:
             exit 1
           fi
           diff <(printf '%s\n' "${demo}") <(printf '%s\n' "${quickstart}")
+      # The same seed as CI's browser job, under the same key, so both build the same dependency
+      # layer and share it (#244). This workflow can't wait for the CI job that fills that cache:
+      # the first run on a new POM may find nothing, and then the build stage downloads Maven and
+      # the dependencies itself, with install-maven.sh's retries, as it always did.
+      - name: Restore the local Maven repository for the image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Make sure the image's seeds exist
+        run: mkdir -p ~/.m2/repository ~/.m2/wrapper/dists
       # Its layers come from GitHub's cache, shared with CI's browser suite, so the build stage
-      # reaches Maven Central only when the POM or the wrapper changed or the cache was
-      # evicted (#128). A release builds without it, with the wrapper's retry.
+      # needs the seed only when the POM or the wrapper changed or the cache was evicted (#128).
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build image
@@ -73,6 +85,9 @@ jobs:
           context: .
           load: true
           tags: ${{ env.IMAGE_NAME }}
+          build-contexts: |
+            maven-seed=/home/runner/.m2/repository
+            maven-dists=/home/runner/.m2/wrapper/dists
           cache-from: type=gha,scope=releaseflow-image
           cache-to: type=gha,scope=releaseflow-image,mode=max
       - name: Install Trivy with checksum verification
