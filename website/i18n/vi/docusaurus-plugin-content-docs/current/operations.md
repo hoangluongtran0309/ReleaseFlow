@@ -219,9 +219,9 @@ Từ 1.1.0, mọi request phân loại dùng cùng một temperature, là `0` tr
 `RELEASEFLOW_AI_TEMPERATURE` đặt giá trị khác
 ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md),
 [ADR-0038](adr/0038-configurable-ai-temperature.md)); 1.0 không gửi temperature. Model chỉ nhận
-temperature mặc định từ chối request có ghi temperature: các model suy luận của OpenAI đều như
-vậy, và các model Claude ra mắt sau Opus 4.6 cũng thế cho đến khi request tới Anthropic thôi gửi
-temperature (xem [Nâng cấp khi dùng Anthropic](#upgrading-with-anthropic)).
+temperature mặc định từ chối request có ghi temperature: các model suy luận của OpenAI,
+như o4-mini và `gpt-6-luna`, đều như vậy, và các model Claude ra mắt sau Opus 4.6 cũng thế
+cho đến khi request tới Anthropic thôi gửi temperature (xem [Nâng cấp khi dùng Anthropic](#upgrading-with-anthropic)).
 
 **Không cần làm gì.** Khi nhà cung cấp từ chối temperature, ReleaseFlow gửi lại đúng request đó
 một lần nữa nhưng không có temperature, và không gửi temperature trong mọi request sau đó cho đến
@@ -241,6 +241,30 @@ Khi đó request không gửi temperature ngay từ request đầu tiên, như m
 Docker Compose, đặt biến này trong file `.env` cạnh file Compose, file này sẽ chuyển nó vào ứng
 dụng, và gửi `0` khi biến không được đặt. Bản triển khai có model nhận temperature thì gửi `0`
 và không gặp lần từ chối nào.
+
+### Chuyển sang một model OpenAI khác {#moving-to-another-openai-model}
+
+OpenAI ngừng dần các model cũ. GPT-4.1, GPT-4.1 mini, GPT-4o và GPT-4o mini ngừng hoạt động ngày
+14 tháng 1 năm 2027, và OpenAI khuyên dùng `gpt-6-luna` thay thế; xem
+[trang ngừng cung cấp của OpenAI](https://developers.openai.com/api/docs/deprecations).
+ReleaseFlow không bao giờ tự đổi model. Khi model không còn, mỗi thay đổi mới giữ kết quả của quy
+tắc, được đánh dấu **Phân loại bằng AI thất bại** và chờ review.
+
+Trước ngày đó, hãy đặt model mới rồi khởi động lại ReleaseFlow:
+
+```bash
+RELEASEFLOW_OPENAI_MODEL=gpt-6-luna
+RELEASEFLOW_AI_TEMPERATURE=default
+```
+
+`gpt-6-luna` từ chối temperature `0` mà ReleaseFlow gửi theo mặc định. Không có dòng thứ hai thì
+vẫn chạy được, nhưng mỗi lần khởi động tốn một request bị từ chối và một cảnh báo trong log.
+
+- Các thay đổi đã phân loại và các note đã publish vẫn giữ nguyên.
+- Thay đổi bị thất bại trong lúc model không dùng được có thể gửi lại bằng **Thử lại bằng AI**
+  trong Hộp thay đổi, miễn là chưa ai review nó.
+- Model khác diễn đạt khác đi và có thể đưa nhiều thay đổi hơn vào review. Hãy đọc kỹ hơn các
+  note của release đầu tiên.
 
 ### Nâng cấp khi dùng Anthropic {#upgrading-with-anthropic}
 
