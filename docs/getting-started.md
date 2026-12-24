@@ -102,7 +102,7 @@ docker compose -f docker-compose.demo.yml up --build
 The application is on `http://127.0.0.1:8080`, Grafana on `http://127.0.0.1:3000`, and
 Prometheus on `http://127.0.0.1:9090`. See [Operations](operations.md).
 
-![The workspace overview after the first sign-in, recommending one next step: create a project](assets/getting-started/gs-2-first-overview.webp)
+![The workspace overview after the first sign-in: no project yet, and one recommended next step, Create a project](assets/getting-started/gs-2-first-overview.webp)
 
 ## Next steps
 

@@ -101,7 +101,7 @@ docker compose -f docker-compose.demo.yml up --build
 Ứng dụng chạy ở `http://127.0.0.1:8080`, Grafana ở `http://127.0.0.1:3000`, và Prometheus ở
 `http://127.0.0.1:9090`. Xem [Vận hành](operations.md).
 
-![Trang tổng quan sau lần đăng nhập đầu tiên, gợi ý một bước tiếp theo: tạo project](assets/getting-started/gs-2-first-overview.webp)
+![Trang tổng quan sau lần đăng nhập đầu tiên: chưa có project, và một bước tiếp theo nên làm, Tạo một project](assets/getting-started/gs-2-first-overview.webp)
 
 ## Bước tiếp theo {#next-steps}
 

@@ -307,6 +307,8 @@ trước đó không được lưu. Tên người, phiên bản, ghi chú và t�
 
 ![Một thay đổi sau khi một người sửa category thành Fix: thẻ ghi ai đã sửa](assets/changes/c-8-correct.webp)
 
+![Các lần review của một thay đổi, mới nhất trước: xác nhận khi quyết định release v1.5.1, và lần review trong Hộp thay đổi trước đó, mỗi lần có người review và thời gian](assets/changes/c-16-reviews.webp)
+
 REST client gọi `POST /api/projects/{projectId}/changes/{changeId}/review` với phiên đăng nhập,
 CSRF token và `{"category": "fix", "breaking": false, "security": true}`. Category là một mã
 trong danh mục, không phân biệt hoa thường. Có thể bỏ `security`, như các client viết trước khi
