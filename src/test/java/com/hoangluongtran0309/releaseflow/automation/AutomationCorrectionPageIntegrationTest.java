@@ -1,9 +1,12 @@
 package com.hoangluongtran0309.releaseflow.automation;
 
+import com.hoangluongtran0309.releaseflow.support.TestChanges;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -194,6 +197,99 @@ class AutomationCorrectionPageIntegrationTest extends AutomationIntegrationTestB
         mockMvc.perform(get(page).session(owner.session()))
                 .andExpect(content().string(not(containsString(">Correct it in Zendesk</a>"))))
                 .andExpect(content().string(containsString("Its audience is retired, so nothing is delivered for it.")));
+    }
+
+    @Test
+    void marksAFirstDeliveryOnItsOwnLineOnlyInBothLanguages() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com", "Mai Tran");
+        UUID projectId = createProject(owner);
+        UUID contributor = audienceId(owner, "contributor");
+        UUID ruleId = createdRuleId(createRule(owner, """
+                {"name":"Publish","triggerType":"RELEASE_PUBLISHED","projectId":"%s","actions":[
+                  {"actionType":"PUBLIC_CHANGELOG","audienceId":"%s","language":"en"},
+                  {"actionType":"SLACK","audienceId":"%s","language":"en","secret":"%s"},
+                  {"actionType":"SLACK","audienceId":"%s","language":"en","secret":"%s"}]}
+                """.formatted(projectId, audienceId(owner, "end_user"), audienceId(owner, "support"), slackWebhook(),
+                contributor, slackWebhook())).andExpect(status().isCreated()));
+        enable(owner, ruleId).andExpect(status().isOk());
+        // Nothing for support, so the publication delivers the other two actions and skips Slack for support.
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat(ui): add the inbox", "FEATURE", false, false, owner.userId());
+        TestChanges.summarize(jdbcTemplate, change, "The inbox lists new changes.", """
+                {"support":{"relevance":"NONE","headline":"","body":""}}""");
+        UUID releaseId = approvedRelease(owner, projectId, "1.4.0");
+        mockMvc.perform(post("/api/projects/{p}/releases/{r}/publish", projectId, releaseId)
+                        .session(owner.session()).with(csrf()))
+                .andExpect(status().isOk());
+        deliverEverything();
+        assertThat(jdbcTemplate.queryForList("SELECT status FROM automation_action_runs ORDER BY position", String.class))
+                .containsExactly("SUCCEEDED", "SKIPPED", "SUCCEEDED");
+        for (String audience : List.of("end_user", "support", "contributor")) {
+            UUID noteId = jdbcTemplate.queryForObject("""
+                    SELECT note.id FROM release_audience_notes note
+                    JOIN audience_definitions audience ON audience.id = note.audience_id
+                    WHERE note.release_id = ? AND audience.code = ? AND note.language = 'en'
+                    """, UUID.class, releaseId, audience);
+            mockMvc.perform(post("/api/projects/{p}/releases/{r}/notes/{n}/revisions", projectId, releaseId, noteId)
+                            .session(owner.session()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"corrects\":1,\"content\":\"# Release 1.4.0\\n\\nThe inbox lists every new change.\\n\","
+                                    + "\"reason\":\"Say what everybody gets.\"}"))
+                    .andExpect(status().isCreated());
+        }
+
+        // The form says it on the action that was only skipped, and on no other.
+        String form = "/automation/" + ruleId + "/corrections";
+        String offered = "First delivery of revision 2: it was only skipped until now, and shows no reason.";
+        String offeredVi = "Lần gửi đầu tiên của bản sửa đổi 2: đến nay nó chỉ bị bỏ qua, và không hiển thị lý do.";
+        String offer = page(owner, form + "?releaseId=" + releaseId, "en");
+        assertThat(item(offer, "correction-action-1")).contains("Delivers revision 2").doesNotContain("First delivery");
+        assertThat(item(offer, "correction-action-2")).contains(offered).doesNotContain("Delivers revision 2");
+        assertThat(item(offer, "correction-action-3")).contains("Delivers revision 2").doesNotContain("First delivery");
+        String offerVi = page(owner, form + "?releaseId=" + releaseId, "vi");
+        assertThat(item(offerVi, "correction-action-1")).doesNotContain("Lần gửi đầu tiên");
+        assertThat(item(offerVi, "correction-action-2")).contains(offeredVi);
+        assertThat(item(offerVi, "correction-action-3")).doesNotContain("Lần gửi đầu tiên");
+
+        // One run: a correction, a first delivery, and an action skipped because its audience retired meanwhile.
+        List<UUID> actions = jdbcTemplate.queryForList(
+                "SELECT id FROM automation_rule_actions WHERE rule_id = ? ORDER BY position", UUID.class, ruleId);
+        mockMvc.perform(post(form).session(owner.session()).with(csrf())
+                        .param("releaseId", releaseId.toString())
+                        .param("requestId", UUID.randomUUID().toString())
+                        .param("ruleActionIds", actions.stream().map(UUID::toString).toArray(String[]::new))
+                        .param("reason", "Say what everybody gets."))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(post("/api/audiences/{id}/retire", contributor).session(owner.session()).with(csrf()))
+                .andExpect(status().isOk());
+        deliverEverything();
+        List<UUID> delivered = jdbcTemplate.queryForList("""
+                SELECT action.id FROM automation_action_runs action JOIN automation_runs run ON run.id = action.run_id
+                WHERE run.trigger_type = 'CORRECTION' ORDER BY action.position
+                """, UUID.class);
+        assertThat(delivered).hasSize(3);
+
+        String runs = page(owner, "/automation", "en");
+        assertThat(runs).containsOnlyOnce("First delivery of revision");
+        assertThat(item(runs, "action-run-" + delivered.get(0))).contains("Succeeded", "Correction: revision 2, replaces revision 1");
+        assertThat(item(runs, "action-run-" + delivered.get(1))).contains("Succeeded", "First delivery of revision 2")
+                .doesNotContain("Correction: revision");
+        assertThat(item(runs, "action-run-" + delivered.get(2))).contains("Skipped", "audience_retired");
+        String runsVi = page(owner, "/automation", "vi");
+        assertThat(runsVi).containsOnlyOnce("Lần gửi đầu tiên của bản sửa đổi");
+        assertThat(item(runsVi, "action-run-" + delivered.get(1))).contains("Lần gửi đầu tiên của bản sửa đổi 2");
+    }
+
+    private String page(Owner owner, String path, String language) throws Exception {
+        return mockMvc.perform(get(path).session(owner.session()).header("Accept-Language", language))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** The list item with this id, up to its end; neither page nests a list inside one. */
+    private static String item(String page, String id) {
+        int start = page.indexOf("id=\"" + id + "\"");
+        assertThat(start).as(id).isNotNegative();
+        return page.substring(start, page.indexOf("</li>", start));
     }
 
     /** A published release whose end users' note was corrected by hand after a rule delivered it. */
