@@ -25,7 +25,9 @@
   a first delivery from the correction form; see
   [that amendment](#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form);
   and 2026-12-16, for the build in a public page's ETag; see
-  [that amendment](#amendment-2026-12-16-the-build-in-a-public-pages-etag)
+  [that amendment](#amendment-2026-12-16-the-build-in-a-public-pages-etag); and 2026-12-24, for
+  the Markdown a Notion correction sends; see
+  [that amendment](#amendment-2026-12-24-notion-flavored-markdown-v2)
 
 This record decides issue #22 and writes no code. Nothing it describes exists yet.
 
@@ -953,3 +955,16 @@ cached for a day, can keep its old page for a day after every revalidation.
 - Nothing else changes: the caching of an entry and of an earlier revision, `Vary`, and `304`
   only to the tag of the page's own revision and language, now of this build. A copy cached
   under a tag without a build, or another build's, is sent again in full once.
+
+## Amendment, 2026-12-24: Notion-flavored Markdown v2
+
+[ADR-0024's amendment of the same day](0024-notion-and-confluence-actions.md#amendment-2026-12-24-notion-flavored-markdown-v2)
+moves both Notion writes to `v2`. For a correction:
+
+- the body gains `"markdown_version": "v2"` beside `replace_content`;
+- the note after the correction line is sent as a delivery sends it: `<` and `$` escaped in text, an
+  image inside a line as a link, and no heading that only repeats the page's title;
+- the correction line's own escapes don't change: a real page showed them as written in `v2` too;
+- a replacement Notion saved with `warnings` succeeded, and their codes are logged.
+
+What is read, when a correction is refused, and how it ends don't change.

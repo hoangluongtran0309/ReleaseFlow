@@ -81,14 +81,17 @@ Với OpenAI hoặc DeepSeek, mọi request phân loại đều dùng cùng mộ
 `RELEASEFLOW_AI_TEMPERATURE` đặt giá trị khác, giúp câu trả lời cho cùng một thay đổi ổn định
 nhất trong khả năng của model (xem
 [ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md) và
-[ADR-0038](adr/0038-configurable-ai-temperature.md)). Model suy luận của OpenAI chỉ nhận
-temperature mặc định và từ chối request có ghi temperature. Model như vậy vẫn hoạt động mà
-không cần đặt gì: request bị từ chối được gửi lại một lần nữa không có temperature, và các
+[ADR-0038](adr/0038-configurable-ai-temperature.md)). Model suy luận của OpenAI, như
+o4-mini hoặc `gpt-6-luna`, chỉ nhận temperature mặc định và từ chối request có ghi temperature.
+Model như vậy vẫn hoạt động mà không cần đặt gì: request bị từ chối được gửi lại một lần nữa không có temperature, và các
 request sau không gửi temperature cho đến khi ReleaseFlow khởi động lại, kèm một cảnh báo trong
 log ([ADR-0039](adr/0039-ai-temperature-fallback.md)). Chỉ lỗi 400 có `error.param` là
 `temperature` mới dẫn đến việc này. Một số được đặt ở đây cũng được xử lý như vậy.
 `RELEASEFLOW_AI_TEMPERATURE=default` không gửi temperature ngay từ request đầu tiên, nên không
 có lần từ chối nào.
+
+Nếu OpenAI sắp ngừng model bạn đang dùng, xem
+[Chuyển sang một model OpenAI khác](operations.md#moving-to-another-openai-model).
 
 Với Anthropic, request dùng phiên bản API `2026-10-21`, vốn không nhận temperature, nên
 ReleaseFlow không gửi temperature dù `RELEASEFLOW_AI_TEMPERATURE` đặt gì, và Claude dùng giá trị
@@ -142,7 +145,7 @@ Xem [Ngôn ngữ release note](release-notes.md#release-note-languages).
 | `RELEASEFLOW_SMTP_STARTTLS` | `false` | Dùng STARTTLS |
 | `RELEASEFLOW_SLACK_ALLOWED_HOSTS` | `hooks.slack.com,hooks.slack-gov.com` | Những origin duy nhất mà một Slack webhook URL được phép trỏ tới |
 | `RELEASEFLOW_NOTION_API_BASE_URL` | `https://api.notion.com` | Địa chỉ gọi Notion |
-| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | Phiên bản Notion API dùng để viết trang. Chỉ đổi nó cùng lúc với body mà ứng dụng gửi đi |
+| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | Phiên bản Notion API dùng để viết trang. Mọi lần ghi đều tự nêu Notion-flavored Markdown `v2`, dù phiên bản này là gì. Chỉ đổi nó cùng lúc với body mà ứng dụng gửi đi |
 | `RELEASEFLOW_CONFLUENCE_API_BASE_URL` | (trống) | Chỉ để thử nghiệm cục bộ: đứng thay cho Confluence Cloud. Site vẫn được kiểm tra, và liên kết được ghi lại vẫn trỏ tới site đó |
 | `RELEASEFLOW_TEAMS_API_BASE_URL` | (trống) | Chỉ để thử nghiệm cục bộ: đứng thay cho Power Platform. Đường dẫn và chữ ký của callback được giữ nguyên |
 | `RELEASEFLOW_ZENDESK_API_BASE_URL` | (trống) | Chỉ để thử nghiệm cục bộ: đứng thay cho `{subdomain}.zendesk.com`. Subdomain vẫn được kiểm tra |

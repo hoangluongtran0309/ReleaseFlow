@@ -66,7 +66,7 @@ chữ ký `sig` của chính nó — còn subdomain Zendesk là một nhãn, kh�
 duy nhất một action truy cập được là của chính nó. Trang Confluence mang một comment HTML ghi tên
 lần chạy đã tạo ra nó; không có gì đọc lại comment đó, nên một lần gửi mà Notion hoặc Confluence
 không bao giờ xác nhận sẽ giữ trạng thái không rõ kết quả cho tới khi một người chấp nhận có thêm
-trang thứ hai. Secret chỉ ghi được: một khi đã lưu, không phản hồi, trang hay log nào lặp lại nó,
+trang thứ hai; xem thêm [trang Notion hiển thị những gì](#what-a-notion-page-shows). Secret chỉ ghi được: một khi đã lưu, không phản hồi, trang hay log nào lặp lại nó,
 và để trống trường này khi sửa sẽ giữ nguyên secret đang có.
 
 ![GitHub Release do một rule viết từ note contributor](assets/automation/a-4-github-release.webp)
@@ -78,6 +78,23 @@ và để trống trường này khi sửa sẽ giữ nguyên secret đang có.
 ![Trang Notion một rule đã tạo cho release](assets/automation/a-5-notion.webp)
 
 ![Trang Confluence một rule đã tạo cho release](assets/automation/a-5-confluence.webp)
+
+### Trang Notion hiển thị những gì {#what-a-notion-page-shows}
+
+Trang Notion chứa nội dung của note, với vài điểm khác:
+
+- **Tên release chỉ nằm ở tiêu đề trang.** Dòng tiêu đề ReleaseFlow viết ở đầu note, như "Bản
+  phát hành 1.4.0", được bỏ đi. Khi tạo trang, Notion cũng bỏ mọi tiêu đề `#` khác ở dòng đầu của
+  note. Muốn có tiêu đề riêng ở đó, hãy viết nó bằng `##`.
+- **`<` và `$` hiển thị đúng như đã viết.** Notion sẽ hiểu `<file>` là thẻ của riêng nó và `$…$` là
+  công thức toán, nên ReleaseFlow escape cả hai khi chúng nằm ngoài code. Thẻ Notion mà bạn cố ý
+  đặt trong template cũng hiện ra dưới dạng chữ.
+- **Ảnh nằm trong một dòng chữ trở thành liên kết** mang alt text của ảnh. Ảnh đứng riêng, có dòng
+  trống trước và sau, vẫn là ảnh.
+- **Notion tự thêm liên kết.** Nó biến những tên như `README.md`, `cli.properties` hoặc `localhost`
+  thành liên kết tới trang web có tên đó, vốn có thể thuộc về bất kỳ ai. ReleaseFlow không ngăn được
+  việc này. Trong note, viết tên đó dưới dạng code, giữa hai dấu backtick, thì ngăn được. Lý do của
+  bản sửa hiện đúng như đã gõ, kể cả dấu backtick, nên cách này không dùng được ở đó.
 
 ## Quy tắc do hệ thống khác gọi {#a-rule-another-system-calls}
 
@@ -340,8 +357,11 @@ ID của trang là 32 chữ số thập lục phân ở cuối liên kết mà l
 Notion trả về: `https://www.notion.so/…` với trang tạo trước khi Notion chuyển liên kết của mình
 trong năm 2026, `https://app.notion.com/p/…` từ đó về sau; cả hai đều được nhận ra. Lý do được
 escape để markdown của Notion hiển thị đúng như đã viết, và các dấu xuống dòng của nó trở thành
-dấu cách. Bản sửa được viết cho Notion-Version `2026-03-11`, phiên bản ReleaseFlow cố định. Không
-gì được ghi, và action thất bại, khi:
+dấu cách. Note được viết như trong một lần gửi; xem
+[trang Notion hiển thị những gì](#what-a-notion-page-shows). Bản sửa được viết cho Notion-Version
+`2026-03-11`, phiên bản ReleaseFlow cố định. Nếu Notion đã lưu nhưng cảnh báo rằng nó đã đổi hoặc bỏ
+qua điều gì, log ghi mã của các cảnh báo đó và action vẫn thành công. Không gì được ghi, và action
+thất bại, khi:
 
 - trang không còn hoặc không còn được chia sẻ với integration (Notion trả về `404` cho cả hai),
   nằm trong thùng rác, hoặc đã lưu trữ, hoặc người sửa nó gần nhất không phải integration:

@@ -81,14 +81,18 @@ With OpenAI or DeepSeek, every classification request asks for the same temperat
 unless `RELEASEFLOW_AI_TEMPERATURE` says otherwise, which keeps one change's answer as
 stable as the model allows (see
 [ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md) and
-[ADR-0038](adr/0038-configurable-ai-temperature.md)). An OpenAI reasoning model accepts
-only its default temperature and refuses a request that names one. It works without any
-setting: the refused request is sent once more without the temperature, and later requests
-leave it out until ReleaseFlow restarts, with one warning in the log
+[ADR-0038](adr/0038-configurable-ai-temperature.md)). An OpenAI reasoning model, such as
+o4-mini or `gpt-6-luna`, accepts only its default temperature and refuses a request that
+names one. It works without any setting: the refused request is sent once more without the
+temperature, and later requests leave it out until ReleaseFlow restarts, with one warning in
+the log
 ([ADR-0039](adr/0039-ai-temperature-fallback.md)). Only a 400 whose `error.param` is
 `temperature` does this. A number set here falls back the same way.
 `RELEASEFLOW_AI_TEMPERATURE=default` leaves the temperature out from the first request, so
 the refusal never happens.
+
+If OpenAI is retiring your model, see
+[Moving to another OpenAI model](operations.md#moving-to-another-openai-model).
 
 With Anthropic, requests use API version `2026-10-21`, which takes no temperature, so none
 is sent whatever `RELEASEFLOW_AI_TEMPERATURE` says and Claude samples with its default
@@ -139,7 +143,7 @@ See [Release note languages](release-notes.md#release-note-languages).
 | `RELEASEFLOW_SMTP_STARTTLS` | `false` | Use STARTTLS |
 | `RELEASEFLOW_SLACK_ALLOWED_HOSTS` | `hooks.slack.com,hooks.slack-gov.com` | The only origins a Slack webhook URL may name |
 | `RELEASEFLOW_NOTION_API_BASE_URL` | `https://api.notion.com` | Where Notion is called |
-| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | The Notion API version pages are written against. Change it only together with the body the application sends |
+| `RELEASEFLOW_NOTION_VERSION` | `2026-03-11` | The Notion API version pages are written against. Every write names Notion-flavored Markdown `v2` itself, whichever version this is. Change it only together with the body the application sends |
 | `RELEASEFLOW_CONFLUENCE_API_BASE_URL` | (empty) | Local testing only: stand in for Confluence Cloud. The site is still checked, and recorded links still point at it |
 | `RELEASEFLOW_TEAMS_API_BASE_URL` | (empty) | Local testing only: stand in for the Power Platform. The callback's path and signature are kept |
 | `RELEASEFLOW_ZENDESK_API_BASE_URL` | (empty) | Local testing only: stand in for `{subdomain}.zendesk.com`. The subdomain is still checked |

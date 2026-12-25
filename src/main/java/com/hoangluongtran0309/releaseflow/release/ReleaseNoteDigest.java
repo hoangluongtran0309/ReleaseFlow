@@ -63,7 +63,7 @@ final class ReleaseNoteDigest {
         }
     }
 
-    private static final String BUNDLE = "messages/release-note";
+    static final String BUNDLE = "messages/release-note";
     // The shipped audiences that upgrade or answer for an upgrade: a security change is always theirs.
     private static final Set<String> SECURITY_AUDIENCES = Set.of("operator", "contributor", "support");
     // A list marker or an ordered one, after which the security marker goes.
