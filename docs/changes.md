@@ -337,6 +337,24 @@ code that is not in the catalog, `400 validation_failed` when a field is missing
 `GET /api/projects/{projectId}/changes` gives each change `reviews`, newest first; see
 [the API reference](api.md#changes--changes-and-review).
 
+### What counts as breaking
+
+A change is **breaking** when a supported setup that worked stops working after the upgrade
+until someone acts. It counts even when only some setups are affected, and even when the change
+doesn't call itself breaking.
+
+For example, a command-line client stops sending the password over plain HTTP to a remote
+server unless the user sets an option. Local addresses still work. The change is a security fix,
+and it is also breaking: anyone who connects to a remote server over HTTP is stopped until they
+set the option or move to HTTPS. The option makes the fix easy; it doesn't make the change
+compatible. Its migration step is `CONDITIONAL`, because only those people need it.
+
+A breaking change is listed under breaking changes, is in every audience's note, and always
+needs review. The rules recognize one only by its `!`, label, or footer, so check this yourself
+when you review, above all without AI. The AI marks a dependency update breaking only when the
+update's own words say so, so check those too. You can clear the flag when the definition
+doesn't fit. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
+
 ## Excluding a change from releases
 
 Some changes will never ship: a tracker issue that duplicates the pull request that did
