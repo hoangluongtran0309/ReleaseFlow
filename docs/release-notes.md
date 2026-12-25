@@ -185,12 +185,15 @@ change can still lose its step there:
 - **A custom audience**, such as a DBA audience, even one that started as a copy of a preset. One
   added on the Audiences page before 1.6.0 and left as it started prints no step at all.
 - **A preset you edited.** Its untouched language templates are replaced.
-- **A preset from 1.0.x.** It has no headline and no kinds of step, so **Reset to preset** is the
-  simplest way to bring it up to date. A reset also restores the name, the intent, the footer, and
-  every language template.
+- **A preset from 1.0.x.** It has no headline and no kinds of step. `operator` and `contributor`
+  print every step, and `end_user` prints none. **Reset to preset** is the simplest way to bring
+  it up to date. A reset also restores the name, the intent, the footer, and every language
+  template.
 
 To print the step in one of these, have these lines in its item template once, outside
-`{{^brief}}` … `{{/brief}}`. If they are inside it, move them after `{{/brief}}`:
+`{{^brief}}` … `{{/brief}}`. If they are inside it, move them to just before that `{{^brief}}`;
+in a template copied from a preset, a full change then reads exactly as before. Do this in the
+main template and in each language template:
 
 ```text
 {{#migrationRequired}}
