@@ -1449,8 +1449,9 @@ because run history has to keep naming what it delivered to.
 `end_user`, and `support`), with names and template labels from
 `messages/audience-presets{,_vi}.properties`. Registration seeds all four. V13
 seeded the first three, with the values of its time, for Organizations that existed
-before, which keep their templates and intents until a preset is reset, and can add
-`support` themselves; a migration test compares them with those values.
+before, which can add `support` themselves; a migration test compares them with those values. A
+preset keeps its template and intent until it is reset, with one exception: V48 replaced each
+preset's template, in each language, that was still exactly the one shipped from 1.1.0 to 1.5.1.
 `resetToPreset` takes the shipped audience with the audience's code, whether
 registration seeded it or an administrator added it, and sets `preset`, so an
 added `support` follows the preset in later language variants and resets; a code
@@ -1460,8 +1461,10 @@ ends by saying when a change is `none` for its audience, and the operator intent
 names something to watch only when the change or the Project context does. The
 shipped templates lead with `**{{headline}}**`, label a migration step by its kind
 through the `migration<Kind>` sections, keeping the neutral label for
-`unspecified`, keep their detail lines inside `{{^brief}}`, and print a required
-step outside it; the end-user one prints a step only when it is required.
+`unspecified`, keep their detail lines inside `{{^brief}}`, and print the step
+outside it, whatever the relevance; the end-user one prints only a required or a
+conditional step. `starterBody` is the template the page for a new audience opens with,
+which prints a step of any kind under the same labels, in the output language.
 
 ### Retired audiences
 

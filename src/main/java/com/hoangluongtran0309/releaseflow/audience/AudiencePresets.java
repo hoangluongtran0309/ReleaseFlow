@@ -11,7 +11,8 @@ import java.util.ResourceBundle;
  * otherwise English); the communication intents are instructions for the AI and stay
  * in English, and each ends by saying when a change is none for its audience
  * (ADR-0035). V13 seeded the values of its time for Organizations that existed before;
- * they keep their templates until an administrator resets a preset, and can add an
+ * V48 replaced a preset's template that was still exactly the one shipped from 1.1.0 to
+ * 1.5.1, and any other stays until an administrator resets the preset. They can add an
  * audience coded {@code support} themselves and reset it to this preset, which makes it one.
  *
  * <p>Operators and contributors upgrade, so their footers link the comparison with the
@@ -47,26 +48,15 @@ final class AudiencePresets {
             + "A change is none for support when customers cannot notice it: build, CI, dependency, test, and "
             + "internal changes.";
 
-    // A migration step is labelled by its kind (ADR-0035), and a required one is printed
-    // whatever the relevance. One recorded before kinds existed keeps the neutral label,
-    // so it is never presented as required.
-    private static final String REQUIRED_LINE = """
-            {{#migrationRequired}}
-              - %s: {{migrationStep}}
-            {{/migrationRequired}}
-            """;
-    private static final String OTHER_MIGRATION_LINES = """
-            {{#migrationConditional}}
-              - %1$s: {{migrationStep}}
-            {{/migrationConditional}}
-            {{#migrationRecommended}}
+    // A migration step is labelled by its kind (ADR-0035), and never sits inside {{^brief}}: how
+    // much a change concerns a reader does not decide whether its step does. One recorded
+    // before kinds existed keeps the neutral label, so it is never presented as required.
+    private static final String STEP_LINE = """
+            {{#%1$s}}
               - %2$s: {{migrationStep}}
-            {{/migrationRecommended}}
-            {{#migrationUnspecified}}
-              - %3$s: {{migrationStep}}
-            {{/migrationUnspecified}}
+            {{/%1$s}}
             """;
-    // A brief change keeps its headline and a required step; the detail lines are for full ones.
+    // A brief change keeps its headline and its step; the detail lines are for full ones.
     private static final String DETAILED_BODY = """
             - **{{headline}}** ([{{reference}}]({{pullRequestUrl}})){{#narrative}} — {{.}}{{/narrative}}
             {{^brief}}
@@ -80,10 +70,9 @@ final class AudiencePresets {
               - %s: {{.}}
             {{/limitations}}
             {{/brief}}
-            %s{{^brief}}
-            %s{{/brief}}
-            """;
-    // End users read a step only when they cannot do without it.
+            %s""";
+    // Without a link or detail. End users read the steps they may not do without, required and
+    // conditional; the starter, whose reader nobody knows yet, every kind.
     private static final String PLAIN_BODY = """
             - **{{headline}}**{{#narrative}} — {{.}}{{/narrative}}
             %s""";
@@ -91,7 +80,7 @@ final class AudiencePresets {
     private static final String SUPPORT_BODY = """
             - **{{headline}}** ([{{reference}}]({{pullRequestUrl}})){{#narrative}} — {{.}}{{/narrative}}
             %s{{^brief}}
-            %s{{#limitations}}
+            {{#limitations}}
               - %s: {{.}}
             {{/limitations}}
             {{/brief}}
@@ -115,11 +104,7 @@ final class AudiencePresets {
     }
 
     static List<Preset> forLanguage(String languageTag) {
-        ResourceBundle labels = ResourceBundle.getBundle(
-                BUNDLE,
-                Locale.forLanguageTag(languageTag),
-                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES)
-        );
+        ResourceBundle labels = labels(languageTag);
         String why = labels.getString("label.why");
         String upgraderFooter = UPGRADER_FOOTER.formatted(
                 labels.getString("label.compare"),
@@ -127,38 +112,68 @@ final class AudiencePresets {
                 labels.getString("label.upgradeGuide.link")
         );
         String limitations = labels.getString("label.limitations");
-        String required = REQUIRED_LINE.formatted(labels.getString("label.migration.required"));
-        String otherMigration = OTHER_MIGRATION_LINES.formatted(
-                labels.getString("label.migration.conditional"),
-                labels.getString("label.migration.recommended"),
-                labels.getString("label.migration")
-        );
+        String steps = everyStep(labels);
         return List.of(
                 new Preset(
                         OPERATOR,
                         labels.getString("operator.displayName"),
                         OPERATOR_INTENT,
-                        DETAILED_BODY.formatted(why, labels.getString("label.detail"), limitations, required, otherMigration),
+                        DETAILED_BODY.formatted(why, labels.getString("label.detail"), limitations, steps),
                         upgraderFooter
                 ),
                 new Preset(
                         CONTRIBUTOR,
                         labels.getString("contributor.displayName"),
                         CONTRIBUTOR_INTENT,
-                        DETAILED_BODY.formatted(why, labels.getString("label.implementation"), limitations, required,
-                                otherMigration),
+                        DETAILED_BODY.formatted(why, labels.getString("label.implementation"), limitations, steps),
                         upgraderFooter
                 ),
-                new Preset(END_USER, labels.getString("end_user.displayName"), END_USER_INTENT, PLAIN_BODY.formatted(required),
-                        ""),
+                new Preset(
+                        END_USER,
+                        labels.getString("end_user.displayName"),
+                        END_USER_INTENT,
+                        PLAIN_BODY.formatted(requiredStep(labels) + conditionalStep(labels)),
+                        ""
+                ),
                 new Preset(
                         SUPPORT,
                         labels.getString("support.displayName"),
                         SUPPORT_INTENT,
-                        SUPPORT_BODY.formatted(required, otherMigration, limitations),
+                        SUPPORT_BODY.formatted(steps, limitations),
                         ""
                 )
         );
+    }
+
+    /**
+     * The template a new audience starts from: the headline, the narrative, and a step of any
+     * kind under the presets' labels, so an audience left as it starts misses none.
+     */
+    static String starterBody(String languageTag) {
+        return PLAIN_BODY.formatted(everyStep(labels(languageTag)));
+    }
+
+    private static ResourceBundle labels(String languageTag) {
+        return ResourceBundle.getBundle(
+                BUNDLE,
+                Locale.forLanguageTag(languageTag),
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES)
+        );
+    }
+
+    private static String everyStep(ResourceBundle labels) {
+        return requiredStep(labels)
+                + conditionalStep(labels)
+                + STEP_LINE.formatted("migrationRecommended", labels.getString("label.migration.recommended"))
+                + STEP_LINE.formatted("migrationUnspecified", labels.getString("label.migration"));
+    }
+
+    private static String requiredStep(ResourceBundle labels) {
+        return STEP_LINE.formatted("migrationRequired", labels.getString("label.migration.required"));
+    }
+
+    private static String conditionalStep(ResourceBundle labels) {
+        return STEP_LINE.formatted("migrationConditional", labels.getString("label.migration.conditional"));
     }
 
     /** Whether an audience with this code can be reset to a shipped preset; codes are the same in every language. */

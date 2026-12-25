@@ -14,7 +14,7 @@ trang **Audience** hoặc qua `/api/audiences`. Mỗi Organization bắt đầu 
 | --- | --- | --- | --- |
 | `operator` | rủi ro vận hành, cách rollback, và cách sản phẩm được triển khai và chạy | dòng tiêu đề kèm liên kết pull request và narrative, rồi vì sao, chi tiết, giới hạn, và bước chuyển đổi dưới nhãn theo loại của nó | liên kết so sánh và hướng dẫn nâng cấp |
 | `contributor` | chi tiết triển khai và thay đổi mã nguồn | như operator, nhưng là chi tiết triển khai thay cho chi tiết chung | như operator |
-| `end_user` | ngôn ngữ dễ hiểu, những gì người dùng nhận thấy | dòng tiêu đề và narrative, cùng bước chuyển đổi chỉ khi nó bắt buộc | không có |
+| `end_user` | ngôn ngữ dễ hiểu, những gì người dùng nhận thấy | dòng tiêu đề và narrative, cùng bước chuyển đổi dưới nhãn theo loại của nó khi nó bắt buộc hoặc có điều kiện | không có |
 | `support` | những gì khách hàng có thể hỏi, và nên trả lời họ thế nào | dòng tiêu đề kèm liên kết và narrative, bước chuyển đổi dưới nhãn theo loại của nó, và giới hạn | không có |
 
 ![Danh sách audience: bốn audience mặc định, audience Database administrators được thêm vào, và audience Support team được thêm vào gắn nhãn Ngừng dùng](assets/release-notes/rn-1-audiences.webp)
@@ -61,11 +61,20 @@ giới hạn của một thay đổi trên một dòng riêng, **Giới hạn** 
 chưa làm không bị lẫn vào phần chi tiết; template của người dùng cuối không in chúng. Chúng ghi nhãn bước chuyển đổi theo loại của nó:
 **Bước bắt buộc**, **Nếu áp dụng cho bạn**, **Bước khuyến nghị**, hoặc nhãn trung tính **Cách
 chuyển đổi** cho bước không ghi rõ loại, nên một bước không ai gọi là bắt buộc sẽ không bao giờ
-được trình bày như vậy. Các dòng chi tiết nằm trong `{{^brief}}`, nên một thay đổi ngắn gọn vẫn giữ
-dòng tiêu đề, narrative, và bước bắt buộc, vốn luôn được in dù mức liên quan là gì. Audience tạo
-trước khi có các template này vẫn giữ template của mình cho tới khi preset được đặt lại, và một
-Organization tạo trước khi có preset `support` có thể thêm audience mã `support` rồi đặt lại nó về
-preset.
+được trình bày như vậy. Các dòng chi tiết (lý do, chi tiết, và giới hạn) nằm trong `{{^brief}}`, nên
+một thay đổi ngắn gọn vẫn giữ dòng tiêu đề, narrative, và bước chuyển đổi, vốn luôn được in dù mức
+liên quan là gì. Template của người dùng cuối in bước bắt buộc và bước có điều kiện, và bỏ qua bước
+khuyến nghị hoặc bước không ghi rõ loại.
+Một audience mẫu có template đã được ai đó sửa, hoặc còn dùng template của 1.0.x, giữ template đó
+cho tới khi được đặt lại về preset (xem
+[Nâng cấp template của audience tự tạo](#upgrading-custom-audience-templates)), và một Organization
+tạo trước khi có preset `support` có thể thêm audience mã `support` rồi đặt lại nó về preset.
+
+Một audience mới bắt đầu với template gồm dòng tiêu đề, narrative, và bước chuyển đổi thuộc bất kỳ
+loại nào, có nhãn theo ngôn ngữ đầu ra của Organization. Hãy giữ các dòng in bước chuyển đổi nằm
+ngoài `{{^brief}}`, nếu không một thay đổi ngắn gọn với audience đó sẽ mất bước của nó. Một ngôn ngữ
+thêm sau này bắt đầu bằng bản sao template chính của audience, nên hãy dịch các nhãn trong mục
+**Template theo ngôn ngữ**.
 
 ### Mỗi audience đọc gì {#what-each-audience-reads}
 
@@ -165,7 +174,42 @@ của nó.
 
 ### Nâng cấp template của audience tự tạo {#upgrading-custom-audience-templates}
 
-Audience tạo trước 1.1.0 giữ nguyên template của mình; không có gì viết lại chúng. Audience mẫu
+1.6.0 in bước chuyển đổi dù mức liên quan là gì. Việc nâng cấp chỉ thay template của một audience mẫu
+khi nó đúng y nguyên template đi kèm từ 1.1.0 đến 1.5.1, xét riêng từng ngôn ngữ (xem
+[Nâng cấp lên 1.6.0](operations.md#upgrading-to-160)). Mọi template khác giữ nguyên, và ở đó một thay
+đổi ngắn gọn vẫn có thể mất bước của nó:
+
+- **Audience tự tạo**, như audience cho DBA, kể cả khi nó bắt đầu từ bản sao của một audience mẫu.
+  Audience được thêm trên trang Audience trước 1.6.0 và để nguyên như lúc bắt đầu thì không in bước
+  nào cả.
+- **Audience mẫu bạn đã sửa.** Các template theo ngôn ngữ chưa ai sửa của nó vẫn được thay.
+- **Audience mẫu từ 1.0.x.** Template của nó không có dòng tiêu đề và không phân loại bước, nên
+  **Đặt lại về preset** là cách đơn giản nhất để cập nhật. Việc đặt lại cũng khôi phục tên, ý định,
+  phần cuối, và template của mọi ngôn ngữ.
+
+Để in bước chuyển đổi trong các audience này, hãy đặt các dòng sau một lần trong template của thay
+đổi, bên ngoài `{{^brief}}` … `{{/brief}}`. Nếu chúng đang ở bên trong, hãy chuyển chúng ra sau
+`{{/brief}}`:
+
+```text
+{{#migrationRequired}}
+  - Bước bắt buộc: {{migrationStep}}
+{{/migrationRequired}}
+{{#migrationConditional}}
+  - Nếu áp dụng cho bạn: {{migrationStep}}
+{{/migrationConditional}}
+{{#migrationRecommended}}
+  - Bước khuyến nghị: {{migrationStep}}
+{{/migrationRecommended}}
+{{#migrationUnspecified}}
+  - Cách chuyển đổi: {{migrationStep}}
+{{/migrationUnspecified}}
+```
+
+Với người đọc chỉ nên thấy những bước không thể bỏ qua, như audience mẫu người dùng cuối, hãy giữ hai
+bước đầu. Một note đã được duyệt hoặc publish giữ template mà nó được viết cùng.
+
+Audience tạo trước 1.1.0 giữ nguyên template của mình, kể cả phần giới hạn và phần cuối. Audience mẫu
 operator và contributor được nhận phần cuối mới ở mọi ngôn ngữ của chúng, vì trước đó chưa có, còn
 audience người dùng cuối và support giữ phần cuối trống. Một audience tự tạo, như audience cho DBA,
 bắt đầu với phần cuối trống. Để thêm dòng giới hạn và phần cuối cho nó, thêm dòng này vào template
@@ -189,7 +233,8 @@ rồi viết phần cuối của nó, trên trang Audience hoặc qua `footerTem
 {{/upgradeGuideUrl}}
 ```
 
-Với template tiếng Anh, các nhãn là `Limitations`, `Compare`, `Upgrade guide` và `Read before
+Với template tiếng Anh, nhãn của các bước là `Required step`, `If it applies to you`, `Recommended
+step` và `Migration`, còn các nhãn khác là `Limitations`, `Compare`, `Upgrade guide` và `Read before
 upgrading`. Một ngôn ngữ release note khác ngôn ngữ chính có template và phần cuối riêng trong mục
 **Template theo ngôn ngữ**. **Đặt lại về preset** trả cho audience mẫu phần cuối đi kèm ở mọi ngôn
 ngữ.

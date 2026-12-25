@@ -15,7 +15,7 @@ Organization starts with four presets, named in its output language
 | --- | --- | --- | --- |
 | `operator` | operational risk, rollback, and how the product is deployed and run | the headline with the pull request link and narrative, then why, detail, limitations, and the migration step under its kind | the compare link and the upgrade guide |
 | `contributor` | implementation detail and code changes | as operator, with implementation instead of detail | as operator |
-| `end_user` | plain language, what people notice | the headline and the narrative, and a migration step only when it is required | none |
+| `end_user` | plain language, what people notice | the headline and the narrative, and the migration step under its kind when it is required or conditional | none |
 | `support` | what customers may ask about, and what to tell them | the headline with the link and narrative, the migration step under its kind, and limitations | none |
 
 ![The audience list: four presets, the added Database administrators audience, and the added Support team audience marked Retired](assets/release-notes/rn-1-audiences.webp)
@@ -63,11 +63,19 @@ templates print a change's limitations on a line of their own, **Limitations**
 template does not print them. They label a migration step by its kind:
 **Required step**, **If it applies to you**, **Recommended step**, or the neutral
 **Migration** for an unspecified one, so a step nobody called required is never
-presented as one. Their detail lines sit inside `{{^brief}}`, so a brief change keeps its
-headline, its narrative, and a required step, which is printed whatever the relevance.
-Audiences created before these templates keep their own until a preset is reset, and an
-Organization created before the `support` preset can add an audience coded `support` and
+presented as one. Their detail lines (why, detail, and limitations) sit inside `{{^brief}}`, so a
+brief change keeps its headline, its narrative, and its step, which is printed whatever the
+relevance. The end-user template prints a required and a conditional step, and leaves out a
+recommended or an unspecified one.
+A preset whose template somebody changed, or that still has the one from 1.0.x, keeps it until the
+preset is reset (see [Upgrading custom audience templates](#upgrading-custom-audience-templates)),
+and an Organization created before the `support` preset can add an audience coded `support` and
 reset it to the preset.
+
+A new audience starts from a template with the headline, the narrative, and a step of any kind,
+labelled in the Organization's output language. Keep the step lines outside `{{^brief}}`, or a
+change that is brief for the audience loses its step. A language you add later starts as a copy of
+the audience's main template, so translate the labels under **Language templates**.
 
 ### What each audience reads
 
@@ -169,7 +177,40 @@ with, like its template.
 
 ### Upgrading custom audience templates
 
-Audiences created before 1.1.0 keep their own templates; nothing rewrites them. The
+1.6.0 prints a migration step whatever the relevance. Upgrading replaces a preset's template only
+where it is exactly the one shipped from 1.1.0 to 1.5.1, in each language on its own (see
+[Upgrading to 1.6.0](operations.md#upgrading-to-160)). Everything else stays as it is, and a brief
+change can still lose its step there:
+
+- **A custom audience**, such as a DBA audience, even one that started as a copy of a preset. One
+  added on the Audiences page before 1.6.0 and left as it started prints no step at all.
+- **A preset you edited.** Its untouched language templates are replaced.
+- **A preset from 1.0.x.** It has no headline and no kinds of step, so **Reset to preset** is the
+  simplest way to bring it up to date. A reset also restores the name, the intent, the footer, and
+  every language template.
+
+To print the step in one of these, have these lines in its item template once, outside
+`{{^brief}}` … `{{/brief}}`. If they are inside it, move them after `{{/brief}}`:
+
+```text
+{{#migrationRequired}}
+  - Required step: {{migrationStep}}
+{{/migrationRequired}}
+{{#migrationConditional}}
+  - If it applies to you: {{migrationStep}}
+{{/migrationConditional}}
+{{#migrationRecommended}}
+  - Recommended step: {{migrationStep}}
+{{/migrationRecommended}}
+{{#migrationUnspecified}}
+  - Migration: {{migrationStep}}
+{{/migrationUnspecified}}
+```
+
+For readers who should see only the steps they can't do without, as the end-user preset does, keep
+the first two. A note already approved or published keeps the template it was written with.
+
+Audiences created before 1.1.0 keep their own templates, limitations and footer included. The
 shipped operator and contributor audiences received the new footer in each of their
 languages, since they had none, and the end-user and support audiences keep a blank one.
 A custom audience, such as a DBA audience, starts with a blank footer. To give one the
@@ -194,9 +235,10 @@ and write its footer, on the Audiences page or through `footerTemplateBody`:
 {{/upgradeGuideUrl}}
 ```
 
-For a Vietnamese template, the labels are `Giới hạn`, `So sánh`, `Hướng dẫn nâng cấp`,
-and `Đọc trước khi nâng cấp`. A release note language other than the main one has its own
-template and footer under **Language templates**. **Reset to preset** gives a shipped
+For a Vietnamese template, the step labels are `Bước bắt buộc`, `Nếu áp dụng cho bạn`,
+`Bước khuyến nghị`, and `Cách chuyển đổi`, and the others are `Giới hạn`, `So sánh`,
+`Hướng dẫn nâng cấp`, and `Đọc trước khi nâng cấp`. A release note language other than the main
+one has its own template and footer under **Language templates**. **Reset to preset** gives a shipped
 audience its shipped footer in every language.
 
 Since 1.2.0, a linked issue's `{{status}}` is its status as of the release's review, and

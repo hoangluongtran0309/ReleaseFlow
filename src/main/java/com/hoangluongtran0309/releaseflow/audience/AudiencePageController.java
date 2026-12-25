@@ -283,7 +283,7 @@ public class AudiencePageController {
         }
         if (!model.containsAttribute(FORM)) {
             NewAudienceRequest form = new NewAudienceRequest();
-            form.setTemplateBody("- **{{whatChanged}}**{{#narrative}} — {{.}}{{/narrative}}\n");
+            form.setTemplateBody(audienceService.starterTemplate(organizationId));
             model.addAttribute(FORM, form);
         }
         return "audiences";

@@ -156,6 +156,35 @@ refused by those triggers for every release past its draft.
 migration can be undone. Take a backup first; going back means restoring that backup
 with the older version, never starting the older version against the migrated database.
 
+### Upgrading to 1.6.0
+
+Back up, stop the older version, and start 1.6.0 as [Upgrading to 1.5.0](#upgrading-to-150)
+describes. Coming from 1.4.x, everything there applies too.
+
+1.6.0 adds one migration, **`V48`**, which changes what your release notes print. An audience for
+which a change is only `brief` now reads its migration step too, and the end-user preset prints a
+step that applies only to some readers, under **If it applies to you**
+([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)).
+
+- **What it replaces.** The template of a preset audience (`operator`, `contributor`, `end_user`,
+  `support`), and each of its language templates, where the text is exactly the one shipped from
+  1.1.0 to 1.5.1. A retired preset is included. Names, intents, and footers stay.
+- **What it leaves.** A template that differs by even one character, one from 1.0.x, and every
+  custom audience's, even one identical to a preset's.
+- **It can't tell a template you never opened from one you read and kept on purpose.** If you
+  want a preset as it was, copy its template before you upgrade and write it back on the Audiences
+  page afterwards. Nothing replaces it again.
+- **Audiences you added on the Audiences page keep a template that prints no step**, if they still
+  have the one the page started them with. Custom and edited templates need their step lines moved by
+  hand: [Upgrading custom audience templates](release-notes.md#upgrading-custom-audience-templates)
+  shows them.
+- **Notes keep the template they were approved with**, published or not. To give an approved release
+  the new one, return it to draft and approve it again, which drops its decisions and any edited
+  notes.
+
+No request to the AI or DeepL changes, and no setting is new. Going back to 1.5.x takes the backup
+from before the upgrade.
+
 ### Upgrading to 1.5.0
 
 1. Back up the database and `RELEASEFLOW_CREDENTIAL_MASTER_KEY` together, as

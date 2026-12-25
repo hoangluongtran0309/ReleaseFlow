@@ -16,7 +16,7 @@ deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
 health, member management, audience retirement, review history, and foreign word slices: one
-Spring Boot application, PostgreSQL/Flyway V1-V47,
+Spring Boot application, PostgreSQL/Flyway V1-V48,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -340,6 +340,10 @@ changing behavior.
   concerns still gets its note, and counts describe what a note shows. A
   relevance is never translated, and one a person chose is never replaced by
   the AI.
+- A migration step never depends on the relevance: the shipped templates print it outside
+  `{{^brief}}`, the end-user one only when it is required or conditional, and a new audience's
+  starter prints every kind. A migration replaces a template only where it is exactly a preset's
+  shipped text, never a custom audience's or an edited one (ADR-0035, amended 2026-12-25).
 - A summary or narrative written by a person is never replaced by the AI, and a
   note a person edited never follows its template again.
 - Approval never calls a translation provider: it only records translation
