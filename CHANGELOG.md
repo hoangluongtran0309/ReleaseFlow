@@ -12,6 +12,8 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-25
+
 ### Upgrade notes
 
 - Coming from 1.5.0, there is no migration and no new setting, and going back to 1.5.0 doesn't
@@ -699,7 +701,8 @@ section into the version's entry, and the GitHub release is written from it.
   self-hosting, community, and security pages, a REST API reference checked against the
   code on every build, a changelog page read from this file, and search.
 
-[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/hoangluongtran0309/ReleaseFlow/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.5.1
 [1.5.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.5.0
 [1.4.0]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.4.0
 [1.3.1]: https://github.com/hoangluongtran0309/ReleaseFlow/releases/tag/v1.3.1
