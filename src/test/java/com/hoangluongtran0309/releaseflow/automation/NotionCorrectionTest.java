@@ -5,13 +5,18 @@ import com.hoangluongtran0309.releaseflow.support.NotionStub;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -22,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the corrected delivery recorded and replaces its content only while the integration is still its
  * last editor, against a stand-in that keeps pages as Notion's API does.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class NotionCorrectionTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -30,6 +36,8 @@ class NotionCorrectionTest {
     private static final Instant CORRECTED_AT = Instant.parse("2026-12-21T08:00:00Z");
     private static final String REASON = "Name the placeholder.";
     private static final String NOTE = "# Release 1.5.0\n\nThe inbox lists every new change.\n";
+    // What Notion is sent of it: the page's title already names the release.
+    private static final String CONTENT = "The inbox lists every new change.\n";
     private static final String PARENT_PAGE = "1a2b3c4d5e6f4a5b8c9d0e1f2a3b4c5d";
     private static final Map<String, String> CONFIGURATION = Map.of(NotionParentPage.KEY, PARENT_PAGE);
 
@@ -64,10 +72,12 @@ class NotionCorrectionTest {
             assertThat(request.authorization()).isEqualTo("Bearer notion-integration-token");
         });
         JsonNode written = JSON.readTree(NOTION.requests().getLast().body());
-        assertThat(written.propertyNames()).containsExactlyInAnyOrder("type", "replace_content");
+        assertThat(written.propertyNames()).containsExactlyInAnyOrder(
+                "type", "replace_content", "markdown_version");
+        assertThat(written.path("markdown_version").asString()).isEqualTo("v2");
         assertThat(written.path("type").asString()).isEqualTo("replace_content");
         assertThat(written.path("replace_content").propertyNames()).containsExactly("new_str");
-        String expected = CorrectionLine.of("en", CORRECTED_AT, REASON) + "\n\n" + NOTE;
+        String expected = CorrectionLine.of("en", CORRECTED_AT, REASON) + "\n\n" + CONTENT;
         assertThat(written.path("replace_content").path("new_str").asString()).isEqualTo(expected);
         // No marker is added: Notion keeps none, and the integration's own edit is the check.
         assertThat(NOTION.page(NotionStub.PAGE_ID).markdown()).isEqualTo(expected).doesNotContain("releaseflow-action");
@@ -211,7 +221,7 @@ class NotionCorrectionTest {
                 .path("replace_content").path("new_str").asString();
         assertThat(written).startsWith(CorrectionLine.of("en", CORRECTED_AT, "")
                 + "Use \\*bold\\* \\_x\\_ \\`code\\` \\[a\\](b) # \\<b\\> & \\~s\\~ \\$x\\$ \\{y\\} \\|z\\| \\^w\\\\ end"
-                + " next line\n\n# Release 1.5.0");
+                + " next line\n\nThe inbox lists");
     }
 
     @Test
@@ -228,6 +238,40 @@ class NotionCorrectionTest {
         String large = "x".repeat(NotionActionExecutor.MAX_REQUEST_BYTES);
 
         ActionResult result = executor.execute(command(correctionOf(LINK, REASON), large));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
+        assertThat(result.errorCode()).isEqualTo(NotionActionExecutor.CONTENT_TOO_LARGE);
+        assertThat(NOTION.requests()).isEmpty();
+    }
+
+    @Test
+    void measuresADeliveryAsItIsSentAfterTheEscaping() {
+        String fits = "x".repeat(NotionActionExecutor.MAX_CONTENT_BYTES);
+        assertThat(executor.execute(command(null, fits)).outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
+        NOTION.reset();
+
+        // As long as the one that fits, until its last character is escaped.
+        ActionResult result = executor.execute(command(null, fits.substring(1) + "$"));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
+        assertThat(result.errorCode()).isEqualTo(NotionActionExecutor.CONTENT_TOO_LARGE);
+        assertThat(NOTION.requests()).isEmpty();
+    }
+
+    @Test
+    void measuresACorrectionsRequestAsItIsSentAfterTheEscaping() {
+        created();
+        executor.execute(command(correctionOf(LINK, REASON), "x"));
+        int around = NOTION.requests().getLast().body().getBytes(StandardCharsets.UTF_8).length - 1;
+        String fits = "x".repeat(NotionActionExecutor.MAX_REQUEST_BYTES - around);
+        assertThat(executor.execute(command(correctionOf(LINK, REASON), fits)).outcome())
+                .isEqualTo(ExecutionStatus.SUCCEEDED);
+        assertThat(NOTION.requests().getLast().body().getBytes(StandardCharsets.UTF_8))
+                .hasSize(NotionActionExecutor.MAX_REQUEST_BYTES);
+        NOTION.reset();
+        created();
+
+        ActionResult result = executor.execute(command(correctionOf(LINK, REASON), fits.substring(1) + "<"));
 
         assertThat(result.outcome()).isEqualTo(ExecutionStatus.FAILED);
         assertThat(result.errorCode()).isEqualTo(NotionActionExecutor.CONTENT_TOO_LARGE);
@@ -266,6 +310,81 @@ class NotionCorrectionTest {
         assertThat(result.outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
         assertThat(result.externalReference()).isEqualTo(LINK);
         assertThat(NOTION.requests()).extracting(NotionStub.RecordedRequest::method).containsExactly("POST");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-03-11", "2026-12-01"})
+    void namesMarkdownV2InBothWritesWhicheverVersionIsPinned(String version) throws Exception {
+        NotionActionExecutor pinned = new NotionActionExecutor(new ObjectMapper(), NOTION.baseUrl(), version,
+                Duration.ofSeconds(2));
+
+        assertThat(pinned.execute(command(null)).outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
+        assertThat(pinned.execute(command(correctionOf(LINK, REASON))).outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
+
+        assertThat(NOTION.requests()).extracting(NotionStub.RecordedRequest::method)
+                .containsExactly("POST", "GET", "PATCH");
+        assertThat(NOTION.requests()).extracting(NotionStub.RecordedRequest::notionVersion).containsOnly(version);
+        JsonNode created = JSON.readTree(NOTION.requests().getFirst().body());
+        assertThat(created.propertyNames()).containsExactlyInAnyOrder(
+                "parent", "properties", "markdown", "markdown_version");
+        assertThat(created.path("markdown_version").asString()).isEqualTo("v2");
+        assertThat(created.path("markdown").asString()).isEqualTo(CONTENT);
+        JsonNode replaced = JSON.readTree(NOTION.requests().getLast().body());
+        assertThat(replaced.path("markdown_version").asString()).isEqualTo("v2");
+    }
+
+    @Test
+    void sendsANoteWrittenByHandAsTextInBothWrites() throws Exception {
+        String note = """
+                # Release 1.5.0
+
+                Move <file> to $HOME, or \\<file> to \\$HOME. Run `cp <file> $HOME`.
+
+                - One, see ![the inbox](https://example.com/inbox.png) for more
+                  - Two
+                    - Three
+                """;
+        String sent = """
+                Move \\<file> to \\$HOME, or \\<file> to \\$HOME. Run `cp <file> $HOME`.
+
+                - One, see [the inbox](https://example.com/inbox.png) for more
+                  - Two
+                    - Three
+                """;
+
+        executor.execute(command(null, note));
+        executor.execute(command(correctionOf(LINK, "Say <file> and $HOME."), note));
+
+        assertThat(JSON.readTree(NOTION.requests().getFirst().body()).path("markdown").asString()).isEqualTo(sent);
+        assertThat(JSON.readTree(NOTION.requests().getLast().body()).path("replace_content").path("new_str").asString())
+                .isEqualTo(CorrectionLine.of("en", CORRECTED_AT, "Say \\<file\\> and \\$HOME.") + "\n\n" + sent);
+    }
+
+    @Test
+    void leavesOutOnlyTheHeadingReleaseFlowWrote() throws Exception {
+        for (String heading : List.of("# Release 1.5.0", "# Bản phát hành 1.5.0")) {
+            executor.execute(command(null, heading + "\n\n" + CONTENT));
+            executor.execute(command(correctionOf(LINK, REASON), heading + "\n\n" + CONTENT));
+        }
+        assertThat(NOTION.requests()).noneMatch(request -> request.body().contains("# "));
+
+        String byHand = "# What changed for operators\n\n" + CONTENT;
+        executor.execute(command(correctionOf(LINK, REASON), byHand));
+        assertThat(NOTION.page(NotionStub.PAGE_ID).markdown()).endsWith("\n\n" + byHand);
+    }
+
+    @Test
+    void logsTheCodesOfNotionsWarningsAndNeverTheirMessages(CapturedOutput output) {
+        created();
+        NOTION.warnOnUpdates(List.of(
+                Map.of("code", "unsupported_tag", "message", "The tag <secret-plan> was saved as text."),
+                Map.of("code", "unsupported_tag", "message", "Another <secret-plan>."),
+                Map.of("code", "Quote: secret-plan", "message", "")));
+
+        ActionResult result = executor.execute(command(correctionOf(LINK, REASON)));
+
+        assertThat(result.outcome()).isEqualTo(ExecutionStatus.SUCCEEDED);
+        assertThat(output).contains("with warnings: unrecognized, unsupported_tag.").doesNotContain("secret-plan");
     }
 
     private void assertRefused(ActionCommand.Correction correction, String errorCode) {

@@ -69,7 +69,8 @@ its own `sig` signature — and a Zendesk subdomain is one label, not a URL, so 
 only help centre an action can reach is its own. A
 Confluence page carries an HTML comment naming the run that wrote it; nothing
 reads it back, so a delivery Notion or Confluence never confirmed stays unknown
-until a person says a second page is acceptable. A secret is
+until a person says a second page is acceptable; see also
+[what a Notion page shows](#what-a-notion-page-shows). A secret is
 write-only: once stored, no response, page, or log ever repeats it, and leaving
 the field empty while editing keeps the one already there.
 
@@ -82,6 +83,24 @@ the field empty while editing keeps the one already there.
 ![The Notion page a rule created for the release](assets/automation/a-5-notion.webp)
 
 ![The Confluence page a rule created for the release](assets/automation/a-5-confluence.webp)
+
+### What a Notion page shows
+
+A Notion page holds the note's text, with these differences:
+
+- **The release's name is only in the page's title.** The heading ReleaseFlow writes at the top
+  of a note, such as "Release 1.4.0", is left out. When it creates a page, Notion also drops any
+  other `#` heading on the note's first line. To show a heading of your own there, start it with
+  `##`.
+- **`<` and `$` show as written.** Notion would read `<file>` as its own tag and `$…$` as math, so
+  ReleaseFlow escapes both outside code. A Notion tag you put in a template on purpose shows as
+  text too.
+- **An image inside a line of text becomes a link** with the image's alt text. An image on its own,
+  with a blank line before and after it, stays an image.
+- **Notion adds links of its own.** It turns names such as `README.md`, `cli.properties`, or
+  `localhost` into links to a site of that name, which may belong to anybody. ReleaseFlow can't
+  prevent it. In the note, writing the name as code, between backticks, prevents it. A
+  correction's reason shows as typed, backticks included, so that doesn't work there.
 
 ## A rule another system calls
 
@@ -343,8 +362,11 @@ integration is still the page's last editor
 The page's ID is the 32 hexadecimal digits at the end of the link the delivery recorded, which is
 the link Notion answered with: `https://www.notion.so/…` for a page made before Notion moved its
 links in 2026, `https://app.notion.com/p/…` since; both are found. The reason is escaped so that
-Notion's markdown shows it as written, and its line breaks become spaces. The correction is written for Notion-Version `2026-03-11`, the version ReleaseFlow pins. Nothing is
-written, and the action fails, when:
+Notion's markdown shows it as written, and its line breaks become spaces. The note is written as in
+a delivery; see [what a Notion page shows](#what-a-notion-page-shows). The correction is written
+for Notion-Version `2026-03-11`, the version ReleaseFlow pins. If Notion saves it but warns that it
+changed or ignored something, the log names the warnings' codes and the action still succeeds.
+Nothing is written, and the action fails, when:
 
 - the page is gone or no longer shared with the integration (Notion answers both with `404`), in
   the trash, or archived, or anybody but the integration edited it last: `notion_page_edited`.

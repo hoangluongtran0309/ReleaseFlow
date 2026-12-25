@@ -412,6 +412,11 @@ changing behavior.
   its own help centre. Notion's own address is deployment configuration, never
   something an action can choose, and the API version a page is written against
   is pinned beside the body that version accepts.
+- Both Notion writes name `markdown_version` `v2`. In text, never in code, an autolink, or a link
+  target, each `<` and `$` is escaped, and an image inside a line becomes a link: one Notion tag
+  or such an image makes v2 refuse the whole page. The heading ReleaseFlow wrote is left out, a
+  person's is sent, and a warning is logged by its code, never its message (ADR-0024, amended
+  2026-12-24).
 - A delivery made of more than one call fails by where it got to. Nothing is
   published until Zendesk's article call, so every way its token call can fail is
   `FAILED`, a 5xx included: only a call that may have written something becomes

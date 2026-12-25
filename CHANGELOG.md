@@ -12,12 +12,27 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- Coming from 1.5.0, there is no migration and no new setting, and going back to 1.5.0 doesn't
+  need a backup from before the upgrade.
+- Coming from 1.4.x, read [Upgrading to 1.5.0](docs/operations.md#upgrading-to-150) first: it
+  applies to 1.5.1 too.
+
 ### Changed
 
 - The operations guide explains
   [moving to another OpenAI model](docs/operations.md#moving-to-another-openai-model) before
   OpenAI shuts yours down, as it does GPT-4.1 and GPT-4o on 14 January 2027, and that
   `gpt-6-luna` wants `RELEASEFLOW_AI_TEMPERATURE=default`.
+- Notion pages are written in Notion-flavored Markdown v2, in deliveries and corrections, before
+  Notion retires the v1 that ReleaseFlow sent until now. `RELEASEFLOW_NOTION_VERSION` stays
+  `2026-03-11`. In a note's text, `<` and `$` show as written, an image inside a line becomes a
+  link, and Notion's own tags in a template show as text
+  ([#247](https://github.com/hoangluongtran0309/ReleaseFlow/issues/247)).
+- A Notion page no longer repeats the release's name under its title: the note's own
+  "Release …" heading is left out there
+  ([#247](https://github.com/hoangluongtran0309/ReleaseFlow/issues/247)).
 
 ## [1.5.0] - 2026-12-24
 

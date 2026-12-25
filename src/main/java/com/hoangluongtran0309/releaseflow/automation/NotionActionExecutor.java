@@ -2,6 +2,7 @@ package com.hoangluongtran0309.releaseflow.automation;
 
 import com.hoangluongtran0309.releaseflow.changelog.CorrectionLine;
 import com.hoangluongtran0309.releaseflow.configuration.OutboundCalls;
+import com.hoangluongtran0309.releaseflow.release.ReleaseNoteHeading;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /**
  * Files the release note as a child page under a Notion page an administrator chose.
@@ -35,6 +38,10 @@ import java.util.Optional;
  * {@code PATCH /v1/pages/{id}/markdown} with {@code replace_content} writes the correction line
  * and the note. Notion has no version to name in the write, so a person's edit landing between
  * the read and the write is replaced; Notion's page history keeps it.
+ *
+ * <p>Both writes name Notion-flavored Markdown v2 (ADR-0024, amended 2026-12-24), so they read
+ * the same whichever Notion-Version the deployment pins. The page's title names the release, so
+ * the heading ReleaseFlow wrote for it is left out of the content.
  */
 @Component
 class NotionActionExecutor implements RuleActionExecutor {
@@ -48,6 +55,10 @@ class NotionActionExecutor implements RuleActionExecutor {
     static final int MAX_REQUEST_BYTES = 500_000;
     // Notion's documented limit on the blocks markdown may create in one call.
     static final int MAX_BLOCKS = 5_000;
+
+    private static final String MARKDOWN_VERSION = "v2";
+    // A warning's code, as Notion documents them. Anything else in its place is not logged.
+    private static final Pattern WARNING_CODE = Pattern.compile("[a-z0-9_]{1,64}");
 
     private static final Logger log = LoggerFactory.getLogger(NotionActionExecutor.class);
 
@@ -96,7 +107,7 @@ class NotionActionExecutor implements RuleActionExecutor {
         if (command.correction() != null) {
             return correct(command);
         }
-        String content = command.noteContent();
+        String content = note(command);
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_CONTENT_BYTES) {
             return ActionResult.failed(CONTENT_TOO_LARGE);
         }
@@ -104,7 +115,8 @@ class NotionActionExecutor implements RuleActionExecutor {
                 "parent", Map.of("type", "page_id", "page_id", parentPageId),
                 "properties", Map.of(
                         "title", List.of(Map.of("text", Map.of("content", title(command))))),
-                "markdown", content
+                "markdown", content,
+                "markdown_version", MARKDOWN_VERSION
         );
         try {
             ResponseEntity<String> created = restClient.post()
@@ -159,10 +171,11 @@ class NotionActionExecutor implements RuleActionExecutor {
         }
         String pageId = found.get();
         String content = escapeLine(CorrectionLine.of(command.language(), correction.correctedAt(),
-                correction.reason())) + "\n\n" + command.noteContent();
+                correction.reason())) + "\n\n" + note(command);
         Map<String, Object> body = Map.of(
                 "type", "replace_content",
-                "replace_content", Map.of("new_str", content)
+                "replace_content", Map.of("new_str", content),
+                "markdown_version", MARKDOWN_VERSION
         );
         if (tooLarge(body) || blocks(content) > MAX_BLOCKS) {
             return ActionResult.failed(CONTENT_TOO_LARGE);
@@ -206,6 +219,7 @@ class NotionActionExecutor implements RuleActionExecutor {
                     .retrieve()
                     .toEntity(String.class);
             if (replaced.getStatusCode().is2xxSuccessful()) {
+                logWarnings(replaced.getBody(), pageId, command);
                 return ActionResult.succeeded(correction.correctedExternalReference());
             }
             // A redirect is not followed, so nothing was written wherever it pointed.
@@ -253,6 +267,34 @@ class NotionActionExecutor implements RuleActionExecutor {
         }
     }
 
+    // The note as both writes send it: without the heading the page's title repeats, in v2's syntax.
+    private static String note(ActionCommand command) {
+        return NotionMarkdown.of(ReleaseNoteHeading.removedFrom(command.noteContent(), command.releaseVersion()));
+    }
+
+    // v2 can save a replacement and still say what it changed or ignored. Only the codes are
+    // logged: a message may quote the note.
+    private void logWarnings(String body, String pageId, ActionCommand command) {
+        TreeSet<String> codes = new TreeSet<>();
+        try {
+            JsonNode answer = objectMapper.readTree(body == null ? "" : body);
+            if (answer == null) {
+                return;
+            }
+            for (JsonNode warning : answer.path("warnings")) {
+                String code = warning.path("code").asString("");
+                codes.add(WARNING_CODE.matcher(code).matches() ? code : "unrecognized");
+            }
+        } catch (JacksonException exception) {
+            // The content was replaced either way.
+            return;
+        }
+        if (!codes.isEmpty()) {
+            log.warn("Notion replaced page {} for release {} with warnings: {}.",
+                    pageId, command.releaseId(), String.join(", ", codes));
+        }
+    }
+
     private boolean tooLarge(Map<String, Object> body) {
         try {
             return objectMapper.writeValueAsBytes(body).length > MAX_REQUEST_BYTES;
@@ -290,8 +332,8 @@ class NotionActionExecutor implements RuleActionExecutor {
     /**
      * The correction line as one paragraph of Notion's markdown that reads as written: line
      * breaks become a space, so nothing in it starts another block, and each character Notion's
-     * enhanced markdown says to escape outside code is escaped with a backslash, and so is {@code _},
-     * which it does not list but shows as written once escaped.
+     * enhanced markdown (v1) says to escape outside code is escaped with a backslash, and so is
+     * {@code _}, which it does not list. v2 shows each of them as written too.
      */
     static String escapeLine(String text) {
         StringBuilder escaped = new StringBuilder(text.length() + 16);

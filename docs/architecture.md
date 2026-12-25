@@ -1973,8 +1973,9 @@ hyphen or on their own, which covers the `www.notion.so` links Notion gave befor
 goes to the deployment's Notion address, so it is not checked. A link with no ID is
 `TARGET_UNKNOWN` in the offer and `correction_target_unknown` in the run, before any call.
 `NotionActionExecutor` builds the content first, the correction line escaped for Notion's
-enhanced markdown (a backslash before each of ``\ * ~ ` $ [ ] < > { } | ^`` and before `_`, which
-Notion does not list but shows as written once escaped, line breaks as one space) and the note,
+Markdown (a backslash before each of ``\ * ~ ` $ [ ] < > { } | ^`` and before `_`, which
+Notion does not list but shows as written once escaped, line breaks as one space) and the note as
+a delivery sends it, `NotionMarkdown`'s text included,
 and refuses it as `notion_content_too_large` before any call when the request body is over
 Notion's 500 KB or the content counts more than 5,000 blocks (`blocks`: every
 non-blank line outside a fenced block, and one per fenced block, which never counts too few).
@@ -1982,8 +1983,9 @@ It reads `GET /v1/pages/{id}`: a `404` (gone, or no longer shared with the integ
 `in_trash` or `is_archived`, or a `last_edited_by.id` other than `created_by.id` is
 `notion_page_edited`; a `401` or `403` is `notion_rejected`; any other failure of the read, or a
 page without both editors, is `correction_read_failed`. It then sends
-`PATCH /v1/pages/{id}/markdown` with `{"type":"replace_content","replace_content":{"new_str":…}}`
-on the pinned Notion-Version; a `4xx` is `notion_rejected`, and a `5xx` or a connection lost after
+`PATCH /v1/pages/{id}/markdown` with
+`{"type":"replace_content","replace_content":{"new_str":…},"markdown_version":"v2"}` on the pinned
+Notion-Version, and logs the codes of any `warnings` in the answer, never their messages; a `4xx` is `notion_rejected`, and a `5xx` or a connection lost after
 sending is unknown. Notion has no version to name, so a person's edit between the read and the
 write is replaced; Notion's page history keeps it. A confirmed retry of an unknown replacement
 reads again and, while the integration is still the last editor, writes the same content again:
@@ -2095,7 +2097,12 @@ No outbound client follows a redirect, and a redirect is never a delivery.
   links so opening the mail loads nothing.
 - **Notion** files the note as a child page under a page id the action names, against
   the API version the deployment pins; Notion's own address is deployment
-  configuration, so no request chooses it.
+  configuration, so no request chooses it. Both writes name `markdown_version` `v2`.
+  `ReleaseNoteHeading` leaves out the heading ReleaseFlow wrote, which the page's title
+  repeats, and `NotionMarkdown` escapes each `<` and `$` in text, found by parsing the note
+  as CommonMark so that code, autolinks, and link targets stay as written, and turns an
+  image inside a line into a link, since v2 refuses the page otherwise (ADR-0024, amended
+  2026-12-24).
 - **Confluence** creates a page in a Cloud space, authenticated by the account's email
   and an API token, with the note rendered by `MarkdownHtml` into the storage body and an
   `<!-- releaseflow-action:{id} -->` comment saying which run wrote it — provenance
