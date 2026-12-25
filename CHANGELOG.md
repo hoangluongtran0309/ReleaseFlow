@@ -12,6 +12,13 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- Coming from 1.5.0, there is no migration and no new setting, and going back to 1.5.0 doesn't
+  need a backup from before the upgrade.
+- Coming from 1.4.x, read [Upgrading to 1.5.0](docs/operations.md#upgrading-to-150) first: it
+  applies to 1.5.1 too.
+
 ### Changed
 
 - The operations guide explains
