@@ -83,16 +83,18 @@ và để trống trường này khi sửa sẽ giữ nguyên secret đang có.
 
 Trang Notion chứa nội dung của note, với vài điểm khác:
 
-- **Tên release chỉ nằm ở tiêu đề trang.** Dòng tiêu đề ReleaseFlow viết ở đầu note, như "Bản phát
-  hành 1.4.0", được bỏ đi. Tiêu đề do một người viết ở đó thì ReleaseFlow vẫn gửi.
+- **Tên release chỉ nằm ở tiêu đề trang.** Dòng tiêu đề ReleaseFlow viết ở đầu note, như "Bản
+  phát hành 1.4.0", được bỏ đi. Khi tạo trang, Notion cũng bỏ mọi tiêu đề `#` khác ở dòng đầu của
+  note. Muốn có tiêu đề riêng ở đó, hãy viết nó bằng `##`.
 - **`<` và `$` hiển thị đúng như đã viết.** Notion sẽ hiểu `<file>` là thẻ của riêng nó và `$…$` là
   công thức toán, nên ReleaseFlow escape cả hai khi chúng nằm ngoài code. Thẻ Notion mà bạn cố ý
   đặt trong template cũng hiện ra dưới dạng chữ.
 - **Ảnh nằm trong một dòng chữ trở thành liên kết** mang alt text của ảnh. Ảnh đứng riêng, có dòng
   trống trước và sau, vẫn là ảnh.
 - **Notion tự thêm liên kết.** Nó biến những tên như `README.md`, `cli.properties` hoặc `localhost`
-  thành liên kết tới trang web có tên đó, vốn có thể thuộc về bất kỳ ai. ReleaseFlow không ngăn
-  được việc này. Viết tên đó dưới dạng code, giữa hai dấu backtick, thì ngăn được.
+  thành liên kết tới trang web có tên đó, vốn có thể thuộc về bất kỳ ai. ReleaseFlow không ngăn được
+  việc này. Trong note, viết tên đó dưới dạng code, giữa hai dấu backtick, thì ngăn được. Lý do của
+  bản sửa hiện đúng như đã gõ, kể cả dấu backtick, nên cách này không dùng được ở đó.
 
 ## Quy tắc do hệ thống khác gọi {#a-rule-another-system-calls}
 

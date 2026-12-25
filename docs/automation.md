@@ -88,9 +88,10 @@ the field empty while editing keeps the one already there.
 
 A Notion page holds the note's text, with these differences:
 
-- **The release's name is only in the page's title.** The heading ReleaseFlow writes at the top of
-  a note, such as "Release 1.4.0", is left out. ReleaseFlow sends a heading that a person wrote
-  there.
+- **The release's name is only in the page's title.** The heading ReleaseFlow writes at the top
+  of a note, such as "Release 1.4.0", is left out. When it creates a page, Notion also drops any
+  other `#` heading on the note's first line. To show a heading of your own there, start it with
+  `##`.
 - **`<` and `$` show as written.** Notion would read `<file>` as its own tag and `$…$` as math, so
   ReleaseFlow escapes both outside code. A Notion tag you put in a template on purpose shows as
   text too.
@@ -98,7 +99,8 @@ A Notion page holds the note's text, with these differences:
   with a blank line before and after it, stays an image.
 - **Notion adds links of its own.** It turns names such as `README.md`, `cli.properties`, or
   `localhost` into links to a site of that name, which may belong to anybody. ReleaseFlow can't
-  prevent it. Writing the name as code, between backticks, does.
+  prevent it. In the note, writing the name as code, between backticks, prevents it. A
+  correction's reason shows as typed, backticks included, so that doesn't work there.
 
 ## A rule another system calls
 

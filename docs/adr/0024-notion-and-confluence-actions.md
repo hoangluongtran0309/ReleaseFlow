@@ -119,8 +119,9 @@ A trial on a real workspace, with a published note, settled what `v2` needs:
   between blank lines is a block, and stays an image.
 - **The heading ReleaseFlow wrote is left out**, in English or Vietnamese, because the page's title
   names the release. It is recognised by comparing the first line with what ReleaseFlow writes for
-  that version. Any other first line is a person's and is sent; Notion may still drop a leading
-  `#` heading by itself when it creates a page.
+  that version. Any other first line is a person's and is sent; Notion drops a leading
+  `#` heading by itself when it creates a page, a person's included, as a check on a real
+  workspace showed.
 - **The codes of `v2`'s warnings are logged, never their messages**, which may quote the note. Only
   a correction's answer has them, and they don't change its outcome.
 - **The limits stay.** `v2` documents the same 5,000 blocks and 500 KB. They are measured on the
