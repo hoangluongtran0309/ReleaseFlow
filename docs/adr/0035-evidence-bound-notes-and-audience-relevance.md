@@ -7,8 +7,10 @@
   digest, template variables, and presets
 - Amended: 2026-11-19, for an action whose note has nothing for its audience; see
   [the amendment](#amendment-2026-11-19-an-action-whose-note-has-nothing-for-its-audience),
-  and 2026-12-23, for a narrative's closing sentence that only says nothing needs doing; see
-  [the amendment](#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing)
+  2026-12-23, for a narrative's closing sentence that only says nothing needs doing; see
+  [the amendment](#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing),
+  and 2026-12-25, for what counts as breaking; see
+  [the amendment](#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking)
 
 ## Context
 
@@ -496,3 +498,49 @@ does it.
 - rf-regression's recordings and the golden package's snapshots do not change: they hold
   narratives as stored, and the filter applies when a change is classified or given missing
   narratives.
+
+## Amendment, 2026-12-25: a change that stops a working setup until someone acts is breaking
+
+- Status: Accepted
+- Tracked by: [#246](https://github.com/hoangluongtran0309/ReleaseFlow/issues/246)
+
+The decision above stands. This amendment writes down what "breaking" means, so that people and
+the AI use one definition. No request changes.
+
+**What was found.** A CLI stops sending the password over plain HTTP to a remote server unless
+the user sets an opt-out. Local addresses are unaffected. Its description says "secure by
+default, with a visible opt-out", not "breaking", and reviewers approved it as a security fix
+that is not breaking. gpt-4.1 said not breaking in its one answer. gpt-6-luna said breaking in
+three answers of three, each with a conditional step.
+
+**Decision.**
+
+- **A change is breaking when a supported setup that worked stops working after the upgrade
+  until someone acts.** It is breaking even when only some setups are affected, and even when
+  its own description doesn't say so.
+- **An opt-out doesn't make a change compatible.** It makes the fix easy, but someone still has
+  to set it.
+- **Breaking and the migration kind answer different questions.** Breaking says that a working
+  setup stops. The kind says who has to act. The case above is breaking, and its step is
+  `conditional`.
+- **The prompt doesn't change.** It already says that a change is breaking when it "removes or
+  incompatibly alters behavior, configuration, or APIs that users rely on", and to set the flag
+  when unsure. A dependency update keeps its own rule in the prompt.
+- **A reviewer still decides.** A recorded review may set or clear the flag, as before.
+
+**Options not chosen.**
+
+- **Breaking only when the change's own words say so.** This needs a prompt change. When a
+  similar sentence, meant for dependency updates, was sent with every change, the AI stopped
+  marking a CLI change that dropped the old API paths as breaking (see
+  [What the AI is told](#what-the-ai-is-told)).
+- **No fixed definition**, with reviewers deciding each time.
+
+**Consequences.**
+
+- Such a change is listed under breaking changes, is in every audience's note, always needs
+  review, and keeps a closing sentence that says nothing needs doing.
+- The rules can't recognize it: they read a `!`, a label, or a footer. Without AI, a person
+  marks it.
+- Changes already classified or reviewed stay as they are.
+- Every recorded answer stays valid.

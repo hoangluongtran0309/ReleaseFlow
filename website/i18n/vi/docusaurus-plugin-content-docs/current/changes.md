@@ -320,6 +320,26 @@ khi thiếu trường; và `404 change_not_found` cho thay đổi của Organiza
 `GET /api/projects/{projectId}/changes` trả về `reviews` cho mỗi thay đổi, mới nhất trước; xem
 [tài liệu API](api.md#changes--changes-and-review).
 
+### Thế nào là phá vỡ tương thích {#what-counts-as-breaking}
+
+Một thay đổi là **phá vỡ tương thích** khi một cách cài đặt được hỗ trợ, trước đó vẫn chạy, ngừng
+hoạt động sau khi nâng cấp cho tới khi có người xử lý. Điều này đúng cả khi chỉ một số nơi bị ảnh
+hưởng, và cả khi thay đổi không tự gọi mình là phá vỡ tương thích.
+
+Ví dụ, một client dòng lệnh không còn gửi mật khẩu qua HTTP thường tới server ở xa, trừ khi người
+dùng bật một tuỳ chọn. Địa chỉ cục bộ vẫn dùng được như trước. Đây là một bản sửa lỗi bảo mật, và
+cũng là thay đổi phá vỡ tương thích: ai đang kết nối tới server ở xa qua HTTP sẽ bị chặn cho tới
+khi họ bật tuỳ chọn đó hoặc chuyển sang HTTPS. Tuỳ chọn này giúp việc khắc phục dễ dàng, chứ không
+làm cho thay đổi trở nên tương thích. Bước chuyển đổi của nó là `CONDITIONAL`, vì chỉ những người
+đó mới cần làm.
+
+Thay đổi phá vỡ tương thích được liệt kê trong mục riêng, có trong note của mọi audience, và luôn
+cần review. Quy tắc chỉ nhận ra nó qua dấu `!`, nhãn hoặc footer, nên hãy tự kiểm tra điều này khi
+review, nhất là khi không dùng AI. Với một dependency update, AI chỉ đánh dấu phá vỡ tương thích
+khi chính bản cập nhật nói vậy, nên hãy kiểm tra cả những thay đổi này. Bạn có thể gỡ cờ khi định
+nghĩa này không khớp. Xem
+[phần bổ sung của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
+
 ## Loại một thay đổi khỏi release {#excluding-a-change-from-releases}
 
 Có những thay đổi sẽ không bao giờ được phát hành: một issue trong công cụ theo dõi trùng với

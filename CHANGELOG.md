@@ -12,6 +12,13 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Changed
+
+- The review guide says [what counts as breaking](docs/changes.md#what-counts-as-breaking): a
+  supported setup that worked stops working after the upgrade until someone acts, even if
+  setting one documented option fixes it. Classification requests don't change
+  ([#246](https://github.com/hoangluongtran0309/ReleaseFlow/issues/246)).
+
 ## [1.5.1] - 2026-12-25
 
 ### Upgrade notes
