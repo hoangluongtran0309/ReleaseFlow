@@ -543,7 +543,7 @@ where it first appears; ADRs are linked from the slice they record.
     says so when nothing concerns its audience;
   - template variables `headline` (falling back to `whatChanged`) and `relevance`, the
     `brief` section, and presets that lead with the headline, keep detail lines inside
-    `{{^brief}}`, and always print a required step;
+    `{{^brief}}`, and always print a required step (every step since `V48`, below);
   - headlines translated as `headline.<code>` beside `narrative.<code>`;
   - Edit summary, page and API, with a relevance, a headline, and a body per audience,
     still accepting a plain string;
@@ -1012,6 +1012,20 @@ where it first appears; ADRs are linked from the slice they record.
   - no public changelog page, feed, or Action delivery carries them, nothing is changed or
     blocked, and no provider is called;
   - the golden replay lists "skript" on exactly the six Vietnamese notes whose snapshots hold it.
+
+### A step whatever the relevance (V48)
+
+- [ADR-0035's 2026-12-25 amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)
+  (#239), with Flyway `V48`:
+  - the operator, contributor, and support presets print a migration step of any kind outside
+    `{{^brief}}`, and the end-user preset a required or a conditional one, so a change that is
+    brief for its audience keeps its step;
+  - `V48` replacing a preset's template, main and per language, only where it is exactly the text
+    shipped from 1.1.0 to 1.5.1; edited, 1.0.x, and custom templates, names, intents, footers, and
+    the templates notes keep are untouched;
+  - the page for a new audience opening with a template that leads with the headline and prints
+    all four kinds, under the presets' labels in the Organization's output language;
+  - no change to any AI or DeepL request.
 
 ### A narrative's closing filler
 

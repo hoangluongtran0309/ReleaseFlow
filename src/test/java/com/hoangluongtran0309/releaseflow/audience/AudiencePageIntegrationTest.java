@@ -15,8 +15,11 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -182,6 +185,28 @@ class AudiencePageIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(content().string(not(containsString("href=\"/audiences\""))));
         mockMvc.perform(get("/audiences/new").session(member)).andExpect(status().isForbidden());
         mockMvc.perform(post("/audiences").session(member).with(csrf()).param("code", "x")).andExpect(status().isForbidden());
+    }
+
+    // ADR-0035, amended 2026-12-25: a new audience starts from a template that prints every kind of
+    // step, labelled in the Organization's output language whatever language the page is read in.
+    @Test
+    void aNewAudienceStartsFromATemplateThatPrintsEveryStep() throws Exception {
+        Admin admin = registerAndLogin();
+        assertThat(starter(admin, "vi")).isEqualTo(AudiencePresets.starterBody("en"));
+
+        jdbcTemplate.update("UPDATE organizations SET output_language = 'vi' WHERE id = ?", admin.organizationId());
+
+        assertThat(starter(admin, "en")).isEqualTo(AudiencePresets.starterBody("vi"));
+    }
+
+    // The template the new-audience page's editor holds.
+    private String starter(Admin admin, String interfaceLanguage) throws Exception {
+        String page = mockMvc.perform(get("/audiences/new").param("lang", interfaceLanguage).session(admin.session()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Matcher textarea = Pattern.compile("(?s)<textarea[^>]*name=\"templateBody\"[^>]*>(.*?)</textarea>").matcher(page);
+        assertThat(textarea.find()).isTrue();
+        return HtmlUtils.htmlUnescape(textarea.group(1));
     }
 
     @Test

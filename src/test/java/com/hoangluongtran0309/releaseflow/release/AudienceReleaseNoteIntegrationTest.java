@@ -540,6 +540,97 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.notes[2].content", not(containsString("Required step"))));
     }
 
+    // ADR-0035, amended 2026-12-25: a breaking change that is none for an audience reads as brief,
+    // and its step is in the note all the same. A recommended one stays out of the end users'.
+    @Test
+    void aBreakingChangeThatIsNoneForEveryAudienceStillPrintsItsStep() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner);
+        UUID conditional = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat!: refuse plain HTTP", "FEATURE", true, true, null);
+        UUID recommended = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 2,
+                "feat!: rotate keys yearly", "FEATURE", true, true, null);
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+        action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
+        summary(owner, projectId, releaseId, conditional, unconcerned("Plain HTTP is refused.",
+                "If you connect over HTTP, set allow-plain-http=true.", "CONDITIONAL")).andExpect(status().isOk());
+        summary(owner, projectId, releaseId, recommended, unconcerned("Keys rotate yearly.",
+                "Rotate your keys now.", "RECOMMENDED")).andExpect(status().isOk());
+
+        List<String> notes = JsonPath.read(approveRemaining(owner, projectId, releaseId)
+                .andReturn().getResponse().getContentAsString(), "$.notes[*].content");
+
+        assertThat(notes).hasSize(4).allSatisfy(note -> assertThat(note)
+                .contains("  - If it applies to you: If you connect over HTTP, set allow-plain-http=true.\n")
+                .doesNotContain("Why: Users asked."));
+        assertThat(notes.stream().map(note -> note.contains("  - Recommended step: Rotate your keys now.")).toList())
+                .as("contributor, end user, operator, support").containsExactly(true, false, true, true);
+    }
+
+    // V48 changes an audience's template, never the copy a note was written with: an approved note
+    // written before it keeps the old one when a summary edit renders it again, and so does the
+    // published note when it is rendered again. Approving again takes the new one.
+    @Test
+    void aNoteApprovedBeforeTheTemplateChangedKeepsTheTemplateItWasWrittenWith() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner);
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: refuse plain HTTP", "FEATURE", false, false, null);
+        String shipped = jdbcTemplate.queryForObject(
+                "SELECT template_body FROM audience_definitions WHERE organization_id = ? AND code = 'operator'",
+                String.class, owner.organizationId());
+        // The operator template 1.5.1 shipped: the conditional step inside the brief section.
+        String before = shipped.replace("{{#migrationConditional}}", "{{^brief}}\n{{#migrationConditional}}") + "{{/brief}}\n";
+        operatorTemplate(owner, before);
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+        action(owner, projectId, releaseId, "request-review").andExpect(status().isOk());
+        summary(owner, projectId, releaseId, change, briefForOperators("Plain HTTP is refused.")).andExpect(status().isOk());
+        approveRemaining(owner, projectId, releaseId)
+                .andExpect(jsonPath("$.notes[2].content", not(containsString("If it applies to you"))));
+
+        operatorTemplate(owner, shipped);
+
+        summary(owner, projectId, releaseId, change, briefForOperators("The client refuses plain HTTP."))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notes[2].content", containsString("- **The client refuses plain HTTP.**")))
+                .andExpect(jsonPath("$.notes[2].content", not(containsString("If it applies to you"))));
+        action(owner, projectId, releaseId, "return-to-draft").andExpect(status().isOk());
+        approve(owner, projectId, releaseId)
+                .andExpect(jsonPath("$.notes[2].content", containsString("  - If it applies to you: Set allow-plain-http=true.\n")));
+
+        // Published with the new template; with the old one back, rendering again still prints the step.
+        String published = action(owner, projectId, releaseId, "publish").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        operatorTemplate(owner, before);
+        String noteId = JsonPath.read(published, "$.notes[2].id");
+        mockMvc.perform(get(releaseApi(projectId, releaseId) + "/notes/{noteId}/correction-preview", noteId)
+                        .param("origin", "RENDERED")
+                        .session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changed").value(false))
+                .andExpect(jsonPath("$.content", containsString("If it applies to you")));
+    }
+
+    private void operatorTemplate(Owner owner, String body) {
+        jdbcTemplate.update("UPDATE audience_definitions SET template_body = ? WHERE organization_id = ? AND code = 'operator'",
+                body, owner.organizationId());
+    }
+
+    private static String briefForOperators(String whatChanged) {
+        return """
+                {"whatChanged":"%s","migrationStep":"Set allow-plain-http=true.","migrationKind":"CONDITIONAL",
+                 "narratives":{"operator":{"relevance":"BRIEF","headline":"","body":"Review clients that use HTTP."}}}"""
+                .formatted(whatChanged);
+    }
+
+    private static String unconcerned(String whatChanged, String step, String kind) {
+        String none = "{\"relevance\":\"NONE\",\"headline\":\"\",\"body\":\"\"}";
+        return """
+                {"whatChanged":"%1$s","whyChanged":"Users asked.","migrationStep":"%2$s","migrationKind":"%3$s",
+                 "narratives":{"operator":%4$s,"contributor":%4$s,"end_user":%4$s,"support":%4$s}}"""
+                .formatted(whatChanged, step, kind, none);
+    }
+
     @Test
     void aSummaryStoredBeforeMigrationKindsPrintsItsStepUnderTheNeutralLabel() throws Exception {
         Owner owner = registerAndLogin("owner@example.com");

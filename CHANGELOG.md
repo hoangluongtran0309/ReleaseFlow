@@ -12,7 +12,20 @@ section into the version's entry, and the GitHub release is written from it.
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- `V48` replaces the template of a preset audience, in each language, where it is still exactly the
+  one shipped from 1.1.0 to 1.5.1. It can't tell a template you never opened from one you kept on
+  purpose: copy any you want to keep, and write it back after the upgrade. Edited, custom, and 1.0.x
+  templates stay as they are, and may still leave a step out. Read
+  [Upgrading to 1.6.0](docs/operations.md#upgrading-to-160).
+
 ### Changed
+
+- A release note prints a change's migration step even when the change is only `brief` for its
+  audience, and the end-user preset prints a conditional step too, under "If it applies to you". A
+  new audience starts from a template that leads with the headline and prints every kind of step
+  ([#239](https://github.com/hoangluongtran0309/ReleaseFlow/issues/239)).
 
 - The review guide says [what counts as breaking](docs/changes.md#what-counts-as-breaking): a
   supported setup that worked stops working after the upgrade until someone acts, even if

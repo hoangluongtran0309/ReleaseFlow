@@ -361,6 +361,12 @@ public class AudienceService {
         return new AudiencePreview(markdown, MarkdownHtml.render(markdown));
     }
 
+    /** The template the page for a new audience starts from, in the Organization's output language. */
+    @Transactional(readOnly = true)
+    public String starterTemplate(UUID organizationId) {
+        return AudiencePresets.starterBody(outputLanguageService.outputLanguage(organizationId).tag());
+    }
+
     /** Gives every audience a template for each of these languages it does not have yet. */
     @Transactional
     void addMissingVariants(UUID organizationId, List<String> languages) {

@@ -9,8 +9,10 @@
   [the amendment](#amendment-2026-11-19-an-action-whose-note-has-nothing-for-its-audience),
   2026-12-23, for a narrative's closing sentence that only says nothing needs doing; see
   [the amendment](#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing),
-  and 2026-12-25, for what counts as breaking; see
-  [the amendment](#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking)
+  2026-12-25, for what counts as breaking; see
+  [the amendment](#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking),
+  and 2026-12-25, for a migration step printed whatever the relevance; see
+  [the amendment](#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)
 
 ## Context
 
@@ -544,3 +546,67 @@ three answers of three, each with a conditional step.
   marks it.
 - Changes already classified or reviewed stay as they are.
 - Every recorded answer stays valid.
+
+## Amendment, 2026-12-25: a step is printed whatever the relevance
+
+- Status: Accepted
+- Tracked by: [#239](https://github.com/hoangluongtran0309/ReleaseFlow/issues/239)
+
+The decision above stands, except that the presets no longer hide a migration step from an
+audience that reads a change as `brief`, and the end-user preset prints a conditional step.
+
+**What was found.** The presets printed a required step whatever the relevance, and kept the
+others inside `{{^brief}}`. On one release the AI read a change with a conditional step as `brief`
+for operators and database administrators. Their notes kept a vague hint and lost both the
+condition and the action. The kind also depends on the model: on the same twelve changes,
+gpt-4.1 called 6 steps of 13 required, and gpt-6-luna none of 10. So whether an operator saw a
+step came to depend on the relevance the AI chose.
+
+**Decision.**
+
+- **The operator, contributor, and support presets print every step whatever the relevance**,
+  each under its own label, a step with no recorded kind included. `brief` still hides why,
+  detail, and limitations.
+- **The end-user preset prints a required and a conditional step**, whatever the relevance. When
+  a client stops working until its user sets an option, the step is conditional and the end user
+  is the one who needs it. It still prints neither a recommended step nor one with no recorded
+  kind.
+- **A new audience starts from a template that prints every kind of step.** The Audiences page
+  used to offer one that led with `{{whatChanged}}` and printed no step at all. It now leads with
+  `{{headline}}` and labels the four kinds as the presets do, in the Organization's output
+  language. Audiences added earlier keep what they have.
+- **The prompt doesn't change.** Telling the AI that `brief` loses a step would change every
+  request and still depend on the model.
+- **`V48` replaces the presets' templates nobody changed.** A preset's template, in any language,
+  is replaced only when it is exactly the text shipped from 1.1.0 to 1.5.1. A template that
+  differs at all, one from 1.0.x, and a custom audience's, even one identical to a shipped
+  template, are never rewritten. A retired preset's is replaced like any other. Names, intents,
+  and footers don't change.
+
+**This is the first migration that replaces template text somebody may have read.** `V34` only
+filled a footer column it had just added, so there was nothing to lose. `V48` can't tell a
+template nobody opened from one an administrator read and chose to keep. It is accepted because
+the old text loses a step without saying so, only an exact match changes, the change is in the
+upgrade notes, and writing the old text back undoes it. It is not a precedent for rewriting text a
+person edited.
+
+**Options not chosen.**
+
+- **Leaving existing presets until someone resets them.** Every Organization would keep losing
+  steps until an administrator read the release notes, and a reset also overwrites the name, the
+  intent, and the footer.
+- **Rewriting custom or edited templates**, by moving the step sections out of `{{^brief}}`. That
+  changes words a person wrote. The guide shows which lines to move.
+
+**Consequences.**
+
+- A full change reads as before in the operator, contributor, and support notes.
+- A breaking change that is `none` for an audience reads as `brief`, so its step is now in every
+  preset's note unless the end-user one leaves out its kind. End users can meet a step meant for
+  operators, under "If it applies to you".
+- An approved note keeps the template it was approved with. A published note, and the same note
+  rendered again, keep theirs too, so only a correction written by hand can add a step to one.
+- No AI or DeepL request changes: a step was already translated whatever the template printed.
+- An administrator with an edited or a custom template moves the lines by hand.
+- A custom audience's template for a language added later is still a copy of its main one, so the
+  step labels have to be translated there.

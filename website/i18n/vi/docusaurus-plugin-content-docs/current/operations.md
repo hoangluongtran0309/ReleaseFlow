@@ -149,6 +149,35 @@ với mọi release đã qua bước nháp.
 thể hoàn tác. Sao lưu trước; quay lại nghĩa là khôi phục bản sao lưu đó với phiên bản cũ, không
 bao giờ chạy phiên bản cũ trên cơ sở dữ liệu đã được migrate.
 
+### Nâng cấp lên 1.6.0 {#upgrading-to-160}
+
+Sao lưu, dừng phiên bản cũ, rồi khởi động 1.6.0 theo cách [Nâng cấp lên 1.5.0](#upgrading-to-150) mô
+tả. Nếu bạn nâng cấp từ 1.4.x, mọi điều trong phần đó cũng áp dụng.
+
+1.6.0 thêm một migration, **`V48`**, làm thay đổi những gì release note của bạn in ra. Audience mà một
+thay đổi chỉ cần nêu ngắn gọn (`brief`) giờ cũng đọc được bước chuyển đổi của nó, và audience mẫu
+người dùng cuối in cả bước chỉ áp dụng cho một số người đọc, dưới nhãn **Nếu áp dụng cho bạn**
+([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)).
+
+- **Những gì được thay.** Template của một audience mẫu (`operator`, `contributor`, `end_user`,
+  `support`), và từng template theo ngôn ngữ của nó, khi nội dung đúng y nguyên template đi kèm từ
+  1.1.0 đến 1.5.1. Audience mẫu đã ngừng dùng cũng được thay. Tên, ý định và phần cuối giữ nguyên.
+- **Những gì giữ nguyên.** Template khác dù chỉ một ký tự, template từ 1.0.x, và template của mọi
+  audience tự tạo, kể cả khi giống hệt một audience mẫu.
+- **Nó không phân biệt được template bạn chưa từng mở với template bạn đã đọc và cố ý giữ.** Nếu muốn
+  giữ một audience mẫu như cũ, hãy chép lại template của nó trước khi nâng cấp, rồi ghi nội dung cũ trở
+  lại trên trang Audience. Sẽ không có gì thay nó lần nữa.
+- **Audience bạn đã thêm trên trang Audience giữ một template không in bước nào**, nếu chúng vẫn dùng
+  template mà trang đó cho sẵn. Với template tự tạo và template đã sửa, bạn cần tự chuyển các dòng in
+  bước: [Nâng cấp template của audience tự tạo](release-notes.md#upgrading-custom-audience-templates)
+  chỉ ra các dòng đó.
+- **Note giữ template mà nó được duyệt cùng**, dù đã publish hay chưa. Để một release đã duyệt dùng
+  template mới, hãy đưa nó về bản nháp rồi duyệt lại; việc đó bỏ các quyết định và mọi note đã sửa của
+  nó.
+
+Không request nào tới AI hay DeepL thay đổi, và không có cấu hình mới. Quay lại 1.5.x cần bản sao lưu
+đã tạo trước khi nâng cấp.
+
 ### Nâng cấp lên 1.5.0 {#upgrading-to-150}
 
 1. Sao lưu cơ sở dữ liệu cùng với `RELEASEFLOW_CREDENTIAL_MASTER_KEY`, như phần

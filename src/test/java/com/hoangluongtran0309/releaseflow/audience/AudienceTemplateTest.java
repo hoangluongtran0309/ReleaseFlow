@@ -4,7 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -79,13 +81,83 @@ class AudienceTemplateTest {
         });
         assertThat(AudienceTemplate.render(AudiencePresets.find(AudiencePresets.OPERATOR, "en").orElseThrow().templateBody(),
                 unspecified)).contains("  - Migration: No direct action is required");
-        // End users read a step only when they cannot do without it.
-        assertThat(AudienceTemplate.render(AudiencePresets.find(AudiencePresets.END_USER, "en").orElseThrow().templateBody(),
-                migration("Rename EXPORT_DIR to EXPORT_PATH.", "recommended", ""))).doesNotContain("EXPORT_PATH");
     }
 
-    // ADR-0035: a bold headline, the detail lines only for a full change, and a required
-    // step whatever the relevance.
+    // ADR-0035, amended 2026-12-25: a step is printed under its label whatever the relevance. End
+    // users read a required and a conditional one; a new audience starts with every kind.
+    @Test
+    void theShippedTemplatesPrintAStepWhateverTheRelevance() {
+        for (String language : List.of("en", "vi")) {
+            boolean english = language.equals("en");
+            Map<String, String> labels = Map.of(
+                    "required", english ? "Required step" : "Bước bắt buộc",
+                    "conditional", english ? "If it applies to you" : "Nếu áp dụng cho bạn",
+                    "recommended", english ? "Recommended step" : "Bước khuyến nghị",
+                    "unspecified", english ? "Migration" : "Cách chuyển đổi");
+            Map<String, String> templates = new LinkedHashMap<>();
+            AudiencePresets.forLanguage(language).forEach(preset -> templates.put(preset.code(), preset.templateBody()));
+            templates.put("starter", AudiencePresets.starterBody(language));
+            templates.forEach((code, template) -> labels.forEach((kind, label) -> {
+                boolean printed = !code.equals(AudiencePresets.END_USER) || kind.equals("required") || kind.equals("conditional");
+                for (String relevance : List.of(AudienceItem.FULL, AudienceItem.BRIEF)) {
+                    String note = AudienceTemplate.render(template, step(kind, relevance));
+                    assertThat(note.lines().filter(line -> line.contains("Set EXPORT_QUEUE=on.")).toList())
+                            .as(language + " " + code + " " + kind + " " + relevance)
+                            .isEqualTo(printed ? List.of("  - " + label + ": Set EXPORT_QUEUE=on.") : List.of());
+                }
+            }));
+        }
+    }
+
+    // What a full change reads as did not move: why, detail, and limitations before the step for
+    // whoever upgrades, and limitations after it for support.
+    @Test
+    void aFullChangeReadsAsItDidBeforeStepsLeftTheBriefSection() {
+        AudienceItem full = step("conditional", AudienceItem.FULL);
+
+        assertThat(AudienceTemplate.render(AudiencePresets.find(AudiencePresets.OPERATOR, "en").orElseThrow().templateBody(), full))
+                .isEqualTo("""
+                        - **Exports queue in the background.** ([#25](https://github.com/acme/app/pull/25)) — Watch the queue.
+                          - Why: Large exports timed out.
+                          - Detail: Rows stream in pages.
+                          - Limitations: Only CSV for now.
+                          - If it applies to you: Set EXPORT_QUEUE=on.
+                        """);
+        assertThat(AudienceTemplate.render(AudiencePresets.find(AudiencePresets.SUPPORT, "en").orElseThrow().templateBody(), full))
+                .isEqualTo("""
+                        - **Exports queue in the background.** ([#25](https://github.com/acme/app/pull/25)) — Watch the queue.
+                          - If it applies to you: Set EXPORT_QUEUE=on.
+                          - Limitations: Only CSV for now.
+                        """);
+    }
+
+    @Test
+    void theStarterTemplateIsTheHeadlineTheNarrativeAndEveryKindOfStep() {
+        assertThat(AudiencePresets.starterBody("en")).isEqualTo("""
+                - **{{headline}}**{{#narrative}} — {{.}}{{/narrative}}
+                {{#migrationRequired}}
+                  - Required step: {{migrationStep}}
+                {{/migrationRequired}}
+                {{#migrationConditional}}
+                  - If it applies to you: {{migrationStep}}
+                {{/migrationConditional}}
+                {{#migrationRecommended}}
+                  - Recommended step: {{migrationStep}}
+                {{/migrationRecommended}}
+                {{#migrationUnspecified}}
+                  - Migration: {{migrationStep}}
+                {{/migrationUnspecified}}
+                """);
+        assertThat(AudiencePresets.starterBody("vi-VN")).isEqualTo(AudiencePresets.starterBody("vi"))
+                .contains("  - Bước bắt buộc: ", "  - Nếu áp dụng cho bạn: ", "  - Bước khuyến nghị: ", "  - Cách chuyển đổi: ");
+        assertThat(AudiencePresets.starterBody("fr")).isEqualTo(AudiencePresets.starterBody("en"));
+        for (String language : List.of("en", "vi")) {
+            AudienceTemplate.validate(AudiencePresets.starterBody(language));
+        }
+    }
+
+    // ADR-0035: a bold headline, the detail lines only for a full change, and a step whatever
+    // the relevance.
     @Test
     void theShippedPresetsLeadWithTheHeadlineAndKeepABriefChangeShort() {
         AudienceItem full = relevant(AudienceItem.FULL);
@@ -144,8 +216,12 @@ class AudienceTemplateTest {
     }
 
     private static AudienceItem relevant(String relevance) {
+        return step("required", relevance);
+    }
+
+    private static AudienceItem step(String kind, String relevance) {
         return new AudienceItem("Exports no longer time out.", "Large exports timed out.", "Rows stream in pages.",
-                "Set EXPORT_QUEUE=on.", "required", "Only CSV for now.", "Watch the queue.",
+                "Set EXPORT_QUEUE=on.", kind, "Only CSV for now.", "Watch the queue.",
                 "Exports queue in the background.", relevance, "#25", 25, "https://github.com/acme/app/pull/25", List.of());
     }
 
