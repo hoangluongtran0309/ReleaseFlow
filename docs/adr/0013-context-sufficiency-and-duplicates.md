@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-09-15
+- Amended: 2026-12-25, for an AI answer that cannot say what changed; see
+  [the amendment](#amendment-2026-12-25-an-answer-that-cannot-say-what-changed)
 
 ## Context
 
@@ -65,3 +67,45 @@ the application deciding for them.
   - a decision cannot be silently overwritten;
   - an unknown candidate is a 404;
   - the window follows the application clock.
+
+## Amendment, 2026-12-25: an answer that cannot say what changed
+
+- Status: Accepted
+- Tracked by: [#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)
+
+**What was found.** The prompt tells the AI to return an empty string for a field the input gives
+nothing for. The parser refused the whole answer when that field was `what_changed`. For a pull
+request titled only "fix", with no description, gpt-6-luna left it empty in three answers of three
+and gpt-4.1 in one of three. The change said "AI classification failed", although the AI had
+answered, and its context score and reasons were lost.
+
+**Decision.** An answer whose `what_changed` is empty is recorded as succeeded when the change's
+context is insufficient.
+
+- **Only its context score and reasons are kept.** Nothing else in the answer decides anything: no
+  category, breaking flag, security flag, proposed category, summary, or narrative is taken from
+  it, and its own request for review isn't needed. An AI that can't say what changed can't say what
+  kind of change it is either; the measured answers said `breaking_change: true` only because the
+  prompt asks for that when unsure.
+- **What the rules set stays**: their category, or Unknown, and their flags.
+- **Review stays forced**, by the `CONTEXT_INSUFFICIENT` trigger.
+- **The reason `NO_AI_SUMMARY` marks it**, after the AI's own reasons. It is ReleaseFlow's, like
+  `DESCRIPTION_MISSING`, and is dropped from what an AI returns, so an answer never sets it.
+- **With sufficient context, an empty `what_changed` is still a failure**, and so is an answer that
+  is malformed anywhere else. The change then gets `CLASSIFIER_FALLBACK`, and a person can ask
+  again.
+- **One calculation decides whether the context is sufficient.** The parser and the merge both use
+  the AI's score under the same fixed caps, taken from the whole description. The AI is sent a
+  dependency update without what it quotes from upstream, so judging by what was sent could record
+  a change as succeeded without forcing its review.
+
+**The request doesn't change**, so recorded answers stay valid. Telling the AI what to answer when
+there is no evidence joins the next change to the request.
+
+**Consequences.**
+
+- "AI classification failed" and **Retry with AI** no longer appear on such a change. Asking again
+  would send the same evidence.
+- `aiStatus: SUCCEEDED` no longer implies a `neutralSummary`. No migration is needed: the database
+  already allowed it.
+- Changes recorded as failures before this stay failures, and can still be sent again.

@@ -11,8 +11,10 @@
   [the amendment](#amendment-2026-12-23-a-narratives-closing-sentence-that-only-says-nothing-needs-doing),
   2026-12-25, for what counts as breaking; see
   [the amendment](#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking),
-  and 2026-12-25, for a migration step printed whatever the relevance; see
-  [the amendment](#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)
+  2026-12-25, for a migration step printed whatever the relevance; see
+  [the amendment](#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance),
+  and 2026-12-25, for a change the AI could not summarize; see
+  [the amendment](#amendment-2026-12-25-a-change-the-ai-could-not-summarize)
 
 ## Context
 
@@ -610,3 +612,22 @@ person edited.
 - An administrator with an edited or a custom template moves the lines by hand.
 - A custom audience's template for a language added later is still a copy of its main one, so the
   step labels have to be translated there.
+
+## Amendment, 2026-12-25: a change the AI could not summarize
+
+- Status: Accepted
+- Tracked by: [#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)
+
+[ADR-0013's amendment of the same day](0013-context-sufficiency-and-duplicates.md#amendment-2026-12-25-an-answer-that-cannot-say-what-changed)
+records an answer whose `what_changed` is empty as succeeded when the context is insufficient, and
+takes only its context score and reasons.
+
+**Decision.**
+
+- **No relevance is taken from such an answer.** In the measured answers it was `none` for every
+  audience, which would leave the change out of every note once a reviewer cleared or never set the
+  breaking flag. The change has no narrative instead, so it is in every audience's note.
+- **It reads as after a failure**: under its title, or under the summary a person writes. A title
+  of fewer than three words still waits for a person's summary before approval.
+- **The prompt and the response schema don't change.** `what_changed` stays a required field that
+  may be an empty string.

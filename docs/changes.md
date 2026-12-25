@@ -284,6 +284,15 @@ session and a CSRF token. The failure trigger stays, so a person still reviews t
 An Unknown change that was classified while no provider was configured, and that nobody
 has reviewed, can be sent the same way once one is.
 
+Sometimes the AI answers that it can't tell what changed, as for a pull request titled only "fix"
+with no description. When the change's [context](#review-signals) is insufficient, that is an
+answer, not a failure: `aiStatus` is `SUCCEEDED` with no `neutralSummary`. ReleaseFlow keeps its
+context score and reasons and takes nothing else from it, neither a category nor a flag, so what
+the rules set stays and a person reviews the change. The reason `NO_AI_SUMMARY` marks it. The AI
+is never asked about it again, because it would get the same evidence: write its summary and
+narratives with **Edit summary** on the release page. Until someone does, every audience's note
+includes it under its title. The same answer with sufficient context is a failure.
+
 ![A change whose AI classification failed: it needed review, and a person has since corrected its category](assets/changes/c-10-ai-failed.webp)
 
 | Outcome | REST response |
@@ -409,6 +418,9 @@ only lower that score:
 | Empty description | 30 | `DESCRIPTION_MISSING` |
 | Title shorter than 12 characters | 50 | `TITLE_TOO_SHORT` |
 | Title of just fix, update, change, cleanup, misc, or wip, with a description under 160 characters | 40 | `GENERIC_TITLE` |
+
+`NO_AI_SUMMARY` changes no score: it says that the AI had too little to summarize the change (see
+[AI classification](#ai-classification-and-summaries)).
 
 A score below `RELEASEFLOW_CONTEXT_THRESHOLD` (default 60, 0–100) needs review
 with a **Not enough context** trigger. The Change Inbox shows the score, and

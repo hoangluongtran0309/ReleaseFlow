@@ -11,7 +11,9 @@
   [ADR-0036](0036-translation-glossary.md) (translation), and
   [ADR-0020](0020-automation-rules-and-runs.md) (actions)
 - Amended: 2026-11-19, for a second reason to skip an action; see
-  [the amendment](#amendment-2026-11-19-a-second-reason-to-skip)
+  [the amendment](#amendment-2026-11-19-a-second-reason-to-skip), and 2026-12-25, for a change the
+  AI is never asked about again; see
+  [the amendment](#amendment-2026-12-25-a-change-the-ai-is-never-asked-about-again)
 
 ## Context
 
@@ -270,3 +272,27 @@ succeeded or were skipped ends `SUCCEEDED`.
   audience whose note has nothing for it, skipped with `audience_retired`; and an action
   without a ready note, which still fails with `release_note_missing`. The browser suite
   covers the run page with the new reason, in both languages, under Axe.
+
+## Amendment, 2026-12-25: a change the AI is never asked about again
+
+- Status: Accepted
+- Tracked by: [#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)
+
+The decision above lets a person ask the AI for the narratives a change lacks, for any change the
+AI classified.
+[ADR-0013's amendment of the same day](0013-context-sufficiency-and-duplicates.md#amendment-2026-12-25-an-answer-that-cannot-say-what-changed)
+adds changes the AI classified and could not summarize, which lack a narrative for every audience.
+
+**Decision.**
+
+- **Such a change isn't listed** under **Changes with no narrative for an audience**, or in the
+  API's `missingNarratives`.
+- **Asking for its narratives is refused before any call**, with `409 change_not_eligible_for_ai`.
+  The same evidence would most likely get the same answer. At best the request is paid for and
+  gives nothing; at worst it answers `none` for every audience, and the change leaves their notes.
+- **This still holds after a person writes the summary**, because the mark is one of the change's
+  context reasons, which Edit summary doesn't touch. A person writes the narratives, or the notes
+  use the neutral headline.
+- **An answer to a request for missing narratives must say what changed.** One that doesn't is
+  refused and stores nothing, even with insufficient context: the request keeps only narratives,
+  and an AI that can't say what changed has none worth keeping.

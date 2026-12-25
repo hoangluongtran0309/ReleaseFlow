@@ -396,6 +396,8 @@ class OpenAiCompatibleClassifierTest {
                 60,
                 false,
                 "",
+                false,
+                100,
                 false
         );
     }

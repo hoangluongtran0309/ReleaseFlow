@@ -73,6 +73,33 @@ class ChangeAiMergeTest {
         assertThat(merged.context()).isEqualTo(context);
     }
 
+    // Hoang's decision on #245: such an answer decides nothing, and what the rules set stays.
+    @Test
+    void anAnswerWithoutASummaryLeavesTheRulesResultAndForcesReview() {
+        ContextAssessment context = new ContextAssessment(10, ContextStatus.INSUFFICIENT, List.of("NO_AI_SUMMARY"));
+        AiOutcome ai = answer(AiClassification.withoutSummary(10, List.of()));
+
+        for (ChangeClassification rules : List.of(
+                rules(TestCategories.FIX, false, List.of()),
+                rules(TestCategories.FIX, true, List.of()),
+                rules(TestCategories.UNKNOWN, false, List.of()),
+                securityRules(TestCategories.FIX))) {
+            ChangeAiMerge.ClassifiedChange merged = ChangeAiMerge.merge(rules, ai, context);
+
+            assertThat(merged.classification().category()).isEqualTo(rules.category());
+            assertThat(merged.classification().breaking()).isEqualTo(rules.breaking());
+            assertThat(merged.classification().security()).isEqualTo(rules.security());
+            assertThat(merged.classification().needsReview()).isTrue();
+            assertThat(merged.classification().triggers()).containsExactly(ReviewTrigger.contextInsufficient(context.reasons()));
+            assertThat(merged.classification().reasons()).containsExactly(rules.reasons().getFirst(),
+                    "AI had too little to summarize, so nothing else in its answer was used",
+                    "Context score 10 is below the threshold");
+            assertThat(merged.source()).isEqualTo(ClassificationSource.RULES);
+            assertThat(merged.suggestion()).isNull();
+            assertThat(merged.context()).isEqualTo(context);
+        }
+    }
+
     @Test
     void contextIsAssessedOnlyForASuccessfulAnswer() {
         MergedPullRequest pullRequest = new MergedPullRequest("7", 7, "fix", null, "octocat", List.of(), "main",

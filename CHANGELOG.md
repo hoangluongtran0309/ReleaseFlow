@@ -26,7 +26,11 @@ section into the version's entry, and the GitHub release is written from it.
   audience, and the end-user preset prints a conditional step too, under "If it applies to you". A
   new audience starts from a template that leads with the headline and prints every kind of step
   ([#239](https://github.com/hoangluongtran0309/ReleaseFlow/issues/239)).
-
+- A change the AI has too little to summarize, such as a pull request titled only "fix", no longer
+  says "AI classification failed". It keeps the AI's context score and reasons, takes no category or
+  flag from the answer, still needs review, and stays in every audience's note. In the API such a
+  change has `aiStatus` `SUCCEEDED` and no `neutralSummary`. The AI isn't asked about it again
+  ([#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)).
 - The review guide says [what counts as breaking](docs/changes.md#what-counts-as-breaking): a
   supported setup that worked stops working after the upgrade until someone acts, even if
   setting one documented option fixes it. Classification requests don't change

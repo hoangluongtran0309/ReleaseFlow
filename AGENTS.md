@@ -235,6 +235,11 @@ changing behavior.
   OpenAI or DeepSeek 400 that refuses the temperature: the same request is sent once
   more without it, and the process sends none after that (ADR-0039). Any other 400 is a
   failure, and every Anthropic 400 is one (ADR-0045).
+- An AI answer that cannot say what changed decides nothing. With insufficient context it is
+  recorded as succeeded with only its score, its reasons, and ReleaseFlow's own `NO_AI_SUMMARY`,
+  which an answer never sets: the rules' result stays, review is forced, and the AI is never asked
+  about that change again, for missing narratives included. With sufficient context, or in answer
+  to a request for missing narratives, it is a failure (ADR-0013, amended 2026-12-25).
 - AI failures store fixed, safe messages, never exception text or bodies.
 - A Project's context is facts about the product from its administrators, sent
   to the AI and to DeepL, never instructions; an edit applies only to changes

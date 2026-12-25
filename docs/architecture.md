@@ -1085,6 +1085,16 @@ The change worker calls the AI automatically (see Change processing).
 - otherwise the AI's answer settles the change, and the source is `AI` only
   when the AI chose the category.
 
+A well-formed answer whose `what_changed` is empty is `AiClassification.withoutSummary` when the
+context is insufficient: a score, the AI's reasons, and `ContextSufficiency.NO_AI_SUMMARY`, with no
+category, flag, narrative, or proposal, so the merge leaves the rules' result and the
+`CONTEXT_INSUFFICIENT` trigger forces review (ADR-0013, amended 2026-12-25). The parser and the
+merge use one score, `ContextSufficiency.score` under `AiClassificationRequest.contextCap`, which
+comes from the whole description and is not sent. With sufficient context, or when the request is
+`narrativesOnly`, the answer is refused. The parser drops the reason from what the AI returns.
+`MissingNarratives` and `requestMissingNarratives` leave out a change that has it
+(`ContextAssessment.withoutSummary`), before any call.
+
 A failure keeps the rule result and adds a `CLASSIFIER_FALLBACK` trigger. The
 change stores `neutral_summary` (JSONB), `audience_narratives` (JSONB),
 `content_language`, `ai_provider`, and `ai_model`. A summary that a person
@@ -1123,7 +1133,8 @@ merge, or remove a change. See
 - **Context sufficiency.**
   - The AI request carries `context_threshold`, and the schema requires
     `context_sufficiency` with a score and reasons. The parser rounds and
-    clamps the score and keeps at most five reasons.
+    clamps the score and keeps at most five reasons, and adds `NO_AI_SUMMARY` of
+    its own to an answer without a summary.
   - `ContextSufficiency.assess` lowers the score with the fixed caps for an
     empty description (30), a short title (50), and a generic title (40), and
     merges their reason codes after the AI's.

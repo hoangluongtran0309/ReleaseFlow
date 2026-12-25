@@ -24,13 +24,16 @@ public class MissingNarratives {
         this.audienceService = audienceService;
     }
 
-    /** The changes the AI classified that have no narrative for some active audience. */
+    /**
+     * The changes the AI classified that have no narrative for some active audience, without
+     * those it had too little to summarize, which it is never asked about again.
+     */
     public List<MissingNarrative> of(UUID organizationId, UUID projectId, List<ChangeView> changes) {
         List<AudienceView> active = audienceService.active(organizationId);
         boolean ai = aiClassificationService.isEnabled();
         List<MissingNarrative> missing = new ArrayList<>();
         for (ChangeView change : changes) {
-            if (change.aiStatus() != AiStatus.SUCCEEDED) {
+            if (change.aiStatus() != AiStatus.SUCCEEDED || change.context() != null && change.context().withoutSummary()) {
                 continue;
             }
             List<String> names = active.stream()

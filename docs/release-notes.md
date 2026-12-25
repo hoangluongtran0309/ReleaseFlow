@@ -297,7 +297,9 @@ answer adds those narratives and changes nothing else about the change. Through 
 release in review or approved lists them as `missingNarratives` (`changeId`, `reference`,
 `title`, `audienceNames`, `estimatedTokens`), and any member asks the AI with
 `POST /api/projects/{projectId}/changes/{changeId}/missing-narratives`, which answers the
-change. A change the AI did not classify is refused with `409 change_not_eligible_for_ai`;
+change. A change the AI did not classify, or had too little to summarize (see
+[AI classification](changes.md#ai-classification-and-summaries)), is refused with
+`409 change_not_eligible_for_ai`, and the second is never listed; a person writes its narratives;
 without AI the answer is `503 ai_classification_unavailable`, and a failed request
 `502 ai_classification_failed`, which records nothing.
 

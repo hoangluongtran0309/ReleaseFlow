@@ -327,6 +327,72 @@ class AiClassificationParserTest {
                 """.formatted(step, kind, limitations);
     }
 
+    // ADR-0013, amended 2026-12-25: what the AI said besides its score and reasons decides nothing.
+    @ParameterizedTest
+    @CsvSource({"20, 100", "90, 30", "59, 100"})
+    void anAnswerWithoutASummaryKeepsOnlyItsInsufficientContext(int score, int cap) {
+        AiClassification answer = parser.parse(withoutSummary(score), request(cap, false));
+
+        assertThat(answer).isEqualTo(new AiClassification(TestCategories.UNKNOWN, false, false, false, null, Map.of(), null,
+                score, List.of("NO_PROBLEM_STATEMENT", "NO_AI_SUMMARY"), null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"60, 100", "90, 60", "90, 100"})
+    void anAnswerWithoutASummaryIsRefusedWhenTheContextIsSufficient(int score, int cap) {
+        assertThatThrownBy(() -> parser.parse(withoutSummary(score), request(cap, false)))
+                .isInstanceOf(AiClassificationException.class)
+                .hasMessage(AiClassificationParser.INVALID);
+    }
+
+    @Test
+    void anAnswerWithoutASummaryToARequestForNarrativesIsRefused() {
+        assertThatThrownBy(() -> parser.parse(withoutSummary(20), request(30, true)))
+                .isInstanceOf(AiClassificationException.class)
+                .hasMessage(AiClassificationParser.INVALID);
+    }
+
+    // Only an empty what_changed is accepted: an answer malformed anywhere else is still refused whole.
+    @ParameterizedTest
+    @ValueSource(strings = {"\"what_changed\":\"  \",", "\"category\":\"UNKNOWN\"", "\"breaking_change\":true", "\"why_changed\":\"\","})
+    void aMalformedAnswerWithoutASummaryIsStillRefused(String field) {
+        String broken = field.startsWith("\"category") ? "\"category\":\"NOT_LISTED\""
+                : field.startsWith("\"breaking") ? "\"breaking_change\":\"yes\"" : "";
+        assertThat(withoutSummary(20)).contains(field);
+
+        assertThatThrownBy(() -> parser.parse(withoutSummary(20).replace(field, broken), request(30, false)))
+                .isInstanceOf(AiClassificationException.class);
+    }
+
+    // The mark keeps a change from ever being asked about again, so the AI cannot set it.
+    @Test
+    void theAiNeverSetsTheReasonThatItGaveNoSummary() {
+        AiClassification answer = parser.parse(VALID.formatted(",\"security_change\":false")
+                .replace("\"reasons\":[]", "\"reasons\":[\" NO_AI_SUMMARY \",\"NO_TICKET\"]"), REQUEST);
+
+        assertThat(answer.contextReasons()).containsExactly("NO_TICKET");
+    }
+
+    // The answer #245 records, and more: flags, a proposed category, and a step that must all be ignored.
+    private static String withoutSummary(int score) {
+        return """
+                {"category":"UNKNOWN","breaking_change":true,"security_change":true,"needs_human_review":true,
+                 "suggested_category":{"code":"HOTFIX","display_name":"Hotfix","group":"fix","rationale":"It says fix."},
+                 "context_sufficiency":{"score":%d,"reasons":["NO_PROBLEM_STATEMENT"]},
+                 "neutral_core":{"what_changed":"  ","why_changed":"","technical_detail":"Unknown.",
+                 "migration_step":"Check your setup.","migration_kind":"none","limitations":""},
+                 "narratives":{"operator":{"relevance":"none","headline":"","body":""},
+                 "end_user":{"relevance":"full","headline":"A fix","body":"Something was fixed."}}}
+                """.formatted(score);
+    }
+
+    private static AiClassificationRequest request(int contextCap, boolean narrativesOnly) {
+        return new AiClassificationRequest(REQUEST.changeId(), REQUEST.title(), REQUEST.description(), REQUEST.labels(),
+                REQUEST.targetBranch(), REQUEST.linkedIssues(), REQUEST.outputLanguage(), REQUEST.lockedCategory(),
+                REQUEST.categories(), REQUEST.audiences(), REQUEST.contextThreshold(), REQUEST.trackerIssue(),
+                REQUEST.projectContext(), REQUEST.dependencyUpdate(), contextCap, narrativesOnly);
+    }
+
     @Test
     void shortensOverlongSummaryFields() {
         String answer = """

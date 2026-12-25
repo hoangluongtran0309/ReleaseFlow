@@ -23,6 +23,10 @@ import java.util.stream.Stream;
  *     empty
  * @param dependencyUpdate whether a bot opened the change to bump a dependency; its
  *     description is then only its own text, without what it quotes from upstream
+ * @param contextCap the highest context score the change can get, from the whole of its title
+ *     and description; not sent
+ * @param narrativesOnly whether only the narratives of the answer are kept, so an answer
+ *     without a summary is refused; not sent
  */
 record AiClassificationRequest(
         UUID changeId,
@@ -38,7 +42,9 @@ record AiClassificationRequest(
         int contextThreshold,
         boolean trackerIssue,
         String projectContext,
-        boolean dependencyUpdate
+        boolean dependencyUpdate,
+        int contextCap,
+        boolean narrativesOnly
 ) {
 
     AiClassificationRequest {
@@ -78,8 +84,17 @@ record AiClassificationRequest(
                 contextThreshold,
                 sourceType != null && sourceType.isIssueTracker(),
                 projectContext,
-                dependencyUpdate
+                dependencyUpdate,
+                ContextSufficiency.cap(pullRequest),
+                false
         );
+    }
+
+    /** The same request, sent only for its narratives. */
+    AiClassificationRequest forNarrativesOnly() {
+        return new AiClassificationRequest(changeId, title, description, labels, targetBranch, linkedIssues, outputLanguage,
+                lockedCategory, categories, audiences, contextThreshold, trackerIssue, projectContext, dependencyUpdate,
+                contextCap, true);
     }
 
     List<String> audienceCodes() {

@@ -141,7 +141,9 @@ class ChangeAiClassificationService {
      * Only a change the AI classified is asked; the request is the same evidence it was
      * classified from, listing only those audiences, and only their narratives are kept:
      * never the category, the flags, the summary, or a narrative that exists, so it never
-     * undoes a recorded review or a person's words. Made only when a person asks.
+     * undoes a recorded review or a person's words. Made only when a person asks, and never
+     * for a change the AI had too little to summarize: the same evidence gets the same answer
+     * (ADR-0044, amended 2026-12-25).
      */
     ChangeView requestMissingNarratives(UUID organizationId, UUID projectId, UUID changeId) {
         Prepared prepared = transactionTemplate.execute(status -> prepareNarratives(organizationId, projectId, changeId));
@@ -180,7 +182,7 @@ class ChangeAiClassificationService {
 
     /** The active audiences a change the AI classified has no narrative for. */
     List<AudienceBrief> missingNarratives(Change change, List<AudienceBrief> active) {
-        if (change.getAiStatus() != AiStatus.SUCCEEDED) {
+        if (change.getAiStatus() != AiStatus.SUCCEEDED || withoutSummary(change)) {
             return List.of();
         }
         Map<String, AudienceNarrative> existing = change.getAudienceNarratives();
@@ -196,6 +198,9 @@ class ChangeAiClassificationService {
         if (current.getAiStatus() != AiStatus.SUCCEEDED) {
             throw new ChangeNotEligibleForAiException();
         }
+        if (withoutSummary(current)) {
+            throw ChangeNotEligibleForAiException.withoutSummary();
+        }
         List<AudienceBrief> missing = missingNarratives(current, audienceService.briefs(organizationId));
         if (missing.isEmpty()) {
             return null;
@@ -207,8 +212,14 @@ class ChangeAiClassificationService {
                 sensitivePaths.forProject(organizationId, projectId), catalog);
         AiClassificationRequest request = AiClassificationRequest.of(changeId, pullRequest, linked.issues(),
                 outputLanguageService.outputLanguage(organizationId), rules.category(), catalog, missing,
-                settings.contextThreshold(), current.getSourceType(), projectService.context(organizationId, projectId));
+                settings.contextThreshold(), current.getSourceType(), projectService.context(organizationId, projectId))
+                .forNarrativesOnly();
         return new Prepared(request, missing.stream().map(AudienceBrief::code).collect(Collectors.toSet()));
+    }
+
+    private static boolean withoutSummary(Change change) {
+        ContextAssessment context = change.getContext();
+        return context != null && context.withoutSummary();
     }
 
     private record Prepared(AiClassificationRequest request, Set<String> codes) {

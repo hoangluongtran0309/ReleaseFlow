@@ -17,4 +17,9 @@ public record ContextAssessment(int score, ContextStatus status, List<String> re
     public boolean insufficient() {
         return status == ContextStatus.INSUFFICIENT;
     }
+
+    /** Whether the AI had too little to summarize the change, so it is never asked about it again. */
+    public boolean withoutSummary() {
+        return reasons.contains(ContextSufficiency.NO_AI_SUMMARY);
+    }
 }

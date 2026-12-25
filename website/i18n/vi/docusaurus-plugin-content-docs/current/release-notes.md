@@ -294,7 +294,10 @@ narrative đó và không thay đổi gì khác của thay đổi. Qua API, mộ
 duyệt liệt kê chúng trong `missingNarratives` (`changeId`, `reference`, `title`,
 `audienceNames`, `estimatedTokens`), và bất kỳ thành viên nào cũng hỏi AI bằng
 `POST /api/projects/{projectId}/changes/{changeId}/missing-narratives`, trả về thay đổi đó. Một
-thay đổi mà AI chưa phân loại bị từ chối với `409 change_not_eligible_for_ai`; khi không có AI,
+thay đổi mà AI chưa phân loại, hoặc có quá ít thông tin để tóm tắt (xem
+[Phân loại bằng AI](changes.md#ai-classification-and-summaries)), bị từ chối với
+`409 change_not_eligible_for_ai`, và loại thứ hai không bao giờ được liệt kê: một người viết narrative
+của nó; khi không có AI,
 câu trả lời là `503 ai_classification_unavailable`, và một request thất bại là
 `502 ai_classification_failed`, không ghi lại gì.
 
