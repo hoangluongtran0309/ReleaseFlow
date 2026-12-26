@@ -486,24 +486,27 @@ lời không đạt được dịch lại một lần không có bảng thuật 
 trạng thái **Chưa dịch**, như mọi bản dịch thất bại. Các ngôn ngữ chữ Latin khác chưa có bước kiểm
 tra này. Xem [ADR-0036](adr/0036-translation-glossary.md).
 
-Khi có bảng thuật ngữ, DeepL đổi chữ hoa chữ thường của một số từ dạng mã: `<backup-id>` trở
-thành `<BACKUP-id>`, và `dbvault-cli` thành `dbvault-CLI`. Vì vậy bản dịch giữ nguyên các
-**placeholder** của bản gốc (`<`, một chữ cái, rồi chữ cái, chữ số, gạch nối hoặc gạch dưới, rồi
-`>`) và các **tên có gạch nối viết thường** đúng như bản gốc viết: chỗ nào bản dịch chỉ khác
-chúng ở chữ hoa chữ thường thì được đưa về dạng của bản gốc, và không gì khác thay đổi. Một từ mà
-bản gốc viết theo hai cách được để nguyên như DeepL viết. Việc này diễn ra khi bản dịch được ghi
-lại, dù lấy từ DeepL hay từ cache, nên bản dịch đã cache trước đó được sửa ở lần duyệt tới mà
-không gửi yêu cầu nào, và không gì được gửi đi thay đổi. Placeholder mà DeepL làm mất thì để
-nguyên là mất và được ghi vào log. Xem [ADR-0040](adr/0040-translation-placeholders.md).
+Khi có bảng thuật ngữ, DeepL đổi chữ hoa chữ thường của một số từ dạng mã: `<backup-id>` trở thành
+`<BACKUP-id>`, và `dbvault-cli` thành `dbvault-CLI`. Vì vậy bản dịch giữ nguyên các **placeholder**
+của bản gốc (`<`, một chữ cái, rồi chữ cái, chữ số, gạch nối hoặc gạch dưới, rồi `>`) và các **tên
+có gạch nối viết thường** đúng như bản gốc viết: chỗ nào bản dịch chỉ khác chúng ở chữ hoa chữ
+thường thì được đưa về dạng của bản gốc, và không gì khác thay đổi. **Tên có dấu chấm**, như
+`cli.properties` hay `README.md`, cũng được trả lại chữ hoa chữ thường của bản gốc, dù bản gốc viết
+thế nào. Một từ mà bản gốc viết theo hai cách được để nguyên như DeepL viết, và một từ thông thường
+cũng vậy: "Docker" thay cho "docker" được giữ. Việc này diễn ra khi bản dịch được ghi lại, dù lấy từ
+DeepL hay từ cache, và mỗi lần nó được đọc, nên một bản dịch có từ trước được sửa ở lần duyệt tới mà
+không gửi yêu cầu nào, và không gì được gửi đi thay đổi. Placeholder mà DeepL làm mất thì để nguyên
+là mất và được ghi vào log. Xem [ADR-0040](adr/0040-translation-placeholders.md).
 
-DeepL còn dịch cả chữ bên trong một **code span**: `under 1 s` trở thành `dưới 1 giây`. Code
-span báo cho người đọc gõ hoặc tìm đúng chuỗi đó, nên bản dịch cũng giữ các span của bản gốc. Một
-span có nội dung mà bản gốc có viết thì được giữ nguyên; các span mà DeepL đã dịch được trả lại
-nội dung của bản gốc, theo thứ tự, khi số của chúng bằng số span của bản gốc mà bản dịch làm mất.
-Nếu không thì chúng được để nguyên như DeepL viết và số lượng được ghi vào log. Văn bản có code
-block dạng fence hoặc span hai backtick giữ nguyên các span như đã viết. Nếu DeepL vừa đổi chỗ vừa
-dịch hai span thì mỗi span nhận nội dung của span kia; đó là giới hạn đã biết của việc ghép theo
-thứ tự.
+DeepL còn dịch cả chữ bên trong một **code span**: `under 1 s` trở thành `dưới 1 giây`. Code span
+báo cho người đọc gõ hoặc tìm đúng chuỗi đó, nên bản dịch cũng giữ các span của bản gốc. Một span
+có nội dung mà bản gốc có viết thì được giữ nguyên, kể cả khi bản gốc viết nó không có span: DeepL
+thêm span quanh những tên như `--target-id`, nên note đã dịch có thể có những span mà bản gốc không
+có. Các span mà DeepL đã dịch được trả lại nội dung của bản gốc, theo thứ tự, khi số của chúng bằng
+số span của bản gốc mà bản dịch làm mất. Nếu không thì chúng được để nguyên như DeepL viết và số
+lượng được ghi vào log. Văn bản có code block dạng fence hoặc span hai backtick giữ nguyên các span
+như đã viết. Nếu DeepL vừa đổi chỗ vừa dịch hai span thì mỗi span nhận nội dung của span kia; đó là
+giới hạn đã biết của việc ghép theo thứ tự.
 
 Vì vậy, hãy viết một tên mà người đọc phải tìm đúng như vậy, như một trường, một tham số hay một
 chuỗi giao diện in ra bằng tiếng Anh, trong **code span**: `limit`, không phải 'limit'. Chữ trong
@@ -1030,16 +1033,16 @@ lưu bị từ chối nếu nội dung đổi sau đó. Note của một audienc
 
 **Dựng lại** điền vào trình soạn thảo note do bộ viết hiện nay dựng: từ chính template và footer
 của nó như lúc duyệt, các thay đổi của release như hiện nay, và, với một note đã dịch, các bản dịch
-mà release đã được publish cùng, với placeholder, định danh viết thường có gạch nối và code span được
-viết như nguồn viết chúng ([ADR-0040](adr/0040-translation-placeholders.md)). Không có gì được gửi
-tới DeepL hay AI. Khác biệt so với bản sửa đổi mới nhất được hiển thị ngay. Lưu nguyên như vậy, nội
-dung được ghi là dựng lại và chỉ nhận đã dùng bảng thuật ngữ đúng như các bản dịch đó đã dùng; mọi
-chỉnh sửa sẽ biến nó thành một lần sửa tay. Một đoạn văn mà release không được publish cùng bản dịch
-của nó, chẳng hạn một tóm tắt được viết lại sau đó, vẫn chưa được dịch. Bản xem trước đánh dấu từng
-trường thiếu bản dịch và chỉ tính số ký tự của đoạn văn trùng nhau một lần cho mỗi bản dịch.
-Khi còn thiếu bản dịch, bạn có thể sửa note bằng tay, hoặc dịch lại nó. Note do một người viết,
-trước khi publish hay ở một lần sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa
-bằng tay.
+mà release đã được publish cùng, với placeholder, định danh viết thường có gạch nối, tên có dấu
+chấm và code span được viết như nguồn viết chúng
+([ADR-0040](adr/0040-translation-placeholders.md)). Không có gì được gửi tới DeepL hay AI. Khác
+biệt so với bản sửa đổi mới nhất được hiển thị ngay. Lưu nguyên như vậy, nội dung được ghi là dựng
+lại và chỉ nhận đã dùng bảng thuật ngữ đúng như các bản dịch đó đã dùng; mọi chỉnh sửa sẽ biến nó
+thành một lần sửa tay. Một đoạn văn mà release không được publish cùng bản dịch của nó, chẳng hạn
+một tóm tắt được viết lại sau đó, vẫn chưa được dịch. Bản xem trước đánh dấu từng trường thiếu bản
+dịch và chỉ tính số ký tự của đoạn văn trùng nhau một lần cho mỗi bản dịch. Khi còn thiếu bản dịch,
+bạn có thể sửa note bằng tay, hoặc dịch lại nó. Note do một người viết, trước khi publish hay ở một
+lần sửa sau đó, và note của một audience đã ngừng dùng, chỉ được sửa bằng tay.
 
 ![Dựng lại một note đã publish: thông báo đây là note được dựng lại bằng bộ viết hiện nay, Markdown đã sửa, lý do, và phần đầu của khác biệt so với bản sửa đổi 1, nơi "dbvault-CLI" thành "dbvault-cli"](assets/release-notes/rn-24-render-again.webp)
 

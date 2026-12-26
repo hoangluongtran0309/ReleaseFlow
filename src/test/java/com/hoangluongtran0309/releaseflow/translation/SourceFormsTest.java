@@ -200,4 +200,50 @@ class SourceFormsTest {
         // Its placeholders are still restored.
         assertThat(SourceForms.restore("Use ``<id>`` here.", "Dùng ``<ID>`` ở đây.")).isEqualTo("Dùng ``<id>`` ở đây.");
     }
+
+    // ADR-0040, amended 2026-12-26: dotted names. The answers are the lab's v1.6.0 notes, whose
+    // glossary keeps "CLI".
+
+    @Test
+    void aFileNameInASpanDeepLAddedGetsItsLetterCaseBackAndTheSpanStays() {
+        String source = "If you connect to a remote server over plain HTTP, switch to HTTPS or set "
+                + "allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment to "
+                + "continue using HTTP.";
+        String answer = "Nếu bạn kết nối với máy chủ từ xa qua HTTP thuần túy, hãy chuyển sang HTTPS hoặc đặt "
+                + "`allow-plain-http=true` trong `CLI.properties` hoặc `DBVAULT_ALLOW_PLAIN_HTTP=true` trong môi trường "
+                + "để tiếp tục sử dụng HTTP.";
+        String restored = answer.replace("`CLI.properties`", "`cli.properties`");
+        assertThat(SourceForms.restore(source, answer)).isEqualTo(restored);
+        assertThat(SourceForms.unpairedSpans(source, answer))
+                .as("a span in another letter case is not a translated one").isEmpty();
+        assertThat(SourceForms.restore(source, restored)).as("the same when it runs again").isSameAs(restored);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Set it in cli.properties.                       | Đặt trong tệp CLI.properties.                      | Đặt trong tệp cli.properties.
+            Set it in `cli.properties`.                     | Đặt trong `CLI.properties`.                        | Đặt trong `cli.properties`.
+            Read from ~/.config/dbvault/cli.properties, too. | Cũng đọc từ ~/.config/dbvault/CLI.properties.      | Cũng đọc từ ~/.config/dbvault/cli.properties.
+            README.md explains dbvault-cli.yml.             | readme.md giải thích dbvault-CLI.yml.              | README.md giải thích dbvault-cli.yml.
+            THIRD-PARTY.txt lists third-party code.         | Third-Party.txt liệt kê mã third-party.            | THIRD-PARTY.txt liệt kê mã third-party.
+            """)
+    void aDottedNameGetsTheSourcesLetterCaseBackWhereverItStands(String source, String answer, String restored) {
+        assertThat(SourceForms.restore(source, answer)).isEqualTo(restored);
+        assertThat(SourceForms.unpairedSpans(source, answer)).isEmpty();
+        assertThat(SourceForms.restore(source, restored)).as("the same when it runs again").isSameAs(restored);
+    }
+
+    @Test
+    void aDottedNameTheSourceWritesInTwoLetterCasesIsLeftAlone() {
+        String answer = "Đổi tên CLI.properties thành Cli.Properties.";
+        assertThat(SourceForms.restore("Rename Cli.properties to cli.properties.", answer)).isSameAs(answer);
+    }
+
+    // DeepL corrects a product's name, and a sentence may begin with any word, so a word without a
+    // dot is never given its source's letter case back.
+    @Test
+    void aPlainWordKeepsTheLetterCaseDeepLGaveIt() {
+        String answer = "Docker chạy máy chủ. Logic không đổi.";
+        assertThat(SourceForms.restore("Run the server with docker. The logic is unchanged.", answer)).isSameAs(answer);
+    }
 }

@@ -8,6 +8,8 @@
   its cache
 - Amended: 2026-11-19, for code spans; see
   [the amendment](#amendment-2026-11-19-code-spans)
+- Amended: 2026-12-26, for dotted names; see
+  [the amendment](#amendment-2026-12-26-dotted-names)
 
 ## Context
 
@@ -109,7 +111,7 @@ something the product never prints, and nothing in the note says it was changed.
 - **A span of the translation whose text the source writes is kept as it is**, whether the
   source writes that text inside a span or not. DeepL sometimes adds a span around a word
   the source writes bare, such as `bigserial` or `--target-id`. Such a span names what the
-  source names, so it stays.
+  source names, so it stays. (Confirmed on 2026-12-26; see the end.)
 - **The source's spans are matched occurrence by occurrence.** Walking the source's spans in
   order, each one whose exact text the translation still holds as a span, and that no earlier
   source span has used, is held. The translation's spans that are neither kept nor held are
@@ -121,7 +123,8 @@ something the product never prints, and nothing in the note says it was changed.
   not retried and does not fail the job, as a lost placeholder is not.
 - **Spans are restored first.** Placeholders and lowercase identifiers are then restored as
   above, outside the spans and inside the ones the translation kept. A placeholder inside a
-  restored span comes back with its span, as the source wrote it.
+  restored span comes back with its span, as the source wrote it. (Amended on 2026-12-26:
+  letter case is restored first; see the end.)
 - **Nothing outside a span changes**, and a translation with nothing to restore is kept byte
   for byte.
 - **The rest of this record holds for spans unchanged.** The restore runs when a job
@@ -185,3 +188,85 @@ translations, such as a quoted label of the Vietnamese console. Instead:
   - a DeepL stub test showing that the request body, the input hash, and the cache key are
     unchanged;
   - the golden test on its current package.
+
+## Amendment, 2026-12-26: dotted names
+
+- Status: Accepted
+- Tracked by: [#240](https://github.com/hoangluongtran0309/ReleaseFlow/issues/240)
+
+The decisions above stand. A dotted name becomes a fourth kind of token a translation gets back
+from its source, and letter case is restored before spans.
+
+**What was found.** dbvault v1.6.0's English notes say "set allow-plain-http=true in
+cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment", with no code span. The
+glossary keeps the term `CLI`. In three Vietnamese notes (dbvault acceptance finding 51), DeepL:
+
+- wrote the file as `CLI.properties`: four times in a span, and once bare, in "trong tệp
+  CLI.properties". On Linux that is another file. The first decision's identifiers have hyphens,
+  so nothing covered it;
+- put spans around all three names. `CLI.properties` was not the source's text, so it counted as
+  a translated span with no lost one to pair with, and was logged as unpaired.
+
+DeepL's spans are not new. In the 1,503 distinct answers recorded for dbvault, 13 have a span
+around text the source writes bare: `--target-id`, `bigserial`, `gunzip`, `server=`,
+`authenticationDatabase`, `getFireTimeAfter`, `java.time`, and `ClientBinaries.require`. None of
+the 1,503 has a dotted name in another letter case.
+
+**Decision.**
+
+- **A span DeepL adds around text the source writes stays**, as decided on 2026-11-19. Taking it
+  off would make the translation's formatting follow the source's, and was considered. It stays
+  because:
+  - every one found stands around a technical name, where
+    [#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113) wants a code span in the
+    source too;
+  - Notion turns a bare name such as `cli.properties` into a link, and only a code span prevents
+    it ([ADR-0024](0024-notion-and-confluence-actions.md));
+  - the span names what the source names, so it misleads nobody.
+- **A dotted name is letters, digits, hyphens, or underscores joined by dots**, such as
+  `cli.properties`, `README.md`, or `java.time`: bare, in a span, or in a path. The dot that ends
+  a sentence is not part of it.
+- **It gets the source's letter case back, whatever that case is**: `README.md` as well as
+  `cli.properties`. A name the source writes in more than one letter case is left as DeepL wrote
+  it.
+- **Letter case is restored first, then spans.** A span that differs from the source's words in
+  letter case alone is then a kept span, not a translated one, so it no longer stops the text's
+  other spans from being paired, and is no longer logged.
+- **Nothing else is added.** Paths, variable names, and camelCase names came back with their
+  letter case in every recorded answer. Plain words are never restored: DeepL rightly writes
+  `Docker` for `docker` and `Maven` for `maven`, and a rule for every word would have changed 100
+  of the 1,503 answers.
+- **A finished translation is restored whenever it is read**, not only when it is recorded.
+  Approving the same texts of the same change again reuses the finished job, so what an earlier
+  version recorded, `CLI.properties` included, is corrected at that approval without a request.
+  `TranslationJob.state()` does it, the only reader of the stored output, and the stored row does
+  not change.
+- **The rest of this record holds unchanged**: the restore is the same pure function, the
+  guard judges and the cache keeps DeepL's raw answer, and the request body, its batches, the
+  input hash, the text hash, and the cache key do not change.
+
+**Known limits.**
+
+- A Vietnamese note can have code spans its English twin does not have.
+- A fixed glossary target that differs from its term only in a dotted name's letter case is
+  undone, as one that differs only in a lowercase identifier's already is.
+
+**Consequences.**
+
+- The 1,503 recorded answers are restored exactly as before, so no golden package and no
+  recording changes.
+- Published notes are not changed, nor is an approved release's note until it is written again.
+- **The tests:**
+  - unit tests:
+    - v1.6.0's sentence: the file name's letter case back, the three spans kept, and nothing
+      unpaired;
+    - a dotted name bare, in a span, and in a path;
+    - a name the source writes in two letter cases, left as written;
+    - `Docker` for `docker`, left as written;
+    - the same result when the restore runs twice;
+    - a span DeepL added around `bigserial`, kept, as before;
+  - a DeepL stub test showing that the request, the input hash, and the cache key are unchanged,
+    and that a cached answer is repaired without a request;
+  - an integration test in which a finished job holds what an earlier version recorded, and
+    approving the same change again corrects the note without a request;
+  - the golden tests on their current packages.

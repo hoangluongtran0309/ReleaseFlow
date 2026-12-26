@@ -43,6 +43,13 @@ section into the version's entry, and the GitHub release is written from it.
   narratives, and on a wide screen they stay in view and scroll on their own
   ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
 
+### Fixed
+
+- A translated note keeps the letter case of a name with a dot, such as `cli.properties`, which
+  DeepL could write as `CLI.properties`. A translation made before the upgrade is corrected the
+  next time its texts are approved, and nothing sent to DeepL changes
+  ([#240](https://github.com/hoangluongtran0309/ReleaseFlow/issues/240)).
+
 ## [1.5.1] - 2026-12-25
 
 ### Upgrade notes

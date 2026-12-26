@@ -574,7 +574,11 @@ where it first appears; ADRs are linked from the slice they record.
     hyphenated identifiers keep their source's letter case in every recorded translation,
     fresh or cached, without changing any request;
   - code spans DeepL translated get their source text back, paired in order when the
-    counts agree and logged by counts when they do not (#107, amending ADR-0040).
+    counts agree and logged by counts when they do not (#107, amending ADR-0040);
+  - dotted names, such as `cli.properties`, keep their source's letter case, restored before
+    spans are compared, and a span DeepL adds around a name stays (#240, amending ADR-0040);
+  - a finished translation is restored whenever it is read, so one recorded by an earlier version
+    is corrected when its texts are approved again (#240, amending ADR-0040).
 
 ### Security changes and note structure (V34)
 
