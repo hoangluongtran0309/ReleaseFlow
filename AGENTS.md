@@ -264,12 +264,15 @@ changing behavior.
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.
-- A translation keeps its source's placeholders (`<backup-id>`) and lowercase hyphenated
-  identifiers (`dbvault-cli`) as written: when a job succeeds, a token that differs from
-  the source in letter case alone, and matches it unambiguously, gets the source's form
-  back, and nothing else changes. The guard judges DeepL's raw answer first, the cache
-  keeps that raw answer, and no request, input hash, text hash, or cache key changes. A
-  lost placeholder is logged, never retried or failed (ADR-0040).
+- A translation keeps its source's placeholders (`<backup-id>`), lowercase hyphenated
+  identifiers (`dbvault-cli`), and dotted names (`cli.properties`) as written: when a
+  job succeeds, and whenever its output is read, a token that differs from the source in
+  letter case alone, and matches it unambiguously, gets the source's form back, and
+  nothing else changes. The guard judges DeepL's raw answer first, the cache keeps that
+  raw answer, a finished job's row is never rewritten, and no request, input hash, text
+  hash, or cache key changes. A lost placeholder is logged, never retried or failed.
+  Letter case is restored before code spans, a plain word's never is, and a span DeepL
+  adds around text the source writes stays (ADR-0040, amended 2026-12-26).
 - An AI answer is never rejected over its migration kind: a kind that does not
   match its step is corrected and adds `MIGRATION_KIND_MISMATCH`. A step whose
   writer named no kind is `UNSPECIFIED`, and nothing presents it as required. An

@@ -500,25 +500,30 @@ the glossary, and if it fails again the note is **Not translated**, like any fai
 translation. Other Latin-script languages have no such check yet. See
 [ADR-0036](adr/0036-translation-glossary.md).
 
-With a glossary, DeepL changes the letter case of some code-like words: `<backup-id>` came
-back as `<BACKUP-id>`, and `dbvault-cli` as `dbvault-CLI`. A translation therefore keeps
-the source's **placeholders** (`<`, a letter, then letters, digits, hyphens, or
+With a glossary, DeepL changes the letter case of some code-like words: `<backup-id>`
+came back as `<BACKUP-id>`, and `dbvault-cli` as `dbvault-CLI`. A translation therefore
+keeps the source's **placeholders** (`<`, a letter, then letters, digits, hyphens, or
 underscores, then `>`) and its **hyphenated names written in lowercase** as the source
-writes them: where a translation differs from one in letter case alone, the source's form
-is put back, and nothing else changes. A word the source writes in two cases is left as
-DeepL wrote it. This happens when a translation is recorded, from DeepL or from the cache,
-so a translation cached earlier is corrected at the next approval without a request, and
-nothing that is sent changes. A placeholder DeepL drops is left out and logged. See
+writes them: where a translation differs from one in letter case alone, the source's
+form is put back, and nothing else changes. **Names with a dot**, such as
+`cli.properties` or `README.md`, get the source's letter case back too, whatever it is.
+A word the source writes in two cases is left as DeepL wrote it, and so is a plain word:
+"Docker" for "docker" stays. This happens when a translation is recorded, from DeepL or
+from the cache, and again whenever it is read, so a translation made earlier is
+corrected at the next approval without a request, and nothing that is sent changes. A
+placeholder DeepL drops is left out and logged. See
 [ADR-0040](adr/0040-translation-placeholders.md).
 
-DeepL also translates the words inside a **code span**: `under 1 s` came back as
-`dưới 1 giây`. A code span tells the reader to type or look for exactly that text, so a
+DeepL also translates the words inside a **code span**: `under 1 s` came back as `dưới 1
+giây`. A code span tells the reader to type or look for exactly that text, so a
 translation keeps the source's spans too. A span whose text the source writes stays as it
-is; the spans DeepL translated get the source's text back, in order, when there are as many
-of them as source spans the translation lost. Otherwise they are left as DeepL wrote them
-and the count is logged. A text holding a fenced code block or a double-backtick span keeps
-its spans as written. If DeepL both reorders two spans and translates them, each gets the
-other's text; that is the known limit of pairing in order.
+is, even where the source writes it without one: DeepL adds spans around names such as
+`--target-id`, so a translated note can have spans the original doesn't. The spans DeepL
+translated get the source's text back, in order, when there are as many of them as source
+spans the translation lost. Otherwise they are left as DeepL wrote them and the count is
+logged. A text holding a fenced code block or a double-backtick span keeps its spans as
+written. If DeepL both reorders two spans and translates them, each gets the other's text;
+that is the known limit of pairing in order.
 
 So write a name the reader must find as written, such as a field, a parameter, or a string
 the interface prints in English, in a **code span**: `limit`, not 'limit'. Text in quotes is
@@ -1069,7 +1074,7 @@ A retired audience's note is corrected the same way.
 **Render again** fills the editor with the note as today's writer renders it: its own
 template and footer as they were at approval, the release's changes as they read now, and,
 for a translated note, the translations the release was published with, with placeholders,
-lowercase hyphenated identifiers, and code spans written as their source writes them
+lowercase hyphenated identifiers, dotted names, and code spans written as their source writes them
 ([ADR-0040](adr/0040-translation-placeholders.md)). Nothing is sent to DeepL or to the AI.
 The difference from the latest revision is shown at once. Saved unchanged, the text is
 recorded as rendered again and claims the glossary only as those translations used it; any

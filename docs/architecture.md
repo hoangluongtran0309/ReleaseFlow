@@ -1818,15 +1818,19 @@ ADR-0015 writes a note per audience and **release note language**; see
   still holds (ADR-0036, amended 2026-12-22); a word ending in a consonant and "y" is begun by its
   "ies" form too. It reads stored answers only, and only the release page (the revision each note
   shows, once published), a correction's preview, and the authenticated API show it.
-  `TranslationJob.succeed` then passes each text of its output, from DeepL or the cache, through `SourceForms.restore` (ADR-0040): a
-  placeholder or lowercase hyphenated identifier of the source that the translation has in
-  another letter case alone, and matches unambiguously, gets the source's form back. Code
-  spans are restored first: a span of the answer whose text the source writes is kept, the
-  source's spans are matched to kept spans occurrence by occurrence, and the answer's other
-  spans get the unmatched source spans' text in order when the counts agree;
-  `SourceForms.unpairedSpans` reports when they do not, and a text with a fence, a
-  double-backtick span, or an odd number of backticks is left alone. The
-  cache keeps DeepL's answer, and a lost placeholder or unpaired spans are only logged. `ReleaseNoteWriter` combines the jobs' outcomes per
+  `TranslationJob.succeed` then passes each text of its output, from DeepL or the cache, through
+  `SourceForms.restore` (ADR-0040): a placeholder, lowercase hyphenated identifier, or dotted name
+  (`cli.properties`) of the source that the translation has in another letter case alone, and
+  matches unambiguously, gets the source's form back. Code spans are restored after that: a span
+  of the answer whose text the source writes is kept, one DeepL added included, the source's spans
+  are matched to kept spans occurrence by occurrence, and the answer's other spans get the
+  unmatched source spans' text in order when the counts agree; `SourceForms.unpairedSpans` reports
+  when they do not, and a text with a fence, a double-backtick span, or an odd number of backticks
+  is left alone. The cache keeps DeepL's answer, and a lost placeholder or unpaired spans are only
+  logged. `TranslationJob.state()`, the only reader of the stored output, restores it the same way
+  as it is read, so what an earlier version recorded is corrected at the next approval; the row
+  does not change.
+  `ReleaseNoteWriter` combines the jobs' outcomes per
   language (`NOT_APPLIED` over `PENDING` over `APPLIED` over `NONE`) into
   `release_audience_notes.glossary_status`, and `ReleaseView.glossaries` reports it per
   language. `GlossaryUse.combine` also adds up each job's texts and those translated without

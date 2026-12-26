@@ -343,12 +343,8 @@ public class TranslationService {
                 TranslationTexts.inputHash(sourceLanguage, input, context, version));
         if (job.isPresent() && job.get().getStatus() == TranslationJob.Status.SUCCEEDED) {
             // The job made for exactly these texts says what it did with the glossary.
-            Map<String, String> merged = new LinkedHashMap<>(texts);
-            Map<String, String> output = job.get().state().texts();
-            input.forEach((key, source) ->
-                    merged.put(key, SourceForms.restore(source, output.getOrDefault(key, source))));
-            return new CurrentTranslation(merged, Set.of(), Set.of(), Set.of(), CurrentTranslation.Job.SUCCEEDED,
-                    job.get().glossaryUse());
+            return new CurrentTranslation(merge(texts, job.get().state()).texts(), Set.of(), Set.of(), Set.of(),
+                    CurrentTranslation.Job.SUCCEEDED, job.get().glossaryUse());
         }
         Optional<GlossarySync> stopped = stoppedSync(subject.organizationId(), sourceLanguage, targetLanguage, version);
         var answers = cacheRepository.answers(subject.organizationId(), sourceLanguage, targetLanguage, input.values(),
