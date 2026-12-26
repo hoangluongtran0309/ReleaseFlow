@@ -1060,20 +1060,30 @@ where it first appears; ADRs are linked from the slice they record.
 
 ### Narratives beside their evidence
 
-- The first part of #111: on a release's Review tab, in review or approved, **Narratives (n)**
-  under each change shows every active audience's narrative beside the change's evidence:
+- The first part of #111: on a release's Review tab, in review or approved,
+  **Narratives (n of m)**, which counts those with words in them, under each change shows every active audience's narrative beside the change's evidence:
   - what changed, its limitations and migration step, and its changed files, all counted: the
     first ten, up to ninety more under **Show n more**, and for a longer list a line, before
-    any path, that it is cut and the Change Inbox lists every file; or why the files are not
-    there. A change of 999 files, the most a source hands over, makes a 330 KB panel uncut and
+    any path, that it is cut, with a link to every file; or why the files are not there. A change of 999 files, the most a source hands over, makes a 330 KB panel uncut and
     about 37 KB cut;
+  - its description, folded, up to 4,000 characters;
+  - on a wide screen, that evidence beside the narratives in a column that stays in view and
+    scrolls on its own, with the keyboard too;
   - for each audience, the relevance its note reads the change with, the sentence left out,
     and whether the change reaches the note, from the note's own rule; a missing narrative
     says what the note shows instead;
   - a person's edit named once; retired audiences are not listed;
   - plain, escaped text, no extra query (30 statements for a release of 25 changes, before and
     after), no API field, no AI call, and nothing it decides or blocks.
-- #111's second part, the AI naming the evidence each narrative rests on, is not done.
+- #111's second part, the AI naming the evidence each narrative rests on, is not done, and
+  nothing marks a claim that only one narrative makes.
+
+### A change's files
+
+- #242, with no migration and no API change: the Change Inbox lists at most a hundred of a
+  change's files and says how many it leaves out; a page of the change's files, which any member
+  can read, lists them all, and both the Inbox and the Narratives panel link to it.
+- The **Review required** list still names every sensitive file.
 
 ## In progress
 

@@ -1,6 +1,7 @@
 // Shared steps. Every test brings its own Organization, so one suite run never depends
 // on what another left behind and the tests can be read in any order.
 import { execFileSync } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -120,4 +121,56 @@ function onlyContainer(project, service) {
     throw new Error(`Compose project ${project} runs ${containers.length} ${service} containers, not one`);
   }
   return containers[0];
+}
+
+/** A new Project with a GitHub source, and the credentials its webhook was given. */
+export async function projectWithGitHubSource(page) {
+  const project = await createProject(page);
+  const repository = unique('vault');
+  await page.goto('/projects');
+  await page.getByLabel(/repository owner|chủ repository/i).fill('acme');
+  await page.getByLabel(/repository name|tên repository/i).fill(repository);
+  await page.getByRole('button', { name: /generate webhook credentials|sinh thông tin webhook/i }).click();
+  const webhookPath = await page.getByRole('textbox', { name: /webhook path|đường dẫn webhook/i }).inputValue();
+  const secret = await page.getByRole('textbox', { name: /webhook secret/i }).inputValue();
+  return { project, repository, webhookPath, secret };
+}
+
+/** Delivers one merged pull request, signed with the source's secret, as GitHub would. */
+export async function deliver(request, source, number, title, body = 'A change delivered by the browser suite.') {
+  const payload = JSON.stringify({
+    action: 'closed',
+    repository: { full_name: `acme/${source.repository}` },
+    pull_request: {
+      number,
+      merged: true,
+      title,
+      body,
+      user: { login: 'octocat' },
+      labels: [],
+      base: { ref: 'main' },
+      merge_commit_sha: String(number).repeat(40).slice(0, 40),
+      merged_at: new Date().toISOString(),
+      html_url: `https://github.com/acme/${source.repository}/pull/${number}`,
+    },
+  });
+  const delivered = await request.post(source.webhookPath, {
+    data: payload,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-GitHub-Event': 'pull_request',
+      'X-GitHub-Delivery': randomUUID(),
+      'X-Hub-Signature-256': `sha256=${createHmac('sha256', source.secret).update(payload).digest('hex')}`,
+    },
+  });
+  expect(delivered.status()).toBe(200);
+}
+
+// The Inbox offers a change's forms once the worker has finished processing it.
+export async function waitUntilProcessed(page, projectId, count) {
+  await expect(async () => {
+    await page.goto(`/changes?project=${projectId}`);
+    await expect(page.locator('li[id^="change-"] summary', { hasText: /exclude from releases|loại khỏi release/i }))
+      .toHaveCount(count, { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
 }
