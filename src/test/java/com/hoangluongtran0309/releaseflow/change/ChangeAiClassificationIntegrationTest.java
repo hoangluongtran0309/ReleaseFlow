@@ -364,6 +364,27 @@ class ChangeAiClassificationIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.audienceNarrativeDetails.operator.leftOut").doesNotExist());
     }
 
+    // #245: a change classified with a summary may still get an answer without one later.
+    @Test
+    void aMissingNarrativesAnswerWithoutASummaryStoresNothing() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session());
+        UUID changeId = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add table export", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, changeId, "Tables export as CSV.", """
+                {"operator":"Watch the export queue.","contributor":"Use ExportJob.","end_user":"Download any table."}""");
+        Map<String, Object> before = jdbcTemplate.queryForMap("SELECT to_jsonb(c)::text AS row FROM changes c WHERE id = ?", changeId);
+        OPENAI.respond(200, ChangeAiProcessingIntegrationTest.withoutSummary(10, true));
+
+        mockMvc.perform(post("/api/projects/{projectId}/changes/{changeId}/missing-narratives", projectId, changeId)
+                        .session(owner.session()).with(csrf()))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("ai_classification_failed"));
+
+        assertThat(OPENAI.requests()).hasSize(1);
+        assertThat(jdbcTemplate.queryForMap("SELECT to_jsonb(c)::text AS row FROM changes c WHERE id = ?", changeId)).isEqualTo(before);
+    }
+
     private static String answer(boolean breaking, String migrationStep, String migrationKind,
                                  Map<String, String> narratives) {
         Map<String, Object> bodies = new java.util.LinkedHashMap<>();

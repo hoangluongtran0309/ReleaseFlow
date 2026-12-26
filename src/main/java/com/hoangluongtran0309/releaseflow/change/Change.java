@@ -416,8 +416,9 @@ class Change {
         if (ai.succeeded()) {
             this.aiStatus = AiStatus.SUCCEEDED;
             this.aiFailure = null;
-            // A summary a person wrote is never replaced by the AI.
-            if (summaryEditedAt == null) {
+            // A summary a person wrote is never replaced by the AI, and an answer without one
+            // leaves the change without, as a failure does.
+            if (summaryEditedAt == null && ai.classification().summary() != null) {
                 this.neutralSummary = ai.classification().summary();
                 // A closing sentence that only says nothing needs doing is kept beside the
                 // narrative, never in it (ADR-0035, amended 2026-12-23).

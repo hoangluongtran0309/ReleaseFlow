@@ -1027,6 +1027,20 @@ where it first appears; ADRs are linked from the slice they record.
     all four kinds, under the presets' labels in the Organization's output language;
   - no change to any AI or DeepL request.
 
+### An answer without a summary
+
+- The parser half of #245
+  ([ADR-0013's 2026-12-25 amendment](adr/0013-context-sufficiency-and-duplicates.md#amendment-2026-12-25-an-answer-that-cannot-say-what-changed)),
+  with no migration and no change to the request:
+  - an AI answer whose `what_changed` is empty recorded as succeeded when the context is
+    insufficient, with its score, its reasons, and `NO_AI_SUMMARY`, and nothing else: the rules'
+    category and flags stay, and review is forced;
+  - the same answer still a failure when the context is sufficient, or when it answers a request
+    for missing narratives;
+  - such a change never listed among those with missing narratives and never asked about again,
+    before or after a person writes its summary, and in every audience's note.
+- The prompt half, telling the AI what to answer without evidence, is not done.
+
 ### A narrative's closing filler
 
 - The first part of

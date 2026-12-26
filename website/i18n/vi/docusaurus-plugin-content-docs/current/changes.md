@@ -270,6 +270,15 @@ CSRF token. Trigger thất bại vẫn được giữ, nên vẫn có người r
 Unknown được phân loại khi chưa cấu hình nhà cung cấp nào, và chưa ai review, cũng gửi được theo
 cách đó khi đã có nhà cung cấp.
 
+Đôi khi AI trả lời rằng nó không biết điều gì đã thay đổi, chẳng hạn với một pull request chỉ có
+tiêu đề "fix" và không có mô tả. Khi [ngữ cảnh](#review-signals) của thay đổi không đủ, đó là một câu
+trả lời chứ không phải thất bại: `aiStatus` là `SUCCEEDED` và không có `neutralSummary`. ReleaseFlow
+giữ điểm ngữ cảnh cùng các lý do và không lấy gì khác từ câu trả lời đó, dù là category hay cờ, nên
+những gì quy tắc đã đặt vẫn giữ nguyên và một người sẽ review thay đổi. Lý do `NO_AI_SUMMARY` đánh dấu
+nó. AI không bao giờ được hỏi lại về thay đổi này, vì sẽ nhận đúng bằng chứng cũ: hãy viết tóm tắt và
+narrative bằng **Sửa tóm tắt** trên trang release. Cho tới khi có người viết, note của mọi audience vẫn
+có thay đổi này dưới tiêu đề của nó. Cũng câu trả lời đó nhưng với ngữ cảnh đủ thì là thất bại.
+
 ![Một thay đổi mà phân loại bằng AI thất bại: nó cần review, và sau đó một người đã sửa category của nó](assets/changes/c-10-ai-failed.webp)
 
 | Kết quả | Phản hồi REST |
@@ -392,6 +401,9 @@ bằng chứng về việc thay đổi gì và vì sao. Các mức trần cố �
 | Mô tả trống | 30 | `DESCRIPTION_MISSING` |
 | Tiêu đề ngắn hơn 12 ký tự | 50 | `TITLE_TOO_SHORT` |
 | Tiêu đề chỉ là fix, update, change, cleanup, misc hoặc wip, và mô tả dưới 160 ký tự | 40 | `GENERIC_TITLE` |
+
+`NO_AI_SUMMARY` không làm thay đổi điểm: nó cho biết AI có quá ít thông tin để tóm tắt thay đổi (xem
+[Phân loại bằng AI](#ai-classification-and-summaries)).
 
 Điểm dưới `RELEASEFLOW_CONTEXT_THRESHOLD` (mặc định 60, từ 0 đến 100) cần review với trigger
 **Không đủ ngữ cảnh**. Hộp thay đổi hiển thị điểm, và `context=insufficient` lọc ra những thay

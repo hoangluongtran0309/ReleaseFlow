@@ -183,13 +183,15 @@ khi nó đúng y nguyên template đi kèm từ 1.1.0 đến 1.5.1, xét riêng 
   Audience được thêm trên trang Audience trước 1.6.0 và để nguyên như lúc bắt đầu thì không in bước
   nào cả.
 - **Audience mẫu bạn đã sửa.** Các template theo ngôn ngữ chưa ai sửa của nó vẫn được thay.
-- **Audience mẫu từ 1.0.x.** Template của nó không có dòng tiêu đề và không phân loại bước, nên
-  **Đặt lại về preset** là cách đơn giản nhất để cập nhật. Việc đặt lại cũng khôi phục tên, ý định,
-  phần cuối, và template của mọi ngôn ngữ.
+- **Audience mẫu từ 1.0.x.** Template của nó không có dòng tiêu đề và không phân loại bước.
+  Template của `operator` và `contributor` in mọi bước, còn template của `end_user` không in bước
+  nào. **Đặt lại về preset** là cách đơn giản nhất để cập nhật. Việc đặt lại cũng khôi phục tên, ý
+  định, phần cuối, và template của mọi ngôn ngữ.
 
-Để in bước chuyển đổi trong các audience này, hãy đặt các dòng sau một lần trong template của thay
-đổi, bên ngoài `{{^brief}}` … `{{/brief}}`. Nếu chúng đang ở bên trong, hãy chuyển chúng ra sau
-`{{/brief}}`:
+Để in bước chuyển đổi trong các audience này, hãy đặt các dòng sau một lần trong template của
+thay đổi, bên ngoài `{{^brief}}` … `{{/brief}}`. Nếu chúng đang ở bên trong, hãy chuyển chúng lên
+ngay trước `{{^brief}}` đó; với một template chép từ audience mẫu, thay đổi có mức liên quan
+`full` vẫn hiện y như trước. Hãy làm vậy ở template chính và ở từng template theo ngôn ngữ:
 
 ```text
 {{#migrationRequired}}
@@ -294,7 +296,10 @@ narrative đó và không thay đổi gì khác của thay đổi. Qua API, mộ
 duyệt liệt kê chúng trong `missingNarratives` (`changeId`, `reference`, `title`,
 `audienceNames`, `estimatedTokens`), và bất kỳ thành viên nào cũng hỏi AI bằng
 `POST /api/projects/{projectId}/changes/{changeId}/missing-narratives`, trả về thay đổi đó. Một
-thay đổi mà AI chưa phân loại bị từ chối với `409 change_not_eligible_for_ai`; khi không có AI,
+thay đổi mà AI chưa phân loại, hoặc có quá ít thông tin để tóm tắt (xem
+[Phân loại bằng AI](changes.md#ai-classification-and-summaries)), bị từ chối với
+`409 change_not_eligible_for_ai`, và loại thứ hai không bao giờ được liệt kê: một người viết narrative
+của nó; khi không có AI,
 câu trả lời là `503 ai_classification_unavailable`, và một request thất bại là
 `502 ai_classification_failed`, không ghi lại gì.
 

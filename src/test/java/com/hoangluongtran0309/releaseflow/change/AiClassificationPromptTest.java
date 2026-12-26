@@ -89,6 +89,23 @@ class AiClassificationPromptTest {
                 .contains("return relevance none with an empty headline and body");
     }
 
+    // #245: what the parser needs to judge an answer without a summary is never sent.
+    @Test
+    void theContextCapAndAskingForNarrativesOnlyChangeNothingThatIsSent() {
+        AiClassificationRequest request = request(SourceType.GITHUB, "");
+        AiClassificationRequest other = new AiClassificationRequest(request.changeId(), request.title(), request.description(),
+                request.labels(), request.targetBranch(), request.linkedIssues(), request.outputLanguage(),
+                request.lockedCategory(), request.categories(), request.audiences(), request.contextThreshold(),
+                request.trackerIssue(), request.projectContext(), request.dependencyUpdate(), 30, false).forNarrativesOnly();
+
+        assertThat(other).isNotEqualTo(request);
+        assertThat(AiClassificationPrompt.system(other)).isEqualTo(AiClassificationPrompt.system(request));
+        assertThat(AiClassificationPrompt.userMessage(other, OBJECT_MAPPER))
+                .isEqualTo(AiClassificationPrompt.userMessage(request, OBJECT_MAPPER));
+        assertThat(AiClassificationPrompt.responseSchema(other, OBJECT_MAPPER))
+                .isEqualTo(AiClassificationPrompt.responseSchema(request, OBJECT_MAPPER));
+    }
+
     @Test
     void asksOnceWhetherTheChangeIsASecurityChange() {
         for (boolean dependencyUpdate : new boolean[] {false, true}) {
@@ -116,7 +133,8 @@ class AiClassificationPromptTest {
         AiClassificationRequest base = OpenAiCompatibleClassifierTest.request("Done.", null, "en");
         return new AiClassificationRequest(base.changeId(), base.title(), base.description(), base.labels(),
                 base.targetBranch(), base.linkedIssues(), base.outputLanguage(), base.lockedCategory(), base.categories(),
-                base.audiences(), base.contextThreshold(), type != null && type.isIssueTracker(), context, dependencyUpdate);
+                base.audiences(), base.contextThreshold(), type != null && type.isIssueTracker(), context, dependencyUpdate,
+                base.contextCap(), base.narrativesOnly());
     }
 
     private static JsonNode userMessage(AiClassificationRequest request) {

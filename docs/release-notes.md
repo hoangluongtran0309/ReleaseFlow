@@ -185,12 +185,15 @@ change can still lose its step there:
 - **A custom audience**, such as a DBA audience, even one that started as a copy of a preset. One
   added on the Audiences page before 1.6.0 and left as it started prints no step at all.
 - **A preset you edited.** Its untouched language templates are replaced.
-- **A preset from 1.0.x.** It has no headline and no kinds of step, so **Reset to preset** is the
-  simplest way to bring it up to date. A reset also restores the name, the intent, the footer, and
-  every language template.
+- **A preset from 1.0.x.** It has no headline and no kinds of step. `operator` and `contributor`
+  print every step, and `end_user` prints none. **Reset to preset** is the simplest way to bring
+  it up to date. A reset also restores the name, the intent, the footer, and every language
+  template.
 
 To print the step in one of these, have these lines in its item template once, outside
-`{{^brief}}` … `{{/brief}}`. If they are inside it, move them after `{{/brief}}`:
+`{{^brief}}` … `{{/brief}}`. If they are inside it, move them to just before that `{{^brief}}`;
+in a template copied from a preset, a full change then reads exactly as before. Do this in the
+main template and in each language template:
 
 ```text
 {{#migrationRequired}}
@@ -297,7 +300,9 @@ answer adds those narratives and changes nothing else about the change. Through 
 release in review or approved lists them as `missingNarratives` (`changeId`, `reference`,
 `title`, `audienceNames`, `estimatedTokens`), and any member asks the AI with
 `POST /api/projects/{projectId}/changes/{changeId}/missing-narratives`, which answers the
-change. A change the AI did not classify is refused with `409 change_not_eligible_for_ai`;
+change. A change the AI did not classify, or had too little to summarize (see
+[AI classification](changes.md#ai-classification-and-summaries)), is refused with
+`409 change_not_eligible_for_ai`, and the second is never listed; a person writes its narratives;
 without AI the answer is `503 ai_classification_unavailable`, and a failed request
 `502 ai_classification_failed`, which records nothing.
 

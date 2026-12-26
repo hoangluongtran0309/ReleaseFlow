@@ -117,6 +117,11 @@ class DependencyUpdatesTest {
 
         assertThat(bump.dependencyUpdate()).isTrue();
         assertThat(bump.description()).doesNotContain("Gradle").contains("from 4.1.0 to 4.1.1.");
+        // Its context is judged on the whole description, as the merge judges it, not on what is sent.
+        String quotedOnly = "<details>\n" + "Release notes. ".repeat(20) + "\n</details>";
+        AiClassificationRequest quoted = request(change("dependabot[bot]", "dependabot/maven/x", quotedOnly), base);
+        assertThat(quoted.description()).isBlank();
+        assertThat(quoted.contextCap()).isEqualTo(100);
         assertThat(person.dependencyUpdate()).isFalse();
         assertThat(person.description()).isEqualTo(DEPENDABOT);
     }

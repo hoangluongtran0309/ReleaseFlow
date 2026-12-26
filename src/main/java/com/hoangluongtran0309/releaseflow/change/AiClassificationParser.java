@@ -25,7 +25,9 @@ import java.util.Optional;
  * migration kind that does not match the step is corrected rather than rejected, and
  * the answer records that it was; a step that only says nothing needs doing is no step. A
  * missing limitations field is empty, and a limitation about the input or the change's
- * scope rather than what it does not do yet is dropped (ADR-0035).
+ * scope rather than what it does not do yet is dropped (ADR-0035). A well-formed answer whose
+ * {@code what_changed} is empty is kept only when the change's context is insufficient, and
+ * then only for its context score and reasons; a request for narratives alone refuses it.
  */
 final class AiClassificationParser {
 
@@ -69,14 +71,24 @@ final class AiClassificationParser {
             throw invalid();
         }
         String whatChanged = text(core, "what_changed");
-        if (whatChanged.isBlank()) {
-            throw invalid();
-        }
+        String whyChanged = text(core, "why_changed");
+        String technicalDetail = text(core, "technical_detail");
+        String returnedStep = text(core, "migration_step");
         JsonNode context = result.path("context_sufficiency");
         if (!context.isObject() || !context.path("score").isNumber()) {
             throw invalid();
         }
-        String migrationStep = MigrationSteps.stated(text(core, "migration_step"));
+        int contextScore = (int) Math.clamp(Math.round(context.path("score").doubleValue()), 0, 100);
+        List<String> contextReasons = contextReasons(context.path("reasons"));
+        if (whatChanged.isBlank()) {
+            // The same score the merge assesses, so a change without a summary is always reviewed.
+            if (request.narrativesOnly()
+                    || ContextSufficiency.score(contextScore, request.contextCap()) >= request.contextThreshold()) {
+                throw invalid();
+            }
+            return AiClassification.withoutSummary(contextScore, contextReasons);
+        }
+        String migrationStep = MigrationSteps.stated(returnedStep);
         JsonNode returnedKind = core.path("migration_kind");
         Optional<MigrationKind> stated = statedKind(returnedKind);
         // none with a step becomes recommended; any other kind without one, none. A step
@@ -94,16 +106,16 @@ final class AiClassificationParser {
                 needsReview.booleanValue(),
                 new NeutralSummary(
                         whatChanged,
-                        text(core, "why_changed"),
-                        text(core, "technical_detail"),
+                        whyChanged,
+                        technicalDetail,
                         migrationStep,
                         migrationKind,
                         Limitations.stated(optionalText(core, "limitations"))
                 ),
                 narratives(result.path("narratives"), request.audienceCodes()),
                 category.isUnknown() ? suggestion(result.path("suggested_category"), request) : null,
-                (int) Math.clamp(Math.round(context.path("score").doubleValue()), 0, 100),
-                contextReasons(context.path("reasons")),
+                contextScore,
+                contextReasons,
                 corrected ? returnedKindText(returnedKind) : null
         );
     }
@@ -131,7 +143,9 @@ final class AiClassificationParser {
             if (kept.size() == CONTEXT_REASON_LIMIT) {
                 break;
             }
-            if (reason.isString() && !reason.stringValue().isBlank()) {
+            // NO_AI_SUMMARY is ReleaseFlow's own: an answer never sets it.
+            if (reason.isString() && !reason.stringValue().isBlank()
+                    && !ContextSufficiency.NO_AI_SUMMARY.equals(reason.stringValue().strip())) {
                 kept.add(cut(reason.stringValue().strip(), CONTEXT_REASON_LENGTH));
             }
         }

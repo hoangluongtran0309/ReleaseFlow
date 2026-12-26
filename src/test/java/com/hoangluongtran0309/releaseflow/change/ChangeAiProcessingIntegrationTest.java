@@ -22,6 +22,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -524,6 +525,156 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(content().string(containsString("Context score 30 of 100")))
                 .andExpect(content().string(containsString("Not enough context: DESCRIPTION_MISSING")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Stream large table exports"))));
+    }
+
+    // #245: the AI answered and said it cannot tell what changed. The answer is recorded, with its
+    // score and reasons; nothing else in it counts.
+    @Test
+    void anAnswerWithoutASummaryIsRecordedAndDecidesNothing() throws Exception {
+        Repository repository = connect();
+        GITHUB.respondWithFiles("src/main/java/Login.java");
+        OPENAI.respond(200, withoutSummary(5, true));
+
+        deliver(repository, 41, "fix", "");
+        deliver(repository, 42, "fix!: tidy", "");
+        assertThat(worker.processOne()).isTrue();
+        assertThat(worker.processOne()).isTrue();
+
+        Change bare = change(41);
+        assertThat(bare.getAiStatus()).isEqualTo(AiStatus.SUCCEEDED);
+        assertThat(bare.getAiFailure()).isNull();
+        assertThat(bare.getNeutralSummary()).isNull();
+        assertThat(bare.getAudienceNarratives()).isEmpty();
+        assertThat(bare.getContentLanguage()).isNull();
+        assertThat(bare.getCategory().isUnknown()).as("the AI's category is not taken").isTrue();
+        assertThat(bare.isBreaking()).as("nor its breaking flag").isFalse();
+        assertThat(bare.isSecurity()).as("nor its security flag").isFalse();
+        assertThat(bare.getClassificationSource()).isEqualTo(ClassificationSource.RULES);
+        assertThat(bare.isNeedsReview()).isTrue();
+        assertThat(bare.getContext()).isEqualTo(new ContextAssessment(5, ContextStatus.INSUFFICIENT,
+                List.of("NO_PROBLEM_STATEMENT", "NO_AI_SUMMARY", "DESCRIPTION_MISSING", "TITLE_TOO_SHORT", "GENERIC_TITLE")));
+        assertThat(bare.getReviewTriggers()).extracting(ReviewTrigger::type)
+                .containsExactly(ReviewTriggerType.CONTEXT_INSUFFICIENT);
+
+        Change breaking = change(42);
+        assertThat(breaking.isBreaking()).as("a flag the rules set stays").isTrue();
+        assertThat(breaking.getCategory()).isEqualTo(TestCategories.FIX);
+        assertThat(breaking.isSecurity()).isFalse();
+        assertThat(breaking.isNeedsReview()).isTrue();
+
+        for (String[] words : new String[][]{
+                {"en", "Not enough context: NO_PROBLEM_STATEMENT, NO_AI_SUMMARY", "AI classification failed", "Retry with AI"},
+                {"vi", "Không đủ ngữ cảnh: NO_PROBLEM_STATEMENT, NO_AI_SUMMARY", "Phân loại bằng AI thất bại", "Thử lại bằng AI"}}) {
+            mockMvc.perform(get("/changes").session(repository.session()).param("project", repository.projectId().toString())
+                            .param("lang", words[0]))
+                    .andExpect(content().string(containsString(words[1])))
+                    .andExpect(content().string(containsString("AI had too little to summarize, so nothing else in its answer was used")))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString(words[2]))))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString(words[3]))));
+        }
+        retry(repository, bare.getId())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("change_not_eligible_for_ai"));
+        assertThat(OPENAI.requests()).hasSize(2);
+    }
+
+    @Test
+    void anAnswerWithoutASummaryStaysAFailureWhenTheContextIsSufficient() throws Exception {
+        Repository repository = connect();
+        GITHUB.respondWithFiles("src/main/java/Export.java");
+        OPENAI.respond(200, withoutSummary(90, true));
+
+        deliver(repository, 43, "Stream large table exports", "Exports stream rows so large tables no longer time out.");
+        assertThat(worker.processOne()).isTrue();
+
+        Change change = onlyChange();
+        assertThat(change.getAiStatus()).isEqualTo(AiStatus.FAILED);
+        assertThat(change.getAiFailure()).isEqualTo("OpenAI returned an invalid classification.");
+        assertThat(change.getContext()).isNull();
+        assertThat(change.isBreaking()).isFalse();
+        assertThat(change.getReviewTriggers()).containsExactly(ReviewTrigger.classifierFallback());
+        assertThat(change.isAiEligible()).isTrue();
+
+        // Asked again by a person, the same answer is refused the same way, and one with too little context is recorded.
+        retry(repository, change.getId()).andExpect(status().isBadGateway());
+        OPENAI.respond(200, withoutSummary(20, true));
+        retry(repository, change.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiStatus").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.breaking").value(false))
+                .andExpect(jsonPath("$.needsReview").value(true));
+        assertThat(onlyChange().getReviewTriggers()).extracting(ReviewTrigger::type)
+                .containsExactly(ReviewTriggerType.CLASSIFIER_FALLBACK, ReviewTriggerType.CONTEXT_INSUFFICIENT);
+    }
+
+    // The likely answer to a second request is the same one, or "none" for every audience, which
+    // would take the change out of its notes; so it is never listed and never asked again.
+    @Test
+    void aChangeWithoutAnAiSummaryIsNeverAskedAgainAndIsInEveryNote() throws Exception {
+        Repository repository = connect();
+        GITHUB.respondWithFiles("src/main/java/Export.java");
+        OPENAI.respond(200, withoutSummary(5, true));
+        deliver(repository, 51, "fix", "");
+        deliver(repository, 52, "fix!: tidy the exporter", "");
+        assertThat(worker.processOne()).isTrue();
+        assertThat(worker.processOne()).isTrue();
+        UUID bare = change(51).getId();
+        UUID titled = change(52).getId();
+
+        String releases = "/api/projects/" + repository.projectId() + "/releases";
+        String release = releases + "/" + JsonPath.read(send(repository, post(releases), "{\"version\":\"1.0.0\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        send(repository, post(release + "/changes"), "{\"allAvailable\":true}").andExpect(status().isOk());
+        send(repository, post(release + "/request-review"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.missingNarratives.length()").value(0));
+        assertNeverAsked(repository, bare);
+        assertNeverAsked(repository, titled);
+
+        // Its title is too short for a note, so a person writes its summary, without narratives.
+        send(repository, put(release + "/changes/" + bare + "/summary"), "{\"whatChanged\":\"The login redirect works again.\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.missingNarratives.length()").value(0));
+        assertNeverAsked(repository, bare);
+        // The reviewer never sets breaking on one, and clears what the rules set on the other.
+        for (UUID change : List.of(bare, titled)) {
+            send(repository, put(release + "/changes/" + change + "/decision"),
+                    "{\"action\":\"EDIT\",\"category\":\"fix\",\"breaking\":false}").andExpect(status().isOk());
+        }
+
+        List<String> notes = JsonPath.read(send(repository, post(release + "/approve"), null).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.notes[*].content");
+        assertThat(notes).hasSize(4).allSatisfy(note -> assertThat(note)
+                .contains("- **The login redirect works again.**", "- **tidy the exporter**")
+                .doesNotContain("Breaking"));
+        assertThat(OPENAI.requests()).as("one request per change, and no other").hasSize(2);
+    }
+
+    private void assertNeverAsked(Repository repository, UUID changeId) throws Exception {
+        int asked = OPENAI.requests().size();
+        send(repository, post("/api/projects/" + repository.projectId() + "/changes/" + changeId + "/missing-narratives"), null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("change_not_eligible_for_ai"))
+                .andExpect(jsonPath("$.detail").value(containsString("too little to summarize")));
+        assertThat(OPENAI.requests()).hasSize(asked);
+    }
+
+    private ResultActions send(Repository repository, MockHttpServletRequestBuilder request, String body) throws Exception {
+        request.session(repository.session()).with(csrf());
+        return mockMvc.perform(body == null ? request : request.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    /** What gpt-6-luna answered for a pull request titled only "fix": no summary, breaking, none for everyone. */
+    static String withoutSummary(int score, boolean breaking) {
+        Map<String, Object> none = Map.of("relevance", "none", "headline", "", "body", "");
+        return OpenAiStub.completionWithContent(OBJECT_MAPPER.writeValueAsString(Map.of(
+                "category", "maintenance",
+                "breaking_change", breaking,
+                "security_change", true,
+                "needs_human_review", true,
+                "neutral_core", Map.of("what_changed", "", "why_changed", "", "technical_detail", "", "migration_step", "",
+                        "migration_kind", "none", "limitations", ""),
+                "context_sufficiency", Map.of("score", score, "reasons", List.of("NO_PROBLEM_STATEMENT")),
+                "narratives", Map.of("operator", none, "contributor", none, "end_user", none, "support", none))));
     }
 
     @Test
