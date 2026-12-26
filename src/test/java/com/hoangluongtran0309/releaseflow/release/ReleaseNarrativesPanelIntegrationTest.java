@@ -6,6 +6,9 @@ import com.hoangluongtran0309.releaseflow.account.RegistrationService;
 import com.hoangluongtran0309.releaseflow.support.PostgreSqlIntegrationTest;
 import com.hoangluongtran0309.releaseflow.support.TestChanges;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +46,9 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
     @BeforeEach
     @AfterEach
     void clearDatabase() {
@@ -76,12 +82,13 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
         List<String> files = new ArrayList<>();
         IntStream.rangeClosed(1, 24).forEach(n -> files.add("{\"path\":\"src/api/File%02d.java\",\"kind\":\"MODIFIED\"}".formatted(n)));
         jdbcTemplate.update("UPDATE changes SET changed_files = ?::jsonb WHERE id = ?", "[" + String.join(",", files) + "]", change);
+        describe(change, "Adds a limit parameter.");
         UUID releaseId = inReview(owner, projectId);
 
         String page = page(owner, projectId, releaseId, "en");
         String panel = panel(page, change);
-        assertThat(panel).contains("Narratives (6)")
-                .contains("A claim that only one narrative makes, or that no changed file supports, deserves a second look.")
+        assertThat(panel).contains("Narratives (4 of 6)")
+                .contains("A claim that only one narrative makes, or that neither the description nor a changed file supports, deserves a second look.")
                 .contains("The backups endpoint takes ?limit=N.")
                 .contains("Changed files (24)")
                 .contains("Show 14 more")
@@ -102,10 +109,14 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(codes).hasSize(6);
         List<Integer> positions = codes.stream().map(code -> panel.indexOf("id=\"narrative-" + change + "-" + code + "\"")).toList();
         assertThat(positions).doesNotContain(-1).isSorted();
-        // One order in the markup, as on the screen at every size: the summary, the audiences, the files.
+        // One order in the markup, as on the screen at every size: the evidence, which holds the files
+        // and the description, then the audiences.
         assertThat(List.of(panel.indexOf("id=\"narratives-" + change + "-evidence\""),
-                panel.indexOf("id=\"narratives-" + change + "-audiences\""),
-                panel.indexOf("id=\"narratives-" + change + "-files\""))).doesNotContain(-1).isSorted();
+                panel.indexOf("id=\"narratives-" + change + "-files\""),
+                panel.indexOf("id=\"narratives-" + change + "-description\""),
+                panel.indexOf("id=\"narratives-" + change + "-audiences\""))).doesNotContain(-1).isSorted();
+        // The evidence scrolls on its own beside the narratives, so it has a tab stop and a name.
+        assertThat(panel).contains("role=\"region\" tabindex=\"0\" aria-label=\"Evidence for #74\"");
 
         assertThat(row(panel, change, "operator")).contains("Backups list in pages.").contains("Set ?limit=N.")
                 .contains(">Full<").doesNotContain("narrative-missing").doesNotContain("narrative-not-in-note");
@@ -121,8 +132,10 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
                 .doesNotContain("narrative-not-in-note");
 
         String vi = panel(page(owner, projectId, releaseId, "vi"), change);
-        assertThat(vi).contains("Narrative (6)")
-                .contains("Nếu một ý chỉ có trong một narrative, hoặc không tệp đã thay đổi nào cho thấy điều đó, hãy xem lại ý đó.")
+        assertThat(vi).contains("Narrative (4/6)")
+                .contains("Nếu một ý chỉ có trong một narrative, hoặc cả mô tả lẫn tệp đã thay đổi đều không cho thấy điều đó, hãy xem lại ý đó.")
+                .contains("aria-label=\"Bằng chứng của #74\"")
+                .contains("Issue liên kết và lý do cần review trong Hộp thay đổi")
                 .contains("Nội dung mỗi audience đọc")
                 .contains("Tệp đã thay đổi (24)")
                 .contains("Xem thêm 14 tệp")
@@ -210,7 +223,7 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(status().isOk());
 
         String panel = panel(page(owner, projectId, releaseId, "en"), change);
-        assertThat(panel).contains("Narratives (4)").contains("Written by Mai Tran").contains("Watch the export queue.")
+        assertThat(panel).contains("Narratives (1 of 4)").contains("Written by Mai Tran").contains("Watch the export queue.")
                 .doesNotContain("narrative-left-out")
                 .doesNotContain("id=\"narrative-" + change + "-dba\"").doesNotContain("Exports read replicas.");
     }
@@ -232,7 +245,8 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
         // The heading counts every file; the line says the list is cut before the first path,
         // outside the section that opens in place.
         assertThat(panel).contains("Changed files (999)").contains("Show 90 more");
-        String cut = "Showing 100 of 999 files; the Change Inbox lists them all.";
+        String cut = "Showing 100 of 999 files.";
+        assertThat(panel).contains("href=\"/projects/" + projectId + "/changes/" + longList + "/files\">See all 999 files</a>");
         assertThat(panel.indexOf(cut)).isNotNegative()
                 .isLessThan(panel.indexOf("src/Service000.java"))
                 .isLessThan(panel.indexOf("id=\"narratives-" + longList + "-more-files\""));
@@ -240,12 +254,93 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
                 .doesNotContain("src/Service998.java");
         assertThat(panel.split("src/Service", -1)).hasSize(101);
         assertThat(panel(page(owner, projectId, releaseId, "vi"), longList))
-                .contains("Đang hiển thị 100 trong số 999 tệp; Hộp thay đổi liệt kê đủ.");
+                .contains("Đang hiển thị 100 trong số 999 tệp.").contains("Xem tất cả 999 tệp");
 
         // A hundred files are all listed, and nothing says the list is cut.
         String whole = panel(page, hundred);
         assertThat(whole).contains("Changed files (100)").contains("Show 90 more").contains("src/Service099.java")
-                .doesNotContain("narrative-files-cut").doesNotContain("Showing");
+                .doesNotContain("files-cut").doesNotContain("Showing").doesNotContain("See all");
+    }
+
+    @Test
+    void theLabelCountsNarrativesWithWordsInThem() throws Exception {
+        Owner owner = registerAndLogin();
+        UUID projectId = createProject(owner);
+        String words = "{\"relevance\":\"FULL\",\"headline\":\"\",\"body\":\"Tables export as CSV.\"}";
+        UUID all = change(owner, projectId, 1, """
+                {"operator":%1$s,"contributor":%1$s,"end_user":%1$s,
+                 "support":{"relevance":"BRIEF","headline":"CSV export.","body":""}}""".formatted(words));
+        UUID none = change(owner, projectId, 2, "{\"operator\":{\"relevance\":\"NONE\",\"headline\":\"\",\"body\":\"\"}}");
+        UUID releaseId = inReview(owner, projectId);
+
+        String page = page(owner, projectId, releaseId, "en");
+        assertThat(panel(page, all)).contains("Narratives (4 of 4)");
+        assertThat(panel(page, none)).contains("Narratives (0 of 4)");
+    }
+
+    @Test
+    void theDescriptionIsFoldedPlainTextAndCutWhenLong() throws Exception {
+        Owner owner = registerAndLogin();
+        UUID projectId = createProject(owner);
+        UUID missing = change(owner, projectId, 1, "{}");
+        UUID markup = change(owner, projectId, 2, "{}");
+        UUID exact = change(owner, projectId, 3, "{}");
+        UUID longer = change(owner, projectId, 4, "{}");
+        describe(missing, "  ");
+        describe(markup, "Adds <script>alert(1)</script> **now**.");
+        describe(exact, "a".repeat(3999) + "Z");
+        describe(longer, "a".repeat(3999) + "😀" + "TAIL");
+        UUID releaseId = inReview(owner, projectId);
+
+        String page = page(owner, projectId, releaseId, "en");
+        String cut = "Showing the first 4,000 characters; the Change Inbox has the whole description.";
+        assertThat(panel(page, missing)).contains("This change has no description.").doesNotContain("-description\"");
+        assertThat(panel(page, markup)).contains("<details class=\"mt-3\" id=\"narratives-" + markup + "-description\">")
+                .contains("Adds &lt;script&gt;alert(1)&lt;/script&gt; **now**.").doesNotContain("<script>").doesNotContain(cut);
+        assertThat(panel(page, exact)).contains("aZ<").doesNotContain(cut);
+        assertThat(panel(page, longer)).contains("a😀<").contains(cut).doesNotContain("TAIL");
+        String vi = page(owner, projectId, releaseId, "vi");
+        assertThat(panel(vi, missing)).contains("Thay đổi này không có mô tả.");
+        assertThat(panel(vi, longer)).contains("Đang hiển thị 4.000 ký tự đầu; Hộp thay đổi có toàn bộ mô tả.");
+    }
+
+    // The files and the description come from the change the page already read.
+    @Test
+    void aLongChangeCostsThePageNoExtraQuery() throws Exception {
+        Owner owner = registerAndLogin();
+        UUID projectId = createProject(owner);
+        UUID change = change(owner, projectId, 1, "{}");
+        describe(change, null);
+        UUID releaseId = inReview(owner, projectId);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean enabled = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        try {
+            page(owner, projectId, releaseId, "en");
+            statistics.clear();
+            page(owner, projectId, releaseId, "en");
+            long bare = statistics.getPrepareStatementCount();
+            files(change, 999);
+            describe(change, "word ".repeat(2000));
+            statistics.clear();
+            assertThat(panel(page(owner, projectId, releaseId, "en"), change)).contains("Changed files (999)");
+
+            assertThat(bare).isPositive();
+            assertThat(statistics.getPrepareStatementCount()).isEqualTo(bare);
+        } finally {
+            statistics.setStatisticsEnabled(enabled);
+        }
+    }
+
+    private UUID change(Owner owner, UUID projectId, int number, String narratives) {
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, number,
+                "feat: add table export " + number, "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, change, "Tables export as CSV.", narratives);
+        return change;
+    }
+
+    private void describe(UUID change, String description) {
+        jdbcTemplate.update("UPDATE changes SET description = ? WHERE id = ?", description, change);
     }
 
     private void files(UUID change, int count) {

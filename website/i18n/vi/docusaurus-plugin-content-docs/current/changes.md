@@ -121,6 +121,12 @@ chối vì chữ ký kể từ khi secret được đặt, và dấu **Im lặng
 nối** — bên cạnh [import lịch sử](sources.md#history-import) của mỗi nguồn có lịch sử. Các thay
 đổi của một nguồn đã ngắt kết nối vẫn nằm trong hộp.
 
+**Tệp đã thay đổi (n)** trên một thay đổi đếm mọi tệp mà nguồn báo và liệt kê một trăm tệp đầu.
+Danh sách dài hơn nói rõ điều đó trước đường dẫn đầu tiên, và **Xem tất cả n tệp** mở trang có đủ
+mọi tệp, tại `/projects/{projectId}/changes/{changeId}/files`. Mọi thành viên đều đọc được trang
+này. Giới hạn chỉ áp dụng cho trang: [sensitive path](#sensitive-paths), AI và API vẫn đọc toàn bộ
+danh sách.
+
 ![Hộp thay đổi với các bộ lọc, trạng thái đồng bộ của nguồn Jira, GitHub, GitLab và Linear, rồi một thay đổi với category, trạng thái review và tóm tắt](assets/changes/c-3-change-inbox.webp)
 
 ![Lọc Change Inbox để chỉ còn các thay đổi bị đánh giá là thiếu context](assets/changes/c-4-context-filter.webp)

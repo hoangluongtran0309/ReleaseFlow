@@ -202,6 +202,11 @@ public record ReleaseView(
         return audiences.stream().map(audience -> ReleaseNarrativeRow.of(change, audience)).toList();
     }
 
+    /** What the change's narratives panel shows of its description, or null when it has none (#111). */
+    public DescriptionExcerpt descriptionExcerpt(ChangeView change) {
+        return DescriptionExcerpt.of(change.description());
+    }
+
     /** The decision on a change of this release, or {@code null} if it has none yet. */
     public ReleaseDecisionView decision(UUID changeId) {
         return decisions.stream().filter(decision -> decision.changeId().equals(changeId)).findFirst().orElse(null);

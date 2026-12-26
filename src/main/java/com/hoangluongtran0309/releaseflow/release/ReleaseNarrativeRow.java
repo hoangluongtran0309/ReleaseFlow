@@ -19,6 +19,11 @@ public record ReleaseNarrativeRow(
         boolean inNote
 ) {
 
+    /** Whether the narrative has words to read: "Not for them" with no text is not counted as one. */
+    public boolean written() {
+        return narrative != null && !(narrative.headline().isBlank() && narrative.body().isBlank());
+    }
+
     static ReleaseNarrativeRow of(ChangeView change, AudienceView audience) {
         return new ReleaseNarrativeRow(
                 audience.code(),

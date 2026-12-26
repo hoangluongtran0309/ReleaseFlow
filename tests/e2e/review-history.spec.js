@@ -3,14 +3,15 @@
 // entry V45 wrote for a change reviewed before ReleaseFlow kept every review. Run in both
 // interface languages; the projects run it at both sizes, in both themes. On the way, the Review
 // tab's narratives beside the evidence (#111) are opened and checked the same way.
-import { createHmac, randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { createProject, expectNoAccessibilityViolations, registerAndSignIn, runSql, unique } from './support.js';
+import {
+  deliver, expectNoAccessibilityViolations, projectWithGitHubSource, registerAndSignIn, runSql, waitUntilProcessed,
+} from './support.js';
 
 const WORDS = {
   en: {
     reviews: 'Reviews (3)',
-    narratives: 'Narratives (4)',
+    narratives: 'Narratives (1 of 4)',
     beforeHistory: /^Recorded when ReleaseFlow began keeping every review: the change as it stood then, last reviewed by Owner on .+ UTC\. Earlier reviews were not kept\.$/,
     inbox: 'in the Inbox',
     decision: 'deciding release v1.0.0: approved',
@@ -19,7 +20,7 @@ const WORDS = {
   },
   vi: {
     reviews: 'Các lần review (3)',
-    narratives: 'Narrative (4)',
+    narratives: 'Narrative (1/4)',
     beforeHistory: /^Ghi lại khi ReleaseFlow bắt đầu lưu mọi lần review: thay đổi như lúc đó, lần review gần nhất bởi Owner vào .+ UTC\. Các lần review trước đó không được lưu\.$/,
     inbox: 'trong Hộp thay đổi',
     decision: 'khi quyết định release v1.0.0: đã duyệt',
@@ -114,56 +115,4 @@ function recordBeforeHistory(baseURL, projectId) {
         reviewed_at - interval '30 days', 'RECORDED_BEFORE_HISTORY', 'FEATURE', 'Feature', 'FEATURE',
         false, false, NULL
     FROM changes WHERE project_id = '${projectId}' AND reviewed_at IS NOT NULL;`);
-}
-
-/** A new Project with a GitHub source, and the credentials its webhook was given. */
-async function projectWithGitHubSource(page) {
-  const project = await createProject(page);
-  const repository = unique('vault');
-  await page.goto('/projects');
-  await page.getByLabel(/repository owner|chủ repository/i).fill('acme');
-  await page.getByLabel(/repository name|tên repository/i).fill(repository);
-  await page.getByRole('button', { name: /generate webhook credentials|sinh thông tin webhook/i }).click();
-  const webhookPath = await page.getByRole('textbox', { name: /webhook path|đường dẫn webhook/i }).inputValue();
-  const secret = await page.getByRole('textbox', { name: /webhook secret/i }).inputValue();
-  return { project, repository, webhookPath, secret };
-}
-
-/** Delivers one merged pull request, signed with the source's secret, as GitHub would. */
-async function deliver(request, source, number, title) {
-  const payload = JSON.stringify({
-    action: 'closed',
-    repository: { full_name: `acme/${source.repository}` },
-    pull_request: {
-      number,
-      merged: true,
-      title,
-      body: 'A change delivered by the browser suite.',
-      user: { login: 'octocat' },
-      labels: [],
-      base: { ref: 'main' },
-      merge_commit_sha: String(number).repeat(40).slice(0, 40),
-      merged_at: new Date().toISOString(),
-      html_url: `https://github.com/acme/${source.repository}/pull/${number}`,
-    },
-  });
-  const delivered = await request.post(source.webhookPath, {
-    data: payload,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-GitHub-Event': 'pull_request',
-      'X-GitHub-Delivery': randomUUID(),
-      'X-Hub-Signature-256': `sha256=${createHmac('sha256', source.secret).update(payload).digest('hex')}`,
-    },
-  });
-  expect(delivered.status()).toBe(200);
-}
-
-// The Inbox offers a change's forms once the worker has finished processing it.
-async function waitUntilProcessed(page, projectId, count) {
-  await expect(async () => {
-    await page.goto(`/changes?project=${projectId}`);
-    await expect(page.locator('li[id^="change-"] summary', { hasText: /exclude from releases|loại khỏi release/i }))
-      .toHaveCount(count, { timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
 }

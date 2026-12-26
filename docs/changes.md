@@ -126,6 +126,12 @@ their signature since the secret was set, and a **Quiet**, **Overdue**, or
 **Disconnected** mark — beside the [history import](sources.md#history-import) of each
 source that has one. A disconnected source's changes stay in the inbox.
 
+**Changed files (n)** on a change counts every file its source reported and lists the first
+hundred. A longer list says so before the first path, and **See all n files** opens a page with
+all of them, at `/projects/{projectId}/changes/{changeId}/files`. Any member can read it. The
+limit is only for the page: [sensitive paths](#sensitive-paths), the AI, and the API read the
+whole list.
+
 ![The Change Inbox with its filters, the sync state of its Jira, GitHub, GitLab and Linear sources, then a change with its category, review state, and summary](assets/changes/c-3-change-inbox.webp)
 
 ![Filtering the Change Inbox to the changes whose context was judged insufficient](assets/changes/c-4-context-filter.webp)

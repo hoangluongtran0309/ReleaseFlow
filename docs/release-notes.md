@@ -640,19 +640,22 @@ A release moves through four steps, shown at the top of its page:
    first, from the Inbox, from a release's decisions with that release's version,
    and from a fold, the way the Change Inbox does (see
    [Human review](changes.md#human-review)). Rejecting, returning to draft, and
-   discarding the release leave that list as it is. **Narratives (n)**, under each change
+   discarding the release leave that list as it is. **Narratives (n of m)**, under each change
    while the release is in review or approved, shows every active audience's narrative of
-   the change side by side, beside its evidence: what changed, its limitations and
-   migration step, and its changed files: the heading counts them all, the first ten are
-   listed and up to ninety more under **Show n more**, and a longer list says first that it is
-   cut and that the Change Inbox lists every file. With no list, it says whether the source does
+   the change beside its evidence. It counts the narratives with words in them, of all active
+   audiences, so "Not for them" with no text isn't counted. The evidence is what changed, its
+   limitations and migration step, its changed files, and its description, folded and cut after
+   4,000 characters. The files' heading counts them all, the first ten are listed and up to
+   ninety more under **Show n more**, and a longer list says first that it is cut and links to
+   [every file](changes.md#change-inbox). With no list, it says whether the source does
    not report changed files or they could not be listed, and a link opens the change's
-   description, linked issues, and review reasons in the Change Inbox. Each
+   linked issues and review reasons in the Change Inbox. On a wide screen the evidence stays in
+   view beside the narratives and scrolls on its own, with the keyboard too. Each
    audience's line says what its note will do: the relevance the note reads the change with,
    the sentence left out of the narrative, "Not in this audience's note" for a change that is
    not for that audience, or, when there is no narrative, that the note shows the change with
-   its neutral summary, or under its title. A claim that only one narrative makes, or that no
-   changed file supports, deserves a second look. It is evidence only: it flags, decides, and
+   its neutral summary, or under its title. A claim that only one narrative makes, or that neither
+   the description nor a changed file supports, deserves a second look. It is evidence only: it flags, decides, and
    blocks nothing. An Unknown
    change must be edited. **Approve release** becomes available once every
    change has a decision. A change whose title is fewer than three words, once

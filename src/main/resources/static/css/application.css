@@ -117,6 +117,9 @@
     .section-copy { @apply mt-1 text-sm leading-6; color: var(--rf-text-muted); }
     .empty-state { @apply rounded-2xl border border-dashed p-8 text-center sm:p-10; border-color: var(--rf-border-strong); background: color-mix(in srgb, var(--rf-surface) 82%, transparent); }
     .empty-state-icon { @apply mx-auto flex h-12 w-12 items-center justify-center rounded-2xl; background: var(--rf-primary-soft); color: var(--rf-primary); }
+    /* Beside the narratives, a change's evidence stays in view and scrolls on its own: 4rem is the
+       sticky page header, with 1rem of air above and below. */
+    .evidence-column { @apply lg:sticky lg:top-20 lg:scroll-mt-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto; }
     .subtle-panel { @apply rounded-xl border p-4; border-color: var(--rf-border); background: var(--rf-surface-muted); }
     .icon-button { @apply btn btn-ghost btn-square min-h-11 h-11 min-w-11 w-11; }
     .icon { @apply h-5 w-5 shrink-0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

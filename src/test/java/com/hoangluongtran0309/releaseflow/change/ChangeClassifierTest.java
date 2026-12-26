@@ -12,7 +12,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,6 +43,21 @@ class ChangeClassifierTest {
         assertThat(classification.triggers()).containsExactly(
                 new ReviewTrigger(ReviewTriggerType.SENSITIVE_PATH, "src/main/resources/db/migration/V9__audit.sql")
         );
+    }
+
+    // #242: pages list a hundred files of a change; the rules read the stored list, all of it.
+    @Test
+    void aSensitiveFilePastTheHundredthStillForcesReview() {
+        List<ChangedFile> files = new ArrayList<>();
+        IntStream.range(0, 998).forEach(n -> files.add(new ChangedFile("src/main/java/Service" + n + ".java", null, ChangedFileKind.MODIFIED)));
+        files.add(new ChangedFile("src/main/java/security/Keys.java", null, ChangedFileKind.MODIFIED));
+
+        ChangeClassification classification = ChangeClassifier.classify(
+                pullRequest("feat: move every service"), ChangedFiles.collected(files), NO_TRACKER, RULES, TestCategories.CATALOG);
+
+        assertThat(classification.needsReview()).isTrue();
+        assertThat(classification.triggers()).containsExactly(
+                new ReviewTrigger(ReviewTriggerType.SENSITIVE_PATH, "src/main/java/security/Keys.java"));
     }
 
     @Test
