@@ -20,6 +20,7 @@ import org.commonmark.parser.Parser;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,10 @@ import java.util.regex.Pattern;
  * The blocks Notion would make of a page's Markdown, in the shape its API answers with. As the
  * trial of #238 saw it do, it links names that end in a top-level domain, and {@code localhost}, to
  * {@code http://} and the name in lower case, but not {@code build.gradle}.
+ *
+ * <p>A run whose colour a request names keeps it as one somebody chose, {@code default} included, and
+ * only the app shows the difference: the API answers {@code default} for both, and code nobody chose
+ * a colour for is red (seen on a real workspace on 2026-12-31).
  */
 public final class NotionStubBlocks {
 
@@ -43,6 +48,8 @@ public final class NotionStubBlocks {
     private final AtomicInteger ids = new AtomicInteger();
     private final Map<String, Map<String, Object>> blocks = new LinkedHashMap<>();
     private final Map<String, List<Map<String, Object>>> children = new TreeMap<>();
+    // By run, not by its content: two runs may read the same.
+    private final Map<Map<String, Object>, String> chosenColours = new IdentityHashMap<>();
 
     NotionStubBlocks(String page, String markdown) {
         this.markdown = markdown;
@@ -67,6 +74,32 @@ public final class NotionStubBlocks {
             }
         }));
         return links;
+    }
+
+    /** Each code run, and each run with a chosen colour, as {@code text: the colour the app shows}. */
+    public synchronized List<String> colours() {
+        List<String> colours = new ArrayList<>();
+        blocks.values().forEach(block -> texts(block).forEach(run -> {
+            boolean code = Boolean.TRUE.equals(((Map<?, ?>) run.get("annotations")).get("code"));
+            if (code || chosenColours.containsKey(run)) {
+                colours.add(run.get("plain_text") + ": " + chosenColours.getOrDefault(run, "red of code"));
+            }
+        }));
+        return colours;
+    }
+
+    /** Gives the run with this text a colour, as somebody choosing one does. */
+    public synchronized void colour(String text, String colour) {
+        choose(blocks.values().stream().flatMap(block -> texts(block).stream())
+                .filter(run -> run.get("plain_text").equals(text)).findFirst().orElseThrow(), colour);
+    }
+
+    private void choose(Map<String, Object> run, String colour) {
+        Map<String, Object> annotations = new LinkedHashMap<>();
+        ((Map<?, ?>) run.get("annotations")).forEach((name, value) -> annotations.put((String) name, value));
+        annotations.put("color", colour);
+        run.put("annotations", annotations);
+        chosenColours.put(run, colour);
     }
 
     /** Each block as {@code type: text}, in the order they were made. */
@@ -122,13 +155,19 @@ public final class NotionStubBlocks {
         return block;
     }
 
-    private static List<Map<String, Object>> read(JsonNode texts) {
+    private List<Map<String, Object>> read(JsonNode texts) {
         List<Map<String, Object>> runs = new ArrayList<>();
-        texts.forEach(text -> runs.add(run(
-                text.path("text").path("content").asString(""),
-                text.path("text").path("link").path("url").asString(null),
-                text.path("annotations").path("bold").asBoolean(false),
-                text.path("annotations").path("code").asBoolean(false))));
+        texts.forEach(text -> {
+            Map<String, Object> run = run(
+                    text.path("text").path("content").asString(""),
+                    text.path("text").path("link").path("url").asString(null),
+                    text.path("annotations").path("bold").asBoolean(false),
+                    text.path("annotations").path("code").asBoolean(false));
+            if (text.path("annotations").has("color")) {
+                choose(run, text.path("annotations").path("color").asString());
+            }
+            runs.add(run);
+        });
         return runs;
     }
 

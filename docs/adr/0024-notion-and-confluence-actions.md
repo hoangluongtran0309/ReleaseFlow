@@ -167,6 +167,9 @@ added, in a step of its own.** The page is still written as Markdown, in one cal
   always reads, because the note can't say what is there; only a child page or a child database is
   left unread, since what is in it belongs to another page. A block is sent again as it was read,
   with its formatting and the note's own links, and without Notion's.
+- **A `default` colour is left out.** The API reads `default` for text nobody chose a colour for, but
+  keeps one that is sent as a colour somebody chose, and code then loses its red. A run's
+  `annotations.color` is therefore sent only when it is another colour.
 - **It repairs paragraphs, headings, bulleted and numbered list items, to-dos, quotes, and table
   rows.** Notion's API replaces a table row's cells as a whole, so the row is sent with all of them.
   Any other block keeps its link, an image's caption for one, and so does a block whose text isn't
@@ -201,9 +204,17 @@ stay, and the run names the capability.
 
 - A button to try again. The next correction tries again by itself.
 - Pages already in Notion are not touched. A correction of one is cleaned up like any other.
-- An e-mail address. Whether Notion links one, and how, is not known yet; a link that isn't `http://`
-  and the text is left alone.
+- An e-mail address. Notion makes it a `mailto:` link, which leads where it says, so it stays.
 
-**Tests.** They run against a stand-in that keeps a page's blocks and adds links as the trial saw
-Notion do. A real workspace is still to be checked: that the links are gone in Notion's app, that a
-block's colour and what is under it stay, and that a person's edit shows as the last editor at once.
+**A trial of the step on a real workspace, 2026-12-31**, found that:
+
+- the links are gone in Notion's app, and what is under a repaired item stays;
+- after a person's edit, the step wrote nothing;
+- a GitHub alert becomes a plain quote with `[!NOTE]` as text, not a callout, and the step repairs it;
+- an e-mail address becomes a `mailto:` link, which the step leaves alone;
+- code in a repaired block took the colour of plain text, which only the app shows. The step had sent
+  `default` back as it read it. The same block sent again without it turned red again, hence the rule
+  above.
+
+**Tests.** They run against a stand-in that keeps a page's blocks, adds links as the first trial saw
+Notion do, and tells a colour that was sent from one that wasn't.

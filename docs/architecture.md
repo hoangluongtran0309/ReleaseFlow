@@ -2175,8 +2175,9 @@ It also reads below every block it doesn't repair, such as a callout, except a `
 link is Notion's when its address is `http://` and the text itself and the note's block has no such
 link. Before each `PATCH /v1/blocks/{id}`, which sends the block's rich text as read without that
 link, it reads `GET /v1/pages/{id}`: when `last_edited_by` is not `created_by`, or the page is in the
-trash or archived, the step ends for the whole page. It takes at most 40 calls and one minute, waits
-once for a `Retry-After` that fits, and never repeats a write that may have landed.
+trash or archived, the step ends for the whole page. It leaves out a run's colour when that is
+`default`, which Notion would keep as a colour somebody chose. It takes at most 40 calls and one
+minute, waits once for a `Retry-After` that fits, and never repeats a write that may have landed.
 
 A step and a correction never write one page at once. Each leaves the other's running work out of its
 claim query, and then asks again under a row lock on the page's deliveries (the same rule action and

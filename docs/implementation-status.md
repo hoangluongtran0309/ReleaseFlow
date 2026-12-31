@@ -1047,7 +1047,8 @@ where it first appears; ADRs are linked from the slice they record.
   - a correction waiting for a step under way, for five minutes at most, and dropping one that hadn't
     started;
   - the outcome on the Automation page in both interface languages, and in the API as `linkCleanup`.
-- Tested against a stand-in. The check on a real Notion workspace is still to be done.
+- Tested against a stand-in, and tried on a real Notion workspace on 2026-12-31. The trial found that
+  code in a repaired block lost its red, so a run's colour is now sent only when it isn't `default`.
 
 ### An answer without a summary
 

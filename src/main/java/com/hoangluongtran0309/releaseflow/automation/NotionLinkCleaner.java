@@ -16,6 +16,7 @@ import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -418,7 +419,8 @@ class NotionLinkCleaner {
             return plain.toString();
         }
 
-        // The run as it was read, with its formatting and its own link, and without Notion's.
+        // The run as it was read, with its formatting and its own link, and without Notion's. Notion
+        // takes a "default" colour that is sent as one somebody chose, and code then loses its red.
         private static Object sent(JsonNode run, boolean withoutLink) {
             Map<String, Object> text = new LinkedHashMap<>();
             text.put("content", run.path("text").path("content").asString(""));
@@ -427,8 +429,12 @@ class NotionLinkCleaner {
             Map<String, Object> sent = new LinkedHashMap<>();
             sent.put("type", "text");
             sent.put("text", text);
-            if (run.path("annotations").isObject()) {
-                sent.put("annotations", run.path("annotations"));
+            if (run.path("annotations") instanceof ObjectNode read) {
+                ObjectNode annotations = read.deepCopy();
+                if ("default".equals(annotations.path("color").asString(""))) {
+                    annotations.remove("color");
+                }
+                sent.put("annotations", annotations);
             }
             return sent;
         }

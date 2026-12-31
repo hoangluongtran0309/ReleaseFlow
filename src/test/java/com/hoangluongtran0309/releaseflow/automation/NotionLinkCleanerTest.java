@@ -96,11 +96,33 @@ class NotionLinkCleanerTest {
         assertThat(bold.path("text").path("content").asString()).isEqualTo("cli.properties");
         assertThat(bold.path("text").path("link").isNull()).isTrue();
         assertThat(bold.path("annotations").path("bold").asBoolean()).isTrue();
+        assertThat(bold.path("annotations").has("color")).isFalse();
         assertThat(paragraph.toString()).contains("\"url\":\"http://readme.md\"");
         assertThat(NOTION.requests()).allSatisfy(request -> {
             assertThat(request.notionVersion()).isEqualTo("2026-03-11");
             assertThat(request.authorization()).isEqualTo("Bearer notion-integration-token");
         });
+    }
+
+    @Test
+    void codeInARepairedBlockKeepsNotionsRed() {
+        put("Set `max_rows` in cli.properties.\n\n| File | Use |\n|---|---|\n| README.md | `help` |");
+
+        assertThat(clean()).isEqualTo(LinkCleanupResult.clean(2));
+
+        assertThat(NOTION.blocks(PAGE).colours()).containsExactly("max_rows: red of code", "help: red of code");
+    }
+
+    @Test
+    void aColourSomebodyChoseInARepairedBlockStays() {
+        put("Set `max_rows` and `max_age` in cli.properties, **carefully**.");
+        NOTION.blocks(PAGE).colour("max_age", "blue");
+        NOTION.blocks(PAGE).colour("carefully", "yellow_background");
+
+        assertThat(clean()).isEqualTo(LinkCleanupResult.clean(1));
+
+        assertThat(NOTION.blocks(PAGE).colours()).containsExactly(
+                "max_rows: red of code", "max_age: blue", "carefully: yellow_background");
     }
 
     @Test
