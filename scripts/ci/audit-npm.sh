@@ -24,6 +24,15 @@ readonly ALLOWED=(
   # parent release takes domutils 4.1.
   "website GHSA-42h4-gpjh-8xhf"
   "website GHSA-67qx-9g9r-35qr"
+  # GHSA-8hjf-fpv2-qp3w, quadratic time on crafted HTML, and GHSA-fqqw-8w82-9whr, escaped template
+  # delimiters that minification decodes: every html-minifier-terser up to 8.0.0, the latest, and
+  # no release fixes them. The site gets 7.2.0 through @docusaurus/bundler 3.10.2 and 6.1.0 through
+  # html-webpack-plugin 5.6.8. It runs only while the site builds, on the site's own reviewed pages,
+  # so nobody else's HTML can slow it down, and no template engine reads the pages it writes: GitHub
+  # Pages serves them as they are. It never reaches the JAR or the image; remove both entries when a
+  # release of html-minifier-terser fixes them and both parents take it, or an override to it works.
+  "website GHSA-8hjf-fpv2-qp3w"
+  "website GHSA-fqqw-8w82-9whr"
 )
 
 [ "$#" -eq 1 ] || { echo "usage: $0 <package directory>, such as . or website" >&2; exit 2; }
