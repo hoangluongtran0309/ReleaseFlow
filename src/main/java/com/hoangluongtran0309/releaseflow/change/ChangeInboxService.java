@@ -52,6 +52,15 @@ public class ChangeInboxService {
                 .toList()));
     }
 
+    /** One change of the Project; another tenant's Project or change is reported as not found. */
+    @Transactional(readOnly = true)
+    ChangeView get(UUID organizationId, UUID projectId, UUID changeId) {
+        projectService.get(organizationId, projectId);
+        return changeRepository.findByIdAndOrganizationIdAndProjectId(changeId, organizationId, projectId)
+                .map(ChangeView::from)
+                .orElseThrow(ChangeNotFoundException::new);
+    }
+
     /** What the workspace overview says about this Project, read as counts, not as rows. */
     @Transactional(readOnly = true)
     public ChangeCounts counts(UUID organizationId, UUID projectId) {

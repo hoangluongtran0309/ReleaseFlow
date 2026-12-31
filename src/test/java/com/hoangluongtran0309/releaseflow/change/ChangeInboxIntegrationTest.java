@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -213,6 +214,103 @@ class ChangeInboxIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("For End user")))
                 .andExpect(content().string(not(containsString("For end_user"))));
+    }
+
+    // #242: the Inbox shows every change of the Project, so at most a hundred files of each.
+    @Test
+    void aLongFileListIsCutAtAHundredAndLinksToEveryFile() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session(), "Checkout");
+        UUID longList = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1, "feat: move services", "FEATURE", false, false, null);
+        UUID hundred = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 2, "feat: move some", "FEATURE", false, false, null);
+        files(longList, 999);
+        files(hundred, 100);
+
+        String card = files(inbox(owner, projectId, "en"), longList);
+        assertThat(card).contains("Changed files (999)").contains("src/Service099.java").doesNotContain("src/Service100.java")
+                .contains("href=\"/projects/" + projectId + "/changes/" + longList + "/files\">See all 999 files</a>");
+        assertThat(card.split("src/Service", -1)).hasSize(101);
+        assertThat(card.indexOf("Showing 100 of 999 files.")).isNotNegative().isLessThan(card.indexOf("src/Service000.java"));
+        assertThat(files(inbox(owner, projectId, "en"), hundred)).contains("Changed files (100)").contains("src/Service099.java")
+                .doesNotContain("files-cut").doesNotContain("See all");
+        assertThat(files(inbox(owner, projectId, "vi"), longList))
+                .contains("Đang hiển thị 100 trong số 999 tệp.").contains("Xem tất cả 999 tệp");
+
+        // The API's list is whole, as before.
+        mockMvc.perform(get("/api/projects/{projectId}/changes", projectId).session(owner.session()))
+                .andExpect(jsonPath("$[?(@.id=='" + longList + "')].changedFiles.length()").value(999));
+    }
+
+    @Test
+    void theFilesPageListsEveryFileOrSaysWhyNot() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session(), "Checkout");
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 7, "feat: move <b>services</b>", "FEATURE", false, false, null);
+        files(change, 999);
+
+        String page = filesPage(owner, projectId, change, "en");
+        assertThat(page).contains("Changed files (999)").contains("src/Service000.java").contains("src/Service998.java")
+                .contains("#7").contains("feat: move &lt;b&gt;services&lt;/b&gt;").doesNotContain("files-cut")
+                .contains("href=\"/changes?project=" + projectId + "#change-" + change + "\"")
+                .contains("Back to this change in the Change Inbox")
+                .containsPattern("class=\"app-nav-link is-active\"[^>]*aria-current=\"page\"[^\\n]*Change Inbox");
+        assertThat(page.split("src/Service", -1)).hasSize(1000);
+        assertThat(filesPage(owner, projectId, change, "vi")).contains("Tệp đã thay đổi (999)")
+                .contains("Quay lại thay đổi này trong Hộp thay đổi");
+
+        jdbcTemplate.update("UPDATE changes SET changed_files = ?::jsonb WHERE id = ?",
+                "[{\"path\":\"new/<img src=x>.java\",\"previousPath\":\"old/a.java\",\"kind\":\"RENAMED\"}]", change);
+        assertThat(filesPage(owner, projectId, change, "en")).contains("Renamed").contains("old/a.java</span> →")
+                .contains("new/&lt;img src=x&gt;.java").doesNotContain("<img src=x>");
+        jdbcTemplate.update("UPDATE changes SET changed_files = '[]'::jsonb WHERE id = ?", change);
+        assertThat(filesPage(owner, projectId, change, "en")).contains("No changed files were reported.");
+        jdbcTemplate.update("UPDATE changes SET changed_file_status = 'UNAVAILABLE', changed_files = NULL WHERE id = ?", change);
+        assertThat(filesPage(owner, projectId, change, "en")).contains("The changed files could not be listed.").doesNotContain("Changed files (");
+        jdbcTemplate.update("UPDATE changes SET changed_file_status = 'NOT_SUPPORTED' WHERE id = ?", change);
+        assertThat(filesPage(owner, projectId, change, "vi")).contains("Nguồn này không báo các tệp đã thay đổi.");
+    }
+
+    @Test
+    void theFilesPageOfAnotherTenantOrProjectIsNotFound() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        Owner other = registerAndLogin("other@example.com");
+        UUID projectId = createProject(owner.session(), "Checkout");
+        UUID second = createProject(owner.session(), "Billing");
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 7, "feat: secret work", "FEATURE", false, false, null);
+
+        for (var request : List.of(
+                get("/projects/{p}/changes/{c}/files", projectId, change).session(other.session()),
+                get("/projects/{p}/changes/{c}/files", second, change).session(owner.session()),
+                get("/projects/{p}/changes/{c}/files", projectId, UUID.randomUUID()).session(owner.session()))) {
+            mockMvc.perform(request.accept(MediaType.TEXT_HTML)).andExpect(status().isNotFound())
+                    .andExpect(content().string(not(containsString("secret work"))));
+        }
+        mockMvc.perform(get("/projects/{p}/changes/{c}/files", projectId, change).accept(MediaType.TEXT_HTML))
+                .andExpect(status().isFound());
+    }
+
+    private void files(UUID change, int count) {
+        jdbcTemplate.update("""
+                UPDATE changes SET changed_files = (SELECT jsonb_agg(jsonb_build_object(
+                    'path', 'src/Service' || lpad(n::text, 3, '0') || '.java', 'kind', 'MODIFIED') ORDER BY n)
+                  FROM generate_series(0, ? - 1) n) WHERE id = ?""", count, change);
+    }
+
+    private String inbox(Owner owner, UUID projectId, String lang) throws Exception {
+        return mockMvc.perform(get("/changes").session(owner.session()).param("project", projectId.toString()).param("lang", lang))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    // Without the <wbr> a path may break at, so a path reads as one string.
+    private static String files(String inbox, UUID change) {
+        int start = inbox.indexOf("id=\"files-" + change + "\"");
+        assertThat(start).isNotNegative();
+        return inbox.substring(start, inbox.indexOf("</details>", start)).replace("<wbr>", "");
+    }
+
+    private String filesPage(Owner owner, UUID projectId, UUID change, String lang) throws Exception {
+        return mockMvc.perform(get("/projects/{p}/changes/{c}/files", projectId, change).session(owner.session()).param("lang", lang))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString().replace("<wbr>", "");
     }
 
     @Test

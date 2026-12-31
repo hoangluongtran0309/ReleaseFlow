@@ -35,6 +35,13 @@ section into the version's entry, and the GitHub release is written from it.
   supported setup that worked stops working after the upgrade until someone acts, even if
   setting one documented option fixes it. Classification requests don't change
   ([#246](https://github.com/hoangluongtran0309/ReleaseFlow/issues/246)).
+- The Change Inbox lists at most 100 changed files of a change, says how many there are, and links to
+  a new page with every one. The API still returns the whole list
+  ([#242](https://github.com/hoangluongtran0309/ReleaseFlow/issues/242)).
+- On a release's Review tab, **Narratives** counts the narratives with words in them, as in
+  "Narratives (4 of 6)". The changed files, and now the change's description, stand beside the
+  narratives, and on a wide screen they stay in view and scroll on their own
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
 
 ## [1.5.1] - 2026-12-25
 

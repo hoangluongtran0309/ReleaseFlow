@@ -403,13 +403,17 @@
                        th:text="${change.linkedContextStatus.name() == 'PARTIAL'}
                                 ? #{ui.changes.linkedPartial}
                                 : #{ui.changes.linkedUnavailable}">Not every issue this change mentions could be read from its tracker.</p>
-                    <details class="mt-3 text-sm" th:unless="${#lists.isEmpty(change.changedFiles)}">
+                    <!--/* This page lists every change of the Project, so it shows at most a hundred of
+                           each one's files (#242); the page of the change's files lists them all. */-->
+                    <details class="mt-3 text-sm" th:unless="${#lists.isEmpty(change.changedFiles)}"
+                             th:id="|files-${change.id}|" th:with="fileCount=${#lists.size(change.changedFiles)}">
                         <summary class="cursor-pointer font-medium text-slate-600"
-                                 th:text="#{ui.changes.changedFiles(${#lists.size(change.changedFiles)})}">Changed files (3)</summary>
-                        <ul class="mt-2 space-y-1 font-mono text-xs text-slate-700">
-                            <li th:each="file : ${change.changedFiles}">
-                                <span class="badge badge-ghost badge-xs mr-1" th:text="#{${file.kind().labelKey}}">Modified</span>
-                                <span th:if="${file.previousPath() != null}" th:text="|${file.previousPath()} → |">old/path → </span><span th:text="${file.path()}">src/main/App.java</span>
+                                 th:text="#{ui.changes.changedFiles(${fileCount})}">Changed files (3)</summary>
+                        <th:block th:if="${fileCount > 100}"><th:block th:replace="~{fragments/changed-files :: cut(100, ${fileCount},
+                                      @{/projects/{p}/changes/{c}/files(p=${selectedProjectId},c=${change.id})})}"></th:block></th:block>
+                        <ul class="mt-2 space-y-1 break-words font-mono text-xs text-slate-700">
+                            <li th:each="file, fileStat : ${change.changedFiles}" th:if="${fileStat.index < 100}">
+                                <th:block th:replace="~{fragments/changed-files :: file(${file})}"></th:block>
                             </li>
                         </ul>
                     </details>

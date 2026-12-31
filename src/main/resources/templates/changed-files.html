@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout/main}">
+<head>
+    <title th:text="#{ui.changes.files}">Changed files</title>
+</head>
+<body>
+<p layout:fragment="page-title" th:text="#{ui.changes.files}">Changed files</p>
+<!--/* Every file of one change, as its source reported them (#242). */-->
+<div layout:fragment="content"
+     th:with="fileCount=${change.changedFiles == null ? 0 : #lists.size(change.changedFiles)},
+              status=${change.changedFileStatus == null} ? 'COLLECTED' : ${change.changedFileStatus.name()}">
+    <header class="page-header">
+        <div class="min-w-0">
+            <p class="page-eyebrow" th:text="${project.name}">Checkout</p>
+            <h1 class="page-heading" th:text="${status == 'COLLECTED' and !change.processing()} ? #{ui.changes.changedFiles(${fileCount})} : #{ui.changes.files}">Changed files (999)</h1>
+            <p class="page-subtitle [overflow-wrap:anywhere]">
+                <a class="link" th:href="${change.url}" target="_blank" rel="noopener noreferrer"><span
+                        th:text="${change.reference()}">#74</span> <span th:text="${change.title}">feat: add a limit</span></a>
+            </p>
+            <p class="mt-2 text-sm"><a class="link" th:href="@{/changes(project=${project.id})} + '#change-' + ${change.id}"
+               th:text="#{ui.changes.backToChange}">Back to this change in the Change Inbox</a></p>
+        </div>
+    </header>
+
+    <section class="surface-card p-6 text-sm" id="changed-files" th:aria-label="#{ui.changes.files}" aria-label="Changed files">
+        <p class="text-slate-600" th:if="${change.processing()}" th:text="#{ui.changes.processingCopy}">Checking which files this change touched.</p>
+        <th:block th:unless="${change.processing()}">
+            <th:block th:replace="~{fragments/changed-files :: none(${status}, ${fileCount})}"></th:block>
+            <ul class="space-y-1 break-words font-mono text-xs text-slate-700" th:if="${fileCount > 0}">
+                <li th:each="file : ${change.changedFiles}">
+                    <th:block th:replace="~{fragments/changed-files :: file(${file})}"></th:block>
+                </li>
+            </ul>
+        </th:block>
+    </section>
+</div>
+</body>
+</html>

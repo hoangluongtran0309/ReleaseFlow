@@ -1240,7 +1240,14 @@ The Review tab shows each change's narratives beside its evidence (#111, part a)
 `ChangeView` the page already holds: `ReleaseView.narrativeRows` gives one
 `ReleaseNarrativeRow` per active audience, with the relevance and inclusion that
 `ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query and
-no API field, and every value is escaped text.
+no API field, and every value is escaped text. `DescriptionExcerpt` cuts the description at 4,000
+characters. From 1024 px the evidence is a sticky region no taller than the space below the page
+header, which scrolls on its own and has a tab stop and a name.
+
+A page that lists many changes shows at most a hundred files of each: the Change Inbox, and the
+panel after its first ten. `GET /projects/{projectId}/changes/{changeId}/files` is the page of all
+of them, at most the 999 a source hands over (#242). The three share `fragments/changed-files`.
+The rules, the AI, and the API read the stored list, never a page's.
 
 Confirming unchanged values keeps the classification source (`RULES` or `AI`).
 Changing any value sets it to `HUMAN`. A reviewer may clear a breaking or security

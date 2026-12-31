@@ -153,6 +153,19 @@ public class ChangeInboxPageController {
         return renderInbox(principal, selected, category, status, context, release, model, response);
     }
 
+    /** Every file of one change: the Inbox and a release list at most a hundred of them (#242). */
+    @GetMapping("/projects/{projectId}/changes/{changeId}/files")
+    String changedFiles(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID changeId,
+            Model model
+    ) {
+        model.addAttribute("change", inboxService.get(principal.organizationId(), projectId, changeId));
+        model.addAttribute("project", projectService.get(principal.organizationId(), projectId));
+        return "changed-files";
+    }
+
     // Both card actions carry the inbox filters as returnCategory/returnStatus so the
     // reviewer lands back on the same card afterwards.
     @PostMapping("/projects/{projectId}/changes/{changeId}/review")

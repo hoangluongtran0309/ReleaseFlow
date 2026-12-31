@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* A change's files, as the Change Inbox, the Narratives panel, and the page of one change's files
+       show them (#242). A page that lists many changes shows at most a hundred of each. */-->
+
+<!--/* Before the first path of a list that is cut: how many of how many, and where they all are. */-->
+<p th:fragment="cut(listed, total, filesHref)" class="files-cut mt-1 font-medium text-slate-700">
+    <span th:text="#{ui.changes.filesCut(${listed},${total})}">Showing 100 of 999 files.</span>
+    <a class="link" th:href="${filesHref}" th:text="#{ui.changes.seeAllFiles(${total})}">See all 999 files</a>
+</p>
+
+<!--/* Why there is no list. */-->
+<th:block th:fragment="none(status, count)">
+    <p class="mt-1 text-slate-600" th:if="${status == 'UNAVAILABLE'}" th:text="#{ui.changes.filesUnavailable}">The changed files could not be listed.</p>
+    <p class="mt-1 text-slate-600" th:if="${status == 'NOT_SUPPORTED'}" th:text="#{ui.changes.filesNotSupported}">This source does not report changed files.</p>
+    <p class="mt-1 text-slate-600" th:if="${status == 'COLLECTED' and count == 0}" th:text="#{ui.changes.noFiles}">No changed files were reported.</p>
+</th:block>
+
+<!--/* One changed file. A path may break after any "/", and inside a name only when that name is
+       longer than the line (break-words). The path is escaped first; only the <wbr> added after
+       each "/" is markup. */-->
+<th:block th:fragment="file(file)">
+    <span class="badge badge-ghost badge-xs mr-1" th:text="#{${file.kind().labelKey}}">Modified</span>
+    <th:block th:if="${file.previousPath() != null}"><span th:utext="${#strings.replace(#strings.escapeXml(file.previousPath()), '/', '/&lt;wbr&gt;')}">old/path</span> → </th:block><span th:utext="${#strings.replace(#strings.escapeXml(file.path()), '/', '/&lt;wbr&gt;')}">src/main/App.java</span>
+</th:block>
+</body>
+</html>

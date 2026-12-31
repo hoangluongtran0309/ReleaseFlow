@@ -621,18 +621,21 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
    giữ: dưới mỗi thay đổi, **Các lần review (n)** liệt kê mọi lần review của nó, mới nhất trước, từ
    Hộp thay đổi, từ các quyết định của một release kèm phiên bản của release đó, và từ việc gộp,
    giống như trong Hộp thay đổi (xem [Review của con người](changes.md#human-review)). Từ chối, đưa
-   release về nháp hay huỷ bỏ release đều để nguyên danh sách đó. **Narrative (n)**, dưới mỗi thay
-   đổi khi release đang review hoặc đã duyệt, đặt narrative của mọi audience đang dùng cạnh nhau,
-   bên cạnh bằng chứng của thay đổi: điều gì đã thay đổi, giới hạn và bước chuyển đổi của nó, và
-   các tệp đã thay đổi: tiêu đề đếm đủ mọi tệp, mười tệp đầu được liệt kê và tối đa chín mươi tệp
-   nữa trong **Xem thêm n tệp**, còn danh sách dài hơn nói trước rằng nó bị cắt và Hộp thay đổi
-   liệt kê đủ. Khi không có danh sách, nó nói nguồn không báo các tệp đã thay đổi hay không liệt
-   kê được chúng, và một liên kết mở mô tả, issue liên kết và lý do cần review của thay đổi trong
-   Hộp thay đổi. Dòng của mỗi audience nói note của audience đó sẽ làm gì: mức liên quan mà note
+   release về nháp hay huỷ bỏ release đều để nguyên danh sách đó. **Narrative (n/m)**, dưới mỗi thay
+   đổi khi release đang review hoặc đã duyệt, đặt narrative của mọi audience đang dùng bên cạnh
+   bằng chứng của thay đổi. Nó đếm các narrative có nội dung, trên tổng số audience đang dùng, nên
+   "Không liên quan" mà không có chữ nào thì không được đếm. Bằng chứng gồm điều gì đã thay đổi,
+   giới hạn và bước chuyển đổi của nó, các tệp đã thay đổi, và mô tả, được gập lại và cắt sau 4.000
+   ký tự. Tiêu đề của danh sách đếm đủ mọi tệp, mười tệp đầu được liệt kê và tối đa chín mươi tệp
+   nữa trong **Xem thêm n tệp**, còn danh sách dài hơn nói trước rằng nó bị cắt và có liên kết tới
+   [mọi tệp](changes.md#change-inbox). Khi không có danh sách, nó nói nguồn không báo các tệp đã
+   thay đổi hay không liệt kê được chúng, và một liên kết mở issue liên kết và lý do cần review của
+   thay đổi trong Hộp thay đổi. Trên màn hình rộng, bằng chứng luôn nằm trong tầm nhìn bên cạnh các
+   narrative và cuộn riêng, kể cả bằng bàn phím. Dòng của mỗi audience nói note của audience đó sẽ làm gì: mức liên quan mà note
    dùng cho thay đổi, câu đã bỏ khỏi narrative, "Không có trong note của audience này" với một
    thay đổi không dành cho audience đó, hoặc, khi không có narrative, rằng note hiển thị thay đổi
    với tóm tắt trung lập, hoặc dùng tiêu đề của thay đổi. Nếu một ý chỉ có trong một narrative,
-   hoặc không tệp đã thay đổi nào cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: nó
+   hoặc cả mô tả lẫn tệp đã thay đổi đều không cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: nó
    không đánh dấu, không quyết định và không chặn gì. Thay đổi Unknown bắt buộc
    phải sửa. **Duyệt release** dùng được khi mọi thay đổi đã có quyết định. Một thay đổi mà tiêu
    đề, sau khi bỏ tiền tố Conventional Commit và key issue, còn dưới ba từ (`fix`, `update deps`)

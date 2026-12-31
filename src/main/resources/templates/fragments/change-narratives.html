@@ -2,23 +2,25 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/* #111, part (a): every active audience's narrative of a change, beside the change's evidence,
-       so a claim only one narrative makes, or that no changed file supports, stands out. Review
-       evidence only: it decides, flags, and blocks nothing, and reads only what the page holds.
-       Every value is plain, escaped text, as in the Change Inbox. The heading counts every file;
-       the first ten are listed, then up to a hundred in a section that opens in place. A longer
-       list says, before any path, that it is cut and that the Change Inbox lists every file. */-->
-<details th:fragment="panel(change, rows, inboxHref)" class="mt-3" th:id="|narratives-${change.id}|">
+       so a claim only one narrative makes, or that nothing in the evidence supports, stands out.
+       Review evidence only: it decides, flags, and blocks nothing, and reads only what the page
+       holds. Every value is plain, escaped text, as in the Change Inbox. The label counts the
+       narratives with words in them. */-->
+<details th:fragment="panel(change, rows, description, inboxHref, filesHref)" class="mt-3" th:id="|narratives-${change.id}|">
     <summary class="cursor-pointer text-sm font-semibold text-indigo-700"
-             th:text="#{ui.release.narratives(${#lists.size(rows)})}">Narratives (6)</summary>
-    <p class="mt-2 text-xs text-slate-600" th:text="#{ui.release.narrativesPurpose}">A claim that only one narrative makes, or that no changed file supports, deserves a second look.</p>
-    <!--/* One order at every size, in the markup and on the screen: the summary, the audiences, then
-           the files, which take the panel's whole width so a path keeps its line. */-->
+             th:text="#{ui.release.narratives(${#lists.size(rows.?[written()])},${#lists.size(rows)})}">Narratives (4 of 6)</summary>
+    <p class="mt-2 text-xs text-slate-600" th:text="#{ui.release.narrativesPurpose}">A claim that only one narrative makes, or that neither the description nor a changed file supports, deserves a second look.</p>
+    <!--/* One order at every size, in the markup and on the screen: the evidence, then the audiences.
+           Beside the narratives (from 1024px) the evidence stays in view and is never taller than
+           the space below the sticky page header: it scrolls on its own, so its last file can be
+           read next to any narrative. That needs a tab stop and a name of its own. */-->
     <div class="mt-3 grid gap-4 lg:grid-cols-2"
          th:with="summary=${change.neutralSummary},files=${change.changedFiles},
                   fileCount=${change.changedFiles == null ? 0 : #lists.size(change.changedFiles)},
                   listed=${fileCount > 100 ? 100 : fileCount},
                   status=${change.changedFileStatus == null} ? 'COLLECTED' : ${change.changedFileStatus.name()}">
-        <div class="subtle-panel min-w-0 p-3 text-sm [overflow-wrap:anywhere]" th:id="|narratives-${change.id}-evidence|">
+        <div class="evidence-column subtle-panel min-w-0 p-3 text-sm [overflow-wrap:anywhere]" th:id="|narratives-${change.id}-evidence|"
+             role="region" tabindex="0" th:aria-label="#{ui.release.narrativesEvidenceFor(${change.reference()})}" aria-label="Evidence for #74">
             <p class="font-semibold" th:text="#{ui.release.narrativesEvidence}">Evidence</p>
             <dl class="mt-2 grid gap-2" th:if="${summary != null}">
                 <div><dt class="font-medium" th:text="#{ui.release.whatChanged}">What changed</dt>
@@ -29,8 +31,36 @@
                     <dt class="font-medium" th:text="#{ui.changes.migrationOfKind(#{|ui.enum.migrationKind.${summary.migrationKind.name()}|})}">Migration (required)</dt>
                     <dd class="whitespace-pre-line" th:lang="${change.contentLanguage}" th:text="${summary.migrationStep}">Rename EXPORT_DIR to EXPORT_PATH.</dd></div>
             </dl>
-            <p class="mt-2 text-xs"><a class="link link-hover text-indigo-700" th:href="${inboxHref}"
-               th:text="#{ui.release.narrativesInbox}">Description, linked issues, and review reasons in the Change Inbox</a></p>
+            <!--/* The heading counts every file; the first ten are listed, then up to a hundred in a
+                   section that opens in place. */-->
+            <div class="mt-3" th:id="|narratives-${change.id}-files|">
+                <p class="font-medium" th:text="${status == 'COLLECTED'} ? #{ui.changes.changedFiles(${fileCount})} : #{ui.changes.files}">Changed files (24)</p>
+                <th:block th:replace="~{fragments/changed-files :: none(${status}, ${fileCount})}"></th:block>
+                <th:block th:if="${fileCount > listed}"><th:block th:replace="~{fragments/changed-files :: cut(${listed}, ${fileCount}, ${filesHref})}"></th:block></th:block>
+                <ul class="mt-2 space-y-1 break-words font-mono text-xs" th:if="${fileCount > 0}">
+                    <li th:each="file, fileStat : ${files}" th:if="${fileStat.index < 10}">
+                        <th:block th:replace="~{fragments/changed-files :: file(${file})}"></th:block>
+                    </li>
+                </ul>
+                <details class="mt-1" th:if="${fileCount > 10}" th:id="|narratives-${change.id}-more-files|">
+                    <summary class="cursor-pointer text-xs font-semibold text-indigo-700"
+                             th:text="#{ui.release.narrativesMoreFiles(${listed - 10})}">Show 14 more</summary>
+                    <ul class="mt-1 space-y-1 break-words font-mono text-xs">
+                        <li th:each="file, fileStat : ${files}" th:if="${fileStat.index >= 10 and fileStat.index < listed}">
+                            <th:block th:replace="~{fragments/changed-files :: file(${file})}"></th:block>
+                        </li>
+                    </ul>
+                </details>
+            </div>
+            <p class="mt-3 text-slate-600" th:if="${description == null}" th:text="#{ui.release.narrativesNoDescription}">This change has no description.</p>
+            <details class="mt-3" th:if="${description != null}" th:id="|narratives-${change.id}-description|">
+                <summary class="cursor-pointer font-medium text-indigo-700" th:text="#{ui.changes.description}">Description</summary>
+                <p class="mt-1 text-xs font-medium text-slate-700" th:if="${description.cut()}"
+                   th:text="#{ui.release.narrativesDescriptionCut(${description.limit()})}">Showing the first 4,000 characters; the Change Inbox has the whole description.</p>
+                <p class="mt-1 whitespace-pre-line" th:text="${description.text()}">Adds ?limit=N to the backups endpoint.</p>
+            </details>
+            <p class="mt-3 text-xs"><a class="link link-hover text-indigo-700" th:href="${inboxHref}"
+               th:text="#{ui.release.narrativesInbox}">Linked issues and review reasons in the Change Inbox</a></p>
         </div>
         <div class="min-w-0 text-sm [overflow-wrap:anywhere]" th:id="|narratives-${change.id}-audiences|">
             <p class="font-semibold" th:text="#{ui.release.narrativesByAudience}">What each audience reads</p>
@@ -57,37 +87,7 @@
             <p class="mt-1 text-xs text-slate-600" th:if="${change.summaryEditorName != null}"
                th:text="#{ui.changes.writtenBy(${change.summaryEditorName})}">Written by Mai Tran</p>
         </div>
-        <div class="subtle-panel min-w-0 p-3 text-sm lg:col-span-2" th:id="|narratives-${change.id}-files|">
-            <p class="font-semibold" th:text="${status == 'COLLECTED'} ? #{ui.changes.changedFiles(${fileCount})} : #{ui.release.narrativesFiles}">Changed files (24)</p>
-            <p class="mt-1 text-slate-600" th:if="${status == 'UNAVAILABLE'}" th:text="#{ui.release.narrativesFilesUnavailable}">The changed files could not be listed.</p>
-            <p class="mt-1 text-slate-600" th:if="${status == 'NOT_SUPPORTED'}" th:text="#{ui.release.narrativesFilesNotSupported}">This source does not report changed files.</p>
-            <p class="mt-1 text-slate-600" th:if="${status == 'COLLECTED' and fileCount == 0}" th:text="#{ui.release.narrativesNoFiles}">No changed files were reported.</p>
-            <p class="narrative-files-cut mt-1 font-medium text-slate-700" th:if="${fileCount > listed}"
-               th:text="#{ui.release.narrativesFilesCut(${listed},${fileCount})}">Showing 100 of 999 files; the Change Inbox lists them all.</p>
-            <ul class="mt-2 space-y-1 break-words font-mono text-xs" th:if="${fileCount > 0}">
-                <li th:each="file, fileStat : ${files}" th:if="${fileStat.index < 10}">
-                    <th:block th:replace="~{fragments/change-narratives :: file(${file})}"></th:block>
-                </li>
-            </ul>
-            <details class="mt-1" th:if="${fileCount > 10}" th:id="|narratives-${change.id}-more-files|">
-                <summary class="cursor-pointer text-xs font-semibold text-indigo-700"
-                         th:text="#{ui.release.narrativesMoreFiles(${listed - 10})}">Show 14 more</summary>
-                <ul class="mt-1 space-y-1 break-words font-mono text-xs">
-                    <li th:each="file, fileStat : ${files}" th:if="${fileStat.index >= 10 and fileStat.index < listed}">
-                        <th:block th:replace="~{fragments/change-narratives :: file(${file})}"></th:block>
-                    </li>
-                </ul>
-            </details>
-        </div>
     </div>
 </details>
-
-<!--/* One changed file. A path may break after any "/", and inside a name only when that name is
-       longer than the line (break-words). The path is escaped first; only the <wbr> added after
-       each "/" is markup. */-->
-<th:block th:fragment="file(file)">
-    <span class="badge badge-ghost badge-xs mr-1" th:text="#{${file.kind().labelKey}}">Modified</span>
-    <th:block th:if="${file.previousPath() != null}"><span th:utext="${#strings.replace(#strings.escapeXml(file.previousPath()), '/', '/&lt;wbr&gt;')}">old/path</span> → </th:block><span th:utext="${#strings.replace(#strings.escapeXml(file.path()), '/', '/&lt;wbr&gt;')}">src/main/App.java</span>
-</th:block>
 </body>
 </html>
