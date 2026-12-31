@@ -107,7 +107,7 @@ class NotionActionExecutor implements RuleActionExecutor {
         if (command.correction() != null) {
             return correct(command);
         }
-        String content = note(command);
+        String content = sent(command);
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_CONTENT_BYTES) {
             return ActionResult.failed(CONTENT_TOO_LARGE);
         }
@@ -118,6 +118,8 @@ class NotionActionExecutor implements RuleActionExecutor {
                 "markdown", content,
                 "markdown_version", MARKDOWN_VERSION
         );
+        // Read before the call, so nothing after it can cast doubt on a page Notion created.
+        boolean mayGainLinks = NotionLinks.of(content).anyName();
         try {
             ResponseEntity<String> created = restClient.post()
                     .uri("/v1/pages")
@@ -127,7 +129,8 @@ class NotionActionExecutor implements RuleActionExecutor {
                     .retrieve()
                     .toEntity(String.class);
             if (created.getStatusCode().is2xxSuccessful()) {
-                return ActionResult.succeeded(pageUrl(created.getBody()));
+                return ActionResult.succeeded(pageUrl(created.getBody()))
+                        .cleaningLinks(mayGainLinks);
             }
             // A redirect is not followed, so no page was written wherever it pointed.
             log.warn("Notion answered HTTP {} for the note of release {}.",
@@ -170,8 +173,7 @@ class NotionActionExecutor implements RuleActionExecutor {
             return ActionResult.failed(ActionResult.CORRECTION_TARGET_UNKNOWN);
         }
         String pageId = found.get();
-        String content = escapeLine(CorrectionLine.of(command.language(), correction.correctedAt(),
-                correction.reason())) + "\n\n" + note(command);
+        String content = sent(command);
         Map<String, Object> body = Map.of(
                 "type", "replace_content",
                 "replace_content", Map.of("new_str", content),
@@ -180,6 +182,7 @@ class NotionActionExecutor implements RuleActionExecutor {
         if (tooLarge(body) || blocks(content) > MAX_BLOCKS) {
             return ActionResult.failed(CONTENT_TOO_LARGE);
         }
+        boolean mayGainLinks = NotionLinks.of(content).anyName();
         final Page page;
         try {
             ResponseEntity<String> read = restClient.get()
@@ -220,7 +223,8 @@ class NotionActionExecutor implements RuleActionExecutor {
                     .toEntity(String.class);
             if (replaced.getStatusCode().is2xxSuccessful()) {
                 logWarnings(replaced.getBody(), pageId, command);
-                return ActionResult.succeeded(correction.correctedExternalReference());
+                return ActionResult.succeeded(correction.correctedExternalReference())
+                        .cleaningLinks(mayGainLinks);
             }
             // A redirect is not followed, so nothing was written wherever it pointed.
             log.warn("Notion answered HTTP {} replacing page {} for release {}.",
@@ -267,9 +271,18 @@ class NotionActionExecutor implements RuleActionExecutor {
         }
     }
 
-    // The note as both writes send it: without the heading the page's title repeats, in v2's syntax.
-    private static String note(ActionCommand command) {
-        return NotionMarkdown.of(ReleaseNoteHeading.removedFrom(command.noteContent(), command.releaseVersion()));
+    /**
+     * The Markdown a delivery or a correction writes: the note without the heading the page's title
+     * repeats, in v2's syntax, under the correction line when it corrects one. The step that
+     * removes Notion's links reads the page against it.
+     */
+    static String sent(ActionCommand command) {
+        String note = NotionMarkdown.of(
+                ReleaseNoteHeading.removedFrom(command.noteContent(), command.releaseVersion()));
+        ActionCommand.Correction correction = command.correction();
+        return correction == null ? note
+                : escapeLine(CorrectionLine.of(command.language(), correction.correctedAt(), correction.reason()))
+                        + "\n\n" + note;
     }
 
     // v2 can save a replacement and still say what it changed or ignored. Only the codes are

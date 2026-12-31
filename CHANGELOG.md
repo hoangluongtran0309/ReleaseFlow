@@ -17,7 +17,7 @@ section into the version's entry, and the GitHub release is written from it.
 - `V48` replaces the template of a preset audience, in each language, where it is still exactly the
   one shipped from 1.1.0 to 1.5.1. It can't tell a template you never opened from one you kept on
   purpose: copy any you want to keep, and write it back after the upgrade. Edited, custom, and 1.0.x
-  templates stay as they are, and may still leave a step out. Read
+  templates stay as they are, and may still leave a step out. `V49` only adds empty columns. Read
   [Upgrading to 1.6.0](docs/operations.md#upgrading-to-160).
 
 ### Changed
@@ -45,6 +45,12 @@ section into the version's entry, and the GitHub release is written from it.
 
 ### Fixed
 
+- A Notion page no longer keeps the links Notion adds to names such as `README.md`,
+  `cli.properties`, or `localhost`, which led to sites anybody may own. ReleaseFlow removes them after
+  each delivery and correction, and the run says how many, or why some stay. This needs the
+  integration's **Read content** and **Update content** capabilities; without them the page is
+  delivered as before, and the links stay
+  ([#238](https://github.com/hoangluongtran0309/ReleaseFlow/issues/238)).
 - A translated note keeps the letter case of a name with a dot, such as `cli.properties`, which
   DeepL could write as `CLI.properties`. A translation made before the upgrade is corrected the
   next time its texts are approved, and nothing sent to DeepL changes. Approving again now also

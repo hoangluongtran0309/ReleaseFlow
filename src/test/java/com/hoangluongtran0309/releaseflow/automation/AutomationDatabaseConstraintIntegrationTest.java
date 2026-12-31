@@ -184,6 +184,52 @@ class AutomationDatabaseConstraintIntegrationTest extends PostgreSqlIntegrationT
     }
 
     @Test
+    void keepsALinkStepBesideASuccessfulNotionDeliveryAndConsistent() {
+        UUID organization = insertOrganization();
+        UUID project = insertProject(organization);
+        UUID release = insertRelease(organization, project);
+        UUID rule = insertRule(organization, "Announce");
+        UUID audience = insertAudience(organization);
+        UUID action = insertAction(rule, organization, 0, audience, "{}");
+        UUID run = insertRun(organization, project, release, rule, "RELEASE_PUBLISHED", null);
+        UUID actionRun = insertActionRun(run, organization, action, audience, 0);
+
+        // Only a Notion delivery that succeeded has one.
+        refuses(actionRun, "link_cleanup_status = 'PENDING'");
+        jdbcTemplate.update("UPDATE automation_action_runs SET status = 'SUCCEEDED', completed_at = now() WHERE id = ?",
+                actionRun);
+        refuses(actionRun, "link_cleanup_status = 'PENDING'");
+        jdbcTemplate.update("UPDATE automation_action_runs SET action_type = 'NOTION' WHERE id = ?", actionRun);
+        refuses(actionRun, "link_cleanup_removed = 1");
+        refuses(actionRun, "link_cleanup_status = 'TELEPATHY'");
+
+        accepts(actionRun, "link_cleanup_status = 'PENDING'");
+        refuses(actionRun, "link_cleanup_status = 'RUNNING'");
+        accepts(actionRun, "link_cleanup_status = 'RUNNING', link_cleanup_claimed_at = now()");
+        // What is left always has a reason, and nothing left has none.
+        refuses(actionRun, "link_cleanup_status = 'CLEAN', link_cleanup_completed_at = now()");
+        refuses(actionRun, "link_cleanup_status = 'LINKS_REMAIN', link_cleanup_completed_at = now()");
+        refuses(actionRun, "link_cleanup_status = 'LINKS_REMAIN', link_cleanup_completed_at = now(), "
+                + "link_cleanup_reason = 'notion_links_refused', link_cleanup_remaining = 0");
+        accepts(actionRun, "link_cleanup_status = 'LINKS_REMAIN', link_cleanup_completed_at = now(), "
+                + "link_cleanup_reason = 'notion_links_step_stopped'");
+        accepts(actionRun, "link_cleanup_status = 'CLEAN', link_cleanup_removed = 0, link_cleanup_reason = NULL");
+        // A delivery with a step stays delivered.
+        refuses(actionRun, "status = 'UNKNOWN', error_code = 'execution_outcome_unknown'");
+    }
+
+    private void refuses(UUID actionRun, String set) {
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE automation_action_runs SET " + set + " WHERE id = ?", actionRun))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void accepts(UUID actionRun, String set) {
+        assertThatCode(() -> jdbcTemplate.update(
+                "UPDATE automation_action_runs SET " + set + " WHERE id = ?", actionRun)).doesNotThrowAnyException();
+    }
+
+    @Test
     void announcesEachPublishedReleaseToAutomationOnce() {
         UUID organization = insertOrganization();
         UUID project = insertProject(organization);

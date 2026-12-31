@@ -161,7 +161,7 @@ with the older version, never starting the older version against the migrated da
 Back up, stop the older version, and start 1.6.0 as [Upgrading to 1.5.0](#upgrading-to-150)
 describes. Coming from 1.4.x, everything there applies too.
 
-1.6.0 adds one migration, **`V48`**, which changes what your release notes print. An audience for
+1.6.0 adds two migrations. **`V48`** changes what your release notes print. An audience for
 which a change is only `brief` now reads its migration step too, and the end-user preset prints a
 step that applies only to some readers, under **If it applies to you**
 ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)).
@@ -181,6 +181,12 @@ step that applies only to some readers, under **If it applies to you**
 - **Notes keep the template they were approved with**, published or not. To give an approved release
   the new one, return it to draft and approve it again, which drops its decisions and any edited
   notes.
+
+**`V49`** adds empty columns for what became of
+[the links Notion adds](automation.md#the-links-notion-adds) to a page, which 1.6.0 removes after it
+delivers or corrects one. Removing them needs the Notion integration's **Read content** and **Update
+content** capabilities. Without them a page is delivered as before, its links stay, and the run says
+so. Pages already in Notion aren't touched.
 
 No request to the AI or DeepL changes, and no setting is new. Going back to 1.5.x takes the backup
 from before the upgrade.

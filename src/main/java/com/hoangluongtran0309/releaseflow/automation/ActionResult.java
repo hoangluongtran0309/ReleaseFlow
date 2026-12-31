@@ -3,9 +3,12 @@ package com.hoangluongtran0309.releaseflow.automation;
 /**
  * How one delivery ended. {@code UNKNOWN} means the provider may have accepted it:
  * nothing may repeat such an Action without a person saying so. A GitHub Release action
- * that made its write also says what it sent, which is recorded with the outcome (V46).
+ * that made its write also says what it sent, which is recorded with the outcome (V46). A Notion
+ * action whose note holds a name Notion may turn into a link asks for its links to be cleaned up
+ * once the outcome is recorded (V49).
  */
-record ActionResult(ExecutionStatus outcome, String externalReference, String errorCode, String sentBodySha256) {
+record ActionResult(ExecutionStatus outcome, String externalReference, String errorCode, String sentBodySha256,
+                    boolean cleansLinks) {
 
     static final String OUTCOME_UNKNOWN = "execution_outcome_unknown";
     // The request provably never left, so nothing can have been delivered (ADR-0020).
@@ -24,24 +27,29 @@ record ActionResult(ExecutionStatus outcome, String externalReference, String er
     static final String CORRECTION_READ_FAILED = "correction_read_failed";
 
     static ActionResult succeeded(String externalReference) {
-        return new ActionResult(ExecutionStatus.SUCCEEDED, externalReference, null, null);
+        return new ActionResult(ExecutionStatus.SUCCEEDED, externalReference, null, null, false);
     }
 
     static ActionResult failed(String errorCode) {
-        return new ActionResult(ExecutionStatus.FAILED, null, errorCode, null);
+        return new ActionResult(ExecutionStatus.FAILED, null, errorCode, null, false);
     }
 
     /** Nothing was attempted, and the actions behind it still run (ADR-0044). */
     static ActionResult skipped(String reason) {
-        return new ActionResult(ExecutionStatus.SKIPPED, null, reason, null);
+        return new ActionResult(ExecutionStatus.SKIPPED, null, reason, null, false);
     }
 
     static ActionResult unknown(String errorCode) {
-        return new ActionResult(ExecutionStatus.UNKNOWN, null, errorCode, null);
+        return new ActionResult(ExecutionStatus.UNKNOWN, null, errorCode, null, false);
     }
 
     /** The same outcome, of a write that sent the body with this SHA-256. */
     ActionResult sent(String sha256) {
-        return new ActionResult(outcome, externalReference, errorCode, sha256);
+        return new ActionResult(outcome, externalReference, errorCode, sha256, cleansLinks);
+    }
+
+    /** The same success, whose page may hold links Notion added when {@code mayHoldLinks}. */
+    ActionResult cleaningLinks(boolean mayHoldLinks) {
+        return new ActionResult(outcome, externalReference, errorCode, sentBodySha256, mayHoldLinks);
     }
 }

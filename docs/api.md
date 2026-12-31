@@ -316,6 +316,9 @@ last edited by anybody but the integration (`notion_page_edited`), when reading 
 before any call), or when the delivery it corrects recorded no link to a page
 (`correction_target_unknown`, before any call); see
 [Correcting a Notion page](automation.md#correcting-a-notion-page).
+A Notion action that succeeded can have `linkCleanup`: what became of the links Notion added to the
+page, which never changes the action's own `status`; see
+[The links Notion adds](automation.md#the-links-notion-adds).
 An action of a correction run has `kind`: `CORRECTION` when it replaces a delivery, which
 `correctsRevision` names, or `FIRST_DELIVERY` when it delivers the latest revision to an action
 that was only skipped; see [Delivering a correction](automation.md#delivering-a-correction).

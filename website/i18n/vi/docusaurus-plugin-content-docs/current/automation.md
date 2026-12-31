@@ -91,10 +91,47 @@ Trang Notion chứa nội dung của note, với vài điểm khác:
   đặt trong template cũng hiện ra dưới dạng chữ.
 - **Ảnh nằm trong một dòng chữ trở thành liên kết** mang alt text của ảnh. Ảnh đứng riêng, có dòng
   trống trước và sau, vẫn là ảnh.
-- **Notion tự thêm liên kết.** Nó biến những tên như `README.md`, `cli.properties` hoặc `localhost`
-  thành liên kết tới trang web có tên đó, vốn có thể thuộc về bất kỳ ai. ReleaseFlow không ngăn được
-  việc này. Trong note, viết tên đó dưới dạng code, giữa hai dấu backtick, thì ngăn được. Lý do của
-  bản sửa hiện đúng như đã gõ, kể cả dấu backtick, nên cách này không dùng được ở đó.
+- **Notion tự thêm liên kết, và ReleaseFlow gỡ chúng.** Notion biến những tên như `README.md`,
+  `cli.properties` hoặc `localhost` thành liên kết tới trang web có tên đó, vốn có thể thuộc về bất kỳ
+  ai. ReleaseFlow gỡ chúng ngay sau khi ghi trang; xem
+  [liên kết do Notion tự thêm](#the-links-notion-adds). Địa chỉ viết đầy đủ, như
+  `http://localhost:8090`, vẫn giữ liên kết.
+
+### Liên kết do Notion tự thêm {#the-links-notion-adds}
+
+Sau khi một lần gửi hoặc một bản sửa tới Notion thành công, ReleaseFlow đọc trang và gỡ những liên kết
+do Notion tự thêm mà note không có. Việc này chạy khi không còn lần gửi nào khác đang chờ, và chỉ khi
+note có một tên mà Notion có thể biến thành liên kết. Dù kết quả ra sao, lần gửi vẫn là **Thành công**,
+và lần chạy cho biết việc gỡ đi đến đâu:
+
+| Lần chạy cho biết | `linkCleanup.status` | Ý nghĩa |
+| --- | --- | --- |
+| Đang chờ được gỡ | `PENDING`, `RUNNING` | Trang đã được ghi; tiếp theo là các liên kết |
+| Đã gỡ 3 liên kết, hoặc không có dòng nào | `CLEAN` | Không còn liên kết nào do Notion tự thêm. Nếu Notion không thêm gì thì không hiện dòng nào |
+| Trang vẫn còn 2 liên kết, hoặc có thể vẫn còn | `LINKS_REMAIN` | Xem lý do bên dưới |
+| Một bản sửa sau đó đã ghi lại trang này | `SUPERSEDED` | Dòng của chính bản sửa đó cho biết các liên kết ra sao |
+
+| `linkCleanup.reason` | Vì sao liên kết còn lại |
+| --- | --- |
+| `notion_links_read_denied` | Notion từ chối cho đọc trang: hãy kiểm tra token và quyền **Read content** của integration |
+| `notion_links_update_denied` | Notion từ chối cho sửa trang: hãy kiểm tra quyền **Update content** của integration |
+| `notion_links_page_changed` | Người sửa trang gần nhất không phải integration, hoặc trang không còn, nằm trong thùng rác, đã lưu trữ hay không còn được chia sẻ. ReleaseFlow để nguyên cả trang |
+| `notion_links_other_block` | Liên kết nằm trong loại khối mà ReleaseFlow không sửa, như chú thích ảnh, hoặc trong đoạn chữ không phải của note |
+| `notion_links_limit_reached` | Trang cần hơn 40 lời gọi hoặc hơn một phút |
+| `notion_links_unanswered` | Notion không trả lời, hoặc yêu cầu ReleaseFlow chờ quá lâu |
+| `notion_links_refused` | Notion từ chối một thay đổi, hoặc vẫn giữ liên kết |
+| `notion_links_step_stopped` | ReleaseFlow dừng trước khi làm xong |
+| `notion_links_page_unknown` | Lần gửi không ghi lại liên kết tới trang nào |
+
+ReleaseFlow sửa được đoạn văn, tiêu đề, mục danh sách, mục việc cần làm, trích dẫn và hàng của bảng.
+
+ReleaseFlow không tự thử lại, nhưng lần sửa tiếp theo của trang sẽ gỡ các liên kết một lần nữa. Bạn cũng
+có thể tự gỡ chúng trong Notion. Khi đó bạn thành người sửa trang gần nhất, và ReleaseFlow từ chối gửi
+bản sửa cho trang đó (`notion_page_edited`). Muốn Notion không biến một tên thành liên kết ngay từ đầu,
+hãy viết tên đó dưới dạng code trong note, giữa hai dấu backtick. Lý do của bản sửa hiện đúng như đã gõ,
+kể cả dấu backtick, nên cách này không dùng được ở đó.
+
+Các trang được gửi trước 1.6.0 giữ những liên kết đang có cho tới khi được sửa.
 
 ## Quy tắc do hệ thống khác gọi {#a-rule-another-system-calls}
 
@@ -389,6 +426,9 @@ Sửa trang cần các quyền **Read content** và **Update content** của int
 content**, và trang vẫn phải được chia sẻ với nó. Bật quy tắc không kiểm tra các quyền này: thiếu
 quyền làm bản sửa thất bại với `notion_rejected`, và không gì được ghi.
 
+Bản sửa phải chờ khi ReleaseFlow còn đang gỡ [liên kết do Notion tự thêm](#the-links-notion-adds) khỏi
+trang đó: nhiều nhất một phút, hoặc năm phút nếu ReleaseFlow đã dừng giữa chừng.
+
 ![Trang Notion của contributor được thay nội dung khi hiệu chỉnh: dòng "Corrected on 24 December 2026", rồi bản 2; Activity cho thấy integration ReleaseFlow đã sửa và tạo trang](assets/automation/a-19-correction-notion.webp)
 
 ## REST {#rest}
@@ -450,7 +490,12 @@ nó và giải phóng tên của nó. `GET /api/automation/runs` trả về
 `{"items", "page", "size", "total"}`, với `size` từ 1 đến 100. Mỗi action của một lần chạy có
 `noteRevision`, là bản sửa đổi của note mà nó mang theo
 ([ADR-0046](adr/0046-correcting-a-published-note.md)), hoặc `null` khi nó không mang note nào;
-một lần chạy có từ trước khi có bản sửa đổi đã mang bản sửa đổi `1`.
+một lần chạy có từ trước khi có bản sửa đổi đã mang bản sửa đổi `1`. Action Notion còn có
+`linkCleanup`, là `{"status", "removed", "remaining", "reason", "completedAt"}`, hoặc `null` khi note
+không có tên nào mà Notion có thể biến thành liên kết; xem
+[liên kết do Notion tự thêm](#the-links-notion-adds). `remaining` là `null` khi không còn liên kết nào,
+hoặc khi không ai biết còn bao nhiêu. `removed` là `null` cho tới khi việc gỡ kết thúc, và khi không ai
+biết việc gỡ đã đi đến đâu.
 
 `GET /{id}/corrections?releaseId=` trả về `{"ruleId", "releaseId", "releaseVersion", "items",
 "suggestedReason"}`. Mỗi mục là `{"ruleActionId", "position", "actionType", "audienceName",

@@ -31,6 +31,10 @@ import java.util.stream.Collectors;
  * <p>Deliveries cannot be repeated safely, so this worker never retries by itself. An
  * action whose worker stopped becomes {@link ExecutionStatus#UNKNOWN} after
  * {@value #STALE_AFTER_MINUTES} minutes and waits for a person to decide.
+ *
+ * <p>When no delivery can be claimed, it removes the links Notion added to one delivered page
+ * (ADR-0024, amended 2026-12-31). That step comes after the delivery's own outcome is recorded and
+ * never changes it.
  */
 @Component
 class AutomationWorker {
@@ -56,6 +60,7 @@ class AutomationWorker {
     private final TransactionTemplate transactionTemplate;
     private final AutomationMetrics metrics;
     private final NoteDelivery noteDelivery;
+    private final NotionLinkCleaner linkCleaner;
     private final Clock clock;
     private final boolean enabled;
 
@@ -70,6 +75,7 @@ class AutomationWorker {
             List<RuleActionExecutor> executors,
             AutomationMetrics metrics,
             NoteDelivery noteDelivery,
+            NotionLinkCleaner linkCleaner,
             PlatformTransactionManager transactionManager,
             Clock clock,
             @Value("${releaseflow.automation.worker-enabled}") boolean enabled
@@ -91,6 +97,7 @@ class AutomationWorker {
         ));
         this.metrics = metrics;
         this.noteDelivery = noteDelivery;
+        this.linkCleaner = linkCleaner;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.enabled = enabled;
@@ -111,7 +118,8 @@ class AutomationWorker {
     }
 
     /**
-     * Works at most one thing: a publication waiting to become runs, or one delivery.
+     * Works at most one thing: a publication waiting to become runs, one delivery, or, when no
+     * delivery can be claimed, one page's links.
      *
      * @return whether there was something to do
      */
@@ -122,7 +130,7 @@ class AutomationWorker {
         }
         Optional<Claim> claim = transactionTemplate.execute(status -> claimNext());
         if (claim == null || claim.isEmpty()) {
-            return false;
+            return removeAddedLinks();
         }
         ActionResult result = execute(claim.get());
         // Counted only after the outcome is durable, and never for a claim that went stale. A
@@ -140,6 +148,7 @@ class AutomationWorker {
         Map<TriggerType, Long> recovered = new EnumMap<>(TriggerType.class);
         transactionTemplate.executeWithoutResult(status -> {
             publishJobRepository.recoverStale(now.minus(OUTBOX_STALE_AFTER), now);
+            abandonStaleLinkCleanups(now);
             List<UUID> stale = actionRunRepository.findStaleRunningIds(now.minus(STALE_AFTER));
             if (stale.isEmpty()) {
                 return;
@@ -158,6 +167,61 @@ class AutomationWorker {
         // An abandoned delivery ends as unknown like any other, or the unknown rate lies.
         recovered.forEach((trigger, count) ->
                 metrics.recordExecutions(trigger, ExecutionStatus.UNKNOWN, count));
+    }
+
+    // The delivery succeeded and stays so; only the page's links are left as they are.
+    private void abandonStaleLinkCleanups(Instant now) {
+        List<UUID> stale = actionRunRepository.findStaleLinkCleanupIds(now.minus(STALE_AFTER));
+        if (stale.isEmpty()) {
+            return;
+        }
+        log.warn("Closing {} Notion link step(s) whose worker stopped responding.", stale.size());
+        actionRunRepository.findAllById(stale).forEach(action -> action.abandonLinkCleanup(now));
+        actionRunRepository.flush();
+    }
+
+    /**
+     * Removes the links Notion added to the next page, if one waits. Whatever happens, the
+     * delivery stays as it was recorded.
+     */
+    private boolean removeAddedLinks() {
+        Optional<Claim> claim = transactionTemplate.execute(status -> claimNextLinkCleanup());
+        if (claim == null || claim.isEmpty()) {
+            return false;
+        }
+        LinkCleanupResult result;
+        try {
+            result = linkCleaner.clean(claim.get().command(), claim.get().externalReference());
+        } catch (RuntimeException exception) {
+            log.error("Removing Notion's links after automation action {} ended without a result.",
+                    claim.get().actionRunId(), exception);
+            result = null;
+        }
+        LinkCleanupResult outcome = result;
+        transactionTemplate.executeWithoutResult(status -> actionRunRepository.findById(claim.get().actionRunId())
+                .filter(action -> action.isLinkCleanupClaimedAt(claim.get().claimedAt()))
+                .ifPresent(action -> {
+                    if (outcome == null) {
+                        action.abandonLinkCleanup(now());
+                    } else {
+                        action.finishLinkCleanup(outcome, now());
+                    }
+                    actionRunRepository.flush();
+                }));
+        return true;
+    }
+
+    private Optional<Claim> claimNextLinkCleanup() {
+        Instant now = now();
+        return actionRunRepository.lockNextLinkCleanup()
+                // Asked again under the page's lock: a correction may have been claimed meanwhile.
+                .filter(action -> action.getExternalReference() == null || !actionRunRepository.isCorrectingPage(
+                        action.getRuleActionId(), action.getExternalReference()))
+                .map(action -> {
+                    action.claimLinkCleanup(now);
+                    actionRunRepository.flush();
+                    return claim(action, runRepository.findById(action.getRunId()).orElseThrow(), now);
+                });
     }
 
     /**
@@ -221,40 +285,60 @@ class AutomationWorker {
 
     private Optional<Claim> claimNext() {
         Instant now = now();
-        return actionRunRepository.lockNextPending().map(action -> {
+        return actionRunRepository.lockNextPending().filter(this::ownsItsPage).map(action -> {
             action.claim(now);
             AutomationRun run = runRepository.findById(action.getRunId()).orElseThrow();
             run.actionClaimed(now);
             actionRunRepository.flush();
             runRepository.flush();
-            ActionCommand.Correction correction = run.getTriggerType() != TriggerType.CORRECTION
-                    || action.getCorrectsActionRunId() == null
-                    ? null
-                    : correction(action, run);
-            return new Claim(
-                    action.getId(),
-                    action.getOrganizationId(),
-                    run.getTriggerType(),
-                    run.getProjectId(),
-                    run.getReleaseId(),
-                    run.getReleaseVersionSnapshot(),
-                    action.getActionType(),
-                    action.getAudienceId(),
-                    action.getAudienceNameSnapshot(),
-                    action.getLanguageSnapshot(),
-                    action.getNoteContentSnapshot(),
-                    action.getConfigurationSnapshot(),
-                    secrets.decrypt(
-                            action.getSecretSnapshot(),
-                            action.getOrganizationId(),
-                            run.getRuleId(),
-                            action.getRuleActionId(),
-                            action.getActionType()
-                    ),
-                    correction,
-                    now
-            );
+            return claim(action, run, now);
         });
+    }
+
+    // Asked again under the page's lock: a link step may have been claimed meanwhile. The
+    // correction then waits for the next tick, when the query leaves it out.
+    private boolean ownsItsPage(AutomationActionRun action) {
+        if (action.getActionType() != ActionType.NOTION || action.getCorrectsActionRunId() == null) {
+            return true;
+        }
+        String page = actionRunRepository.findById(action.getCorrectsActionRunId())
+                .map(AutomationActionRun::getExternalReference).orElse(null);
+        if (page == null) {
+            return true;
+        }
+        actionRunRepository.lockDeliveriesOfPage(action.getRuleActionId(), page);
+        return !actionRunRepository.isRemovingLinksFromPage(action.getRuleActionId(), page);
+    }
+
+    private Claim claim(AutomationActionRun action, AutomationRun run, Instant now) {
+        ActionCommand.Correction correction = run.getTriggerType() != TriggerType.CORRECTION
+                || action.getCorrectsActionRunId() == null
+                ? null
+                : correction(action, run);
+        return new Claim(
+                action.getId(),
+                action.getOrganizationId(),
+                run.getTriggerType(),
+                run.getProjectId(),
+                run.getReleaseId(),
+                run.getReleaseVersionSnapshot(),
+                action.getActionType(),
+                action.getAudienceId(),
+                action.getAudienceNameSnapshot(),
+                action.getLanguageSnapshot(),
+                action.getNoteContentSnapshot(),
+                action.getConfigurationSnapshot(),
+                secrets.decrypt(
+                        action.getSecretSnapshot(),
+                        action.getOrganizationId(),
+                        run.getRuleId(),
+                        action.getRuleActionId(),
+                        action.getActionType()
+                ),
+                correction,
+                action.getExternalReference(),
+                now
+        );
     }
 
     /**
@@ -302,19 +386,7 @@ class AutomationWorker {
             return ActionResult.failed(ActionResult.ACTION_UNSUPPORTED);
         }
         try {
-            return executor.execute(new ActionCommand(
-                    claim.actionRunId(),
-                    claim.organizationId(),
-                    claim.projectId(),
-                    claim.releaseId(),
-                    claim.releaseVersion(),
-                    claim.audienceName(),
-                    claim.language(),
-                    claim.noteContent(),
-                    claim.configuration(),
-                    claim.rawSecret(),
-                    claim.correction()
-            ));
+            return executor.execute(claim.command());
         } catch (RuntimeException exception) {
             // Nobody knows whether the provider acted, so nobody may repeat it alone.
             log.error("Automation action {} ended without a result.", claim.actionRunId(), exception);
@@ -337,7 +409,10 @@ class AutomationWorker {
                         action.recordSentBody(result.sentBodySha256());
                     }
                     switch (result.outcome()) {
-                        case SUCCEEDED -> action.succeed(result.externalReference(), now);
+                        case SUCCEEDED -> {
+                            action.succeed(result.externalReference(), now);
+                            leaveLinksToAStep(action, result, now);
+                        }
                         case FAILED -> action.fail(result.errorCode(), now);
                         case SKIPPED -> action.skip(result.errorCode(), now);
                         default -> action.markUnknown(result.errorCode(), now);
@@ -357,6 +432,18 @@ class AutomationWorker {
                 })
                 .orElse(false));
         return Boolean.TRUE.equals(applied);
+    }
+
+    // A correction wrote the whole page, so what an earlier delivery's step would have done is gone.
+    private void leaveLinksToAStep(AutomationActionRun action, ActionResult result, Instant now) {
+        if (action.getActionType() == ActionType.NOTION && action.getCorrectsActionRunId() != null
+                && action.getExternalReference() != null) {
+            actionRunRepository.supersedeLinkCleanups(action.getRuleActionId(), action.getExternalReference(),
+                    action.getId(), now);
+        }
+        if (result.cleansLinks()) {
+            action.awaitLinkCleanup();
+        }
     }
 
     private Instant now() {
@@ -381,7 +468,13 @@ class AutomationWorker {
             Map<String, String> configuration,
             String rawSecret,
             ActionCommand.Correction correction,
+            String externalReference,
             Instant claimedAt
     ) {
+
+        private ActionCommand command() {
+            return new ActionCommand(actionRunId, organizationId, projectId, releaseId, releaseVersion, audienceName,
+                    language, noteContent, configuration, rawSecret, correction);
+        }
     }
 }

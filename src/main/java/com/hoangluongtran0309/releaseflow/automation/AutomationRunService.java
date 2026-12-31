@@ -265,7 +265,8 @@ public class AutomationRunService {
                 action.getCorrectsActionRunId() == null ? null : correctedRevisions.get(action.getCorrectsActionRunId()),
                 // Recorded when the run was created: a correction names the delivery it replaces.
                 run.getTriggerType() != TriggerType.CORRECTION ? null
-                        : action.getCorrectsActionRunId() == null ? DeliveryKind.FIRST_DELIVERY : DeliveryKind.CORRECTION
+                        : action.getCorrectsActionRunId() == null ? DeliveryKind.FIRST_DELIVERY : DeliveryKind.CORRECTION,
+                action.linkCleanup()
         );
     }
 

@@ -434,6 +434,9 @@ automation_action_runs (V22)
   error_code (exactly when FAILED, UNKNOWN, or SKIPPED)
   sent_body_sha256 (V46; lowercase hex SHA-256 of the body a GITHUB_RELEASE action run last sent, only for that type)
   attempts, claimed_at, started_at, completed_at
+  link_cleanup_status (V49; PENDING | RUNNING | CLEAN | LINKS_REMAIN | SUPERSEDED; only beside a NOTION
+    delivery that SUCCEEDED, null when it has no such step), link_cleanup_removed, link_cleanup_remaining,
+    link_cleanup_reason (exactly when LINKS_REMAIN), link_cleanup_claimed_at, link_cleanup_completed_at
 
 automation_publish_jobs (V22, the publication outbox)
   id (UUID PK), organization_id, project_id, release_id (unique)
@@ -2127,7 +2130,7 @@ No outbound client follows a redirect, and a redirect is never a delivery.
   repeats, and `NotionMarkdown` escapes each `<` and `$` in text, found by parsing the note
   as CommonMark so that code, autolinks, and link targets stay as written, and turns an
   image inside a line into a link, since v2 refuses the page otherwise (ADR-0024, amended
-  2026-12-24).
+  2026-12-24). The links Notion adds to names are removed afterwards; see below.
 - **Confluence** creates a page in a Cloud space, authenticated by the account's email
   and an API token, with the note rendered by `MarkdownHtml` into the storage body and an
   `<!-- releaseflow-action:{id} -->` comment saying which run wrote it — provenance
@@ -2150,6 +2153,33 @@ No outbound client follows a redirect, and a redirect is never a delivery.
 
 See [ADR-0024](adr/0024-notion-and-confluence-actions.md) and
 [ADR-0025](adr/0025-teams-and-zendesk-actions.md).
+
+### The links Notion adds
+
+Notion links names such as `README.md` or `localhost` that the note writes as plain text, and no
+Markdown prevents it (ADR-0024, amended 2026-12-31). `NotionActionExecutor` reads the Markdown it is
+about to send with `NotionLinks`, and a success whose Markdown holds such a name is recorded with
+`link_cleanup_status` `PENDING` in the transaction that records the delivery.
+
+`AutomationWorker` takes one such step only when `lockNextPending` finds no delivery. It claims it
+(`RUNNING`), calls `NotionLinkCleaner` with no transaction open, and records the result if it still
+holds the claim. `recoverStale` closes a step after the same five minutes as a delivery, as
+`LINKS_REMAIN` with `notion_links_step_stopped`. The delivery's `status`, its run, and its metric
+never change.
+
+`NotionLinkCleaner` reads `GET /v1/blocks/{id}/children` of the page, and of a block only when the
+note's block with the same text has a name below it, or when no block of the note has that text.
+`NotionLinks` finds the note's block by its text, white space aside, and a table row by its cells. A
+link is Notion's when its address is `http://` and the text itself and the note's block has no such
+link. Before each `PATCH /v1/blocks/{id}`, which sends the block's rich text as read without that
+link, it reads `GET /v1/pages/{id}`: when `last_edited_by` is not `created_by`, or the page is in the
+trash or archived, the step ends for the whole page. It takes at most 40 calls and one minute, waits
+once for a `Retry-After` that fits, and never repeats a write that may have landed.
+
+A step and a correction never write one page at once. Each leaves the other's running work out of its
+claim query, and then asks again under a row lock on the page's deliveries (the same rule action and
+`external_reference`), since either query may have read an older state. A correction that succeeds
+turns the page's `PENDING` steps into `SUPERSEDED`.
 
 ### An action with no note
 

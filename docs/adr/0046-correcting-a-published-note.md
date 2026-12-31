@@ -968,3 +968,18 @@ moves both Notion writes to `v2`. For a correction:
 - a replacement Notion saved with `warnings` succeeded, and their codes are logged.
 
 What is read, when a correction is refused, and how it ends don't change.
+
+## Amendment, 2026-12-31: a correction and the links Notion adds
+
+[ADR-0024's amendment of the same day](0024-notion-and-confluence-actions.md#amendment-2026-12-31-the-links-notion-adds)
+adds a step after each successful Notion delivery that removes the links Notion added. For a
+correction:
+
+- it isn't claimed while that step is changing the page, which takes at most a minute, or five when
+  the step's worker stopped;
+- it doesn't wait for a step that hasn't started. Once the correction has succeeded, that step is
+  dropped, and the correction has its own;
+- the step writes only while the integration is the page's last editor and stops for the whole page
+  otherwise, so the check a correction makes still sees a person's edit.
+
+What a correction writes, when it is refused, and how it ends don't change.
