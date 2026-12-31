@@ -145,10 +145,10 @@ class TranslationJob {
     }
 
     /**
-     * Records the translations, each with its source's code spans, placeholders, and lowercase
-     * hyphenated identifiers written as in the source (ADR-0040), whether DeepL just answered
-     * or the cache did; the cache keeps DeepL's own answer. A placeholder a translation lost
-     * is left so, and logged, and so are code spans that could not be paired.
+     * Records the translations, each with its source's code spans, placeholders, lowercase
+     * hyphenated identifiers, and dotted names written as in the source (ADR-0040), whether DeepL
+     * just answered or the cache did; the cache keeps DeepL's own answer. A placeholder a
+     * translation lost is left so, and logged, and so are code spans that could not be paired.
      */
     void succeed(Map<String, String> translated, String glossaryOutcome, Integer textsWithout, Instant now) {
         Map<String, String> restored = new LinkedHashMap<>();
@@ -223,12 +223,23 @@ class TranslationJob {
         this.completedAt = null;
     }
 
+    /**
+     * Where the job stands, and its translations once it succeeded. An earlier version may have
+     * recorded them before ReleaseFlow restored all it does now, so they are restored as they are
+     * read (ADR-0040, amended 2026-12-26); the row keeps what was recorded.
+     */
     TranslationState state() {
         return switch (status) {
-            case SUCCEEDED -> TranslationState.ready(output, glossaryUse());
+            case SUCCEEDED -> TranslationState.ready(restoredOutput(), glossaryUse());
             case FAILED -> TranslationState.failed(glossaryUse());
             case PENDING, RUNNING -> TranslationState.pending(glossaryVersion.isEmpty() ? GlossaryUse.NONE : GlossaryUse.PENDING);
         };
+    }
+
+    private Map<String, String> restoredOutput() {
+        Map<String, String> restored = new LinkedHashMap<>(output);
+        restored.replaceAll((key, translation) -> SourceForms.restore(input.get(key), translation));
+        return restored;
     }
 
     UUID getId() {

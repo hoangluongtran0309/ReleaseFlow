@@ -20,7 +20,11 @@ import java.util.regex.Pattern;
  * wherever it differs from it in case alone. Only the answer is read: what is sent, hashed,
  * and cached never changes.
  *
- * <p>Code spans are the third kind (ADR-0040, amended 2026-11-19). DeepL translates the words
+ * <p>Dotted names, such as {@code cli.properties}, get their letter case back too (ADR-0040,
+ * amended 2026-12-26), in whatever case the source writes them. Plain words do not: DeepL rightly
+ * writes "Docker" for "docker".
+ *
+ * <p>Code spans are restored too (ADR-0040, amended 2026-11-19). DeepL translates the words
  * of a span such as {@code `under 1 s`}, so the spans it translated get their source text
  * back, paired in order with the source's spans the translation no longer holds, and only
  * when there are as many of each.
@@ -34,24 +38,34 @@ final class SourceForms {
     // a longer token nor a hyphen at an end.
     static final Pattern HYPHENATED = Pattern.compile(
             "(?<![\\p{L}\\p{N}_-])\\p{L}[\\p{L}\\p{N}]*(?:-[\\p{L}\\p{N}]+)+(?![\\p{L}\\p{N}_-])");
+    // Letters, digits, hyphens, and underscores joined by dots: cli.properties, alone or at the
+    // end of a path, but not the dot that ends a sentence.
+    static final Pattern DOTTED = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_-])[\\p{L}\\p{N}_-]+(?:\\.[\\p{L}\\p{N}_-]+)+");
 
     private SourceForms() {
     }
 
     /**
-     * The translation with every placeholder and lowercase hyphenated identifier of the
-     * source written as in the source, wherever the translation has it in another letter
-     * case. A token the source writes in more than one case is left as the translation has
-     * it, and nothing else changes: a translation with nothing to restore is returned as it is.
+     * The translation with every placeholder, lowercase hyphenated identifier, and dotted name
+     * of the source written as in the source, wherever the translation has it in another letter
+     * case, and with the code spans DeepL translated given their source text back. A token the
+     * source writes in more than one case is left as the translation has it, and nothing else
+     * changes: a translation with nothing to restore is returned as it is.
      */
     static String restore(String source, String translation) {
+        return spans(source, letterCase(source, translation)).restored();
+    }
+
+    // Before the spans: a span that differs from the source's words in letter case alone, such
+    // as `CLI.properties`, is not a translated one.
+    private static String letterCase(String source, String translation) {
         if (source == null || translation == null) {
             return translation;
         }
-        // Spans first: a placeholder inside a restored span comes back with it.
-        String restored = spans(source, translation).restored();
-        restored = restore(PLACEHOLDER, sourceForms(PLACEHOLDER, source, false), restored);
-        return restore(HYPHENATED, sourceForms(HYPHENATED, source, true), restored);
+        String restored = restore(PLACEHOLDER, sourceForms(PLACEHOLDER, source, false), translation);
+        restored = restore(HYPHENATED, sourceForms(HYPHENATED, source, true), restored);
+        return restore(DOTTED, sourceForms(DOTTED, source, false), restored);
     }
 
     /**
@@ -59,7 +73,7 @@ final class SourceForms {
      * none was restored; empty when there was nothing to pair or every span was paired.
      */
     static Optional<UnpairedSpans> unpairedSpans(String source, String translation) {
-        Spans spans = spans(source, translation);
+        Spans spans = spans(source, letterCase(source, translation));
         return spans.translated() == spans.lost()
                 ? Optional.empty()
                 : Optional.of(new UnpairedSpans(spans.translated(), spans.lost()));

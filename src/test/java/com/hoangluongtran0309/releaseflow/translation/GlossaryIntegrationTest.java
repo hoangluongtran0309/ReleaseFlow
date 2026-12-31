@@ -787,32 +787,99 @@ class GlossaryIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(output).doesNotContain("over 1 min`; ").doesNotContain("translated code span(s) for 2 lost");
     }
 
-    // ADR-0040: an answer cached before the fix is repaired when an approval uses it, without a request.
+    // ADR-0040, amended 2026-12-26: what an earlier version recorded in a finished job is repaired
+    // when the same texts are approved again, without a request; the job's row stays as it was.
     @Test
-    void aCachedAnswerIsRepairedAtApprovalWithNoNewRequest() throws Exception {
+    void aTranslationRecordedEarlierIsRepairedAtApprovalWithNoNewRequest() throws Exception {
         Owner owner = register("owner@example.com", "en", "vi");
         keep(owner, "CLI").andExpect(status().isCreated());
         UUID projectId = createProject(owner);
-        String source = "Upgrade dbvault-cli, then verify <backup-id>.";
-        summarizedChange(owner, projectId, 1, source);
+        String source = "Upgrade dbvault-cli, set it in cli.properties, then verify <backup-id>.";
+        UUID change = summarizedChange(owner, projectId, 1, source);
         UUID releaseId = draftWithAllChanges(owner, projectId, "1.2.0", null);
         approve(owner, projectId, releaseId);
         syncAndTranslate();
         assertThat(DEEPL.translations()).hasSize(1);
 
-        // As DeepL answered with the glossary before the fix, and as the cache still holds it.
-        jdbcTemplate.update("UPDATE translation_cache SET translated_text = replace(replace(translated_text, "
-                + "'dbvault-cli', 'dbvault-CLI'), '<backup-id>', '<BACKUP-id>')");
+        // As DeepL answered with the glossary, and as an earlier version recorded it in the finished job.
+        jdbcTemplate.update("UPDATE translation_jobs SET output = replace(replace(replace(output::text, "
+                + "'dbvault-cli', 'dbvault-CLI'), 'cli.properties', 'CLI.properties'), '<backup-id>', '<BACKUP-id>')::jsonb "
+                + "WHERE change_id = ?", change);
+        List<String> recorded = outputs(change);
+        assertThat(recorded).anyMatch(output -> output.contains(
+                "Upgrade dbvault-CLI, set it in CLI.properties, then verify <BACKUP-id>."));
         reapprove(owner, projectId, releaseId);
         drainTranslations();
 
-        assertThat(DEEPL.translations()).as("served from the cache").hasSize(1);
+        assertThat(DEEPL.translations()).as("the finished job answers").hasSize(1);
         mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
                 .andExpect(jsonPath("$.notes[*].translationStatus").value(everyItem(is("READY"))))
                 .andExpect(jsonPath("$.notes[?(@.language == 'vi')].content")
                         .value(everyItem(containsString(markdown("[VI] " + DeepLStub.VIETNAMESE_MARKER + source)))));
-        assertThat(jdbcTemplate.queryForList("SELECT translated_text FROM translation_cache", String.class))
-                .as("the cache is not rewritten").anyMatch(text -> text.contains("dbvault-CLI, then verify <BACKUP-id>."));
+        assertThat(outputs(change)).as("the job's row is not rewritten").isEqualTo(recorded);
+    }
+
+    private List<String> outputs(UUID changeId) {
+        return jdbcTemplate.queryForList("SELECT output::text FROM translation_jobs WHERE change_id = ? ORDER BY id",
+                String.class, changeId);
+    }
+
+    // ADR-0040, amended 2026-12-26: a file name gets its letter case back, in the span DeepL added.
+    // Another change with the same words has a job of its own, which the cached answer fills: it is
+    // corrected as well, nothing is sent, and the cache keeps DeepL's answer under the same key.
+    @Test
+    void aDottedNameComesBackAsWrittenFromDeepLAndFromTheCacheAndTheRequestsDoNotChange() throws Exception {
+        Owner owner = register("owner@example.com", "en", "vi");
+        UUID projectId = createProject(owner);
+        String source = "Set allow-plain-http=true in cli.properties.";
+        UUID first = summarizedChange(owner, projectId, 1, source);
+        UUID firstRelease = draftWithAllChanges(owner, projectId, "1.6.0", null);
+        approve(owner, projectId, firstRelease);
+        List<String> firstHashes = inputHashes(first);
+
+        DEEPL.rewordVietnamese(Map.of("cli.properties", "`CLI.properties`"));
+        syncAndTranslate();
+
+        assertThat(DEEPL.translations()).singleElement().satisfies(request -> {
+            assertThat(request.texts()).as("sent as written").contains(source);
+            assertThat(request.body()).contains("\"" + source + "\"").doesNotContain("CLI.properties");
+        });
+        assertThat(inputHashes(first)).as("the input hash does not change").isEqualTo(firstHashes);
+        String context = jdbcTemplate.queryForObject("SELECT context FROM translation_jobs WHERE change_id = ?",
+                String.class, first);
+        String key = TranslationTexts.textHash(source, context, "");
+        String raw = "[VI] " + DeepLStub.VIETNAMESE_MARKER + "Set allow-plain-http=true in `CLI.properties`.";
+        List<Map<String, Object>> cached = cache();
+        assertThat(cached).as("DeepL's answer, under the key of the text sent")
+                .contains(Map.of("text_hash", key, "translated_text", raw));
+        assertVietnameseNotesHold(owner, projectId, firstRelease, raw.replace("CLI.properties", "cli.properties"));
+
+        UUID second = summarizedChange(owner, projectId, 2, source);
+        UUID secondRelease = draftWithAllChanges(owner, projectId, "1.7.0", null);
+        approve(owner, projectId, secondRelease);
+        syncAndTranslate();
+
+        assertThat(inputHashes(second)).as("a job of its own, for the same texts").isEqualTo(firstHashes);
+        assertThat(DEEPL.translations()).as("answered from the cache").hasSize(1);
+        assertThat(cache()).as("the cache is not rewritten").isEqualTo(cached);
+        assertVietnameseNotesHold(owner, projectId, secondRelease, raw.replace("CLI.properties", "cli.properties"));
+    }
+
+    private List<String> inputHashes(UUID changeId) {
+        return jdbcTemplate.queryForList("SELECT input_hash FROM translation_jobs WHERE change_id = ? ORDER BY input_hash",
+                String.class, changeId);
+    }
+
+    private List<Map<String, Object>> cache() {
+        return jdbcTemplate.queryForList("SELECT text_hash, translated_text FROM translation_cache ORDER BY text_hash");
+    }
+
+    private void assertVietnameseNotesHold(Owner owner, UUID projectId, UUID releaseId, String text) throws Exception {
+        mockMvc.perform(get(releaseApi(projectId, releaseId)).session(owner.session()))
+                .andExpect(jsonPath("$.notes[*].translationStatus").value(everyItem(is("READY"))))
+                .andExpect(jsonPath("$.notes[?(@.language == 'vi')].content").value(everyItem(containsString(text))))
+                .andExpect(jsonPath("$.notes[?(@.language == 'vi')].content")
+                        .value(everyItem(not(containsString("CLI.properties")))));
     }
 
     // ADR-0040: a lost placeholder is left lost and logged; nothing more is sent.
