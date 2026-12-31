@@ -30,8 +30,8 @@ import java.util.Set;
 
 /**
  * Removes the links Notion added to a page ReleaseFlow has just written (ADR-0024, amended
- * 2026-12-31). It reads the page's blocks, only under a block where the note has a name Notion may
- * link, and sends a block again as it was read, without the link Notion added.
+ * 2026-12-31). It reads the page's blocks, and those below a block unless the note says no name
+ * Notion may link is there, and sends a block again as it was read, without the link Notion added.
  *
  * <p>A correction trusts the page's last editor to tell whether a person changed the page, so one
  * more write here would hide a person's edit from it. The page is therefore read again right
@@ -56,6 +56,8 @@ class NotionLinkCleaner {
     /** The blocks the step repairs. Any other keeps its link, and the result says links remain. */
     static final Set<String> REPAIRED = Set.of("paragraph", "heading_1", "heading_2", "heading_3", "heading_4",
             "bulleted_list_item", "numbered_list_item", "to_do", "quote", ROW);
+    // What is below these is another page's, which the delivery didn't write.
+    private static final Set<String> OTHER_PAGES = Set.of("child_page", "child_database");
 
     private static final Logger log = LoggerFactory.getLogger(NotionLinkCleaner.class);
 
@@ -234,8 +236,12 @@ class NotionLinkCleaner {
             if (type.equals(TABLE)) {
                 return note.anyNameInTables();
             }
+            if (!REPAIRED.contains(type)) {
+                // A callout, for example: its own link stays, but what is inside may be the note's.
+                return !OTHER_PAGES.contains(type);
+            }
             // A block the note doesn't have, or not by that text, is read: nothing says what is below.
-            return REPAIRED.contains(type) && written(type, List.of(block.path(type).path("rich_text")))
+            return written(type, List.of(block.path(type).path("rich_text")))
                     .map(NotionLinks.Block::nameBelow).orElse(true);
         }
 

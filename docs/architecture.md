@@ -2169,6 +2169,8 @@ never change.
 
 `NotionLinkCleaner` reads `GET /v1/blocks/{id}/children` of the page, and of a block only when the
 note's block with the same text has a name below it, or when no block of the note has that text.
+It also reads below every block it doesn't repair, such as a callout, except a `child_page` or a
+`child_database`; a table is read when the note has a name in one.
 `NotionLinks` finds the note's block by its text, white space aside, and a table row by its cells. A
 link is Notion's when its address is `http://` and the text itself and the note's block has no such
 link. Before each `PATCH /v1/blocks/{id}`, which sends the block's rich text as read without that

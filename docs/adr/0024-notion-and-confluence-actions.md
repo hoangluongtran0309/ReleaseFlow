@@ -163,8 +163,10 @@ added, in a step of its own.** The page is still written as Markdown, in one cal
   `/` aside, and the note has no such link of its own in that block. An address written in full keeps
   its link: it leads where it says.
 - **It reads only where such a link can be**: the page's blocks, and those under a block whose part of
-  the note has such a name below it. A block is sent again as it was read, with its formatting and
-  the note's own links, and without Notion's.
+  the note has such a name below it. Below a block the step doesn't repair, such as a callout, it
+  always reads, because the note can't say what is there; only a child page or a child database is
+  left unread, since what is in it belongs to another page. A block is sent again as it was read,
+  with its formatting and the note's own links, and without Notion's.
 - **It repairs paragraphs, headings, bulleted and numbered list items, to-dos, quotes, and table
   rows.** Notion's API replaces a table row's cells as a whole, so the row is sent with all of them.
   Any other block keeps its link, an image's caption for one, and so does a block whose text isn't

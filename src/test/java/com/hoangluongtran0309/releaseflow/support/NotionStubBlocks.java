@@ -74,9 +74,15 @@ public final class NotionStubBlocks {
         return blocks.values().stream().map(block -> block.get("type") + ": " + plain(block)).toList();
     }
 
-    /** Adds a block Notion's Markdown would not make, such as one a test needs to see left alone. */
-    public synchronized String add(String page, String type, Map<String, Object> content) {
-        return (String) put(page, type, new LinkedHashMap<>(content)).get("id");
+    /**
+     * Adds a block Notion's Markdown would not make, such as one a test needs to see left alone,
+     * to the page or under a block added before.
+     */
+    public synchronized String add(String parent, String type, Map<String, Object> content) {
+        if (blocks.containsKey(parent)) {
+            blocks.get(parent).put("has_children", true);
+        }
+        return (String) put(parent, type, new LinkedHashMap<>(content)).get("id");
     }
 
     /** One run as the API answers it. */

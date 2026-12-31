@@ -301,6 +301,40 @@ class NotionLinkCleanerTest {
     }
 
     @Test
+    void readsInsideABlockItDoesNotRepair() {
+        put("Read README.md first");
+        NotionStubBlocks blocks = NOTION.blocks(PAGE);
+        String callout = blocks.add(PAGE, "callout", Map.of("rich_text", List.of(NotionStubBlocks.run("Note", null))));
+        blocks.add(callout, "paragraph", Map.of("rich_text", List.of(NotionStubBlocks.run("Read ", null),
+                NotionStubBlocks.run("README.md", "http://readme.md/"), NotionStubBlocks.run(" first", null))));
+
+        // The note's own text is repaired there, as anywhere else on the page.
+        assertThat(clean()).isEqualTo(LinkCleanupResult.clean(2));
+        assertThat(blocks.links()).isEmpty();
+
+        String inner = blocks.add(callout, "callout", Map.of("rich_text", List.of()));
+        blocks.add(inner, "paragraph", Map.of("rich_text",
+                List.of(NotionStubBlocks.run("cli.properties", "http://cli.properties/"))));
+
+        // Text the note doesn't have keeps its link, however deep, and the result says so.
+        assertThat(clean()).isEqualTo(LinkCleanupResult.linksRemain(0, 1, LinkCleanupResult.OTHER_BLOCK));
+        assertThat(blocks.links()).containsExactly("cli.properties -> http://cli.properties/");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"child_page", "child_database"})
+    void neverReadsInsideAnotherPage(String type) {
+        put("Read README.md first");
+        NotionStubBlocks blocks = NOTION.blocks(PAGE);
+        String other = blocks.add(PAGE, type, Map.of("title", "Another page"));
+        blocks.add(other, "paragraph", Map.of("rich_text",
+                List.of(NotionStubBlocks.run("README.md", "http://readme.md/"))));
+
+        assertThat(clean()).isEqualTo(LinkCleanupResult.clean(1));
+        assertThat(paths("GET", "/v1/blocks/")).containsExactly("/v1/blocks/" + PAGE + "/children");
+    }
+
+    @Test
     void leavesTextTheNoteDoesNotHaveAndWhatItCannotSendBack() {
         put("One in README.md");
         NOTION.blocks(PAGE).add(PAGE, "paragraph", Map.of("rich_text",
