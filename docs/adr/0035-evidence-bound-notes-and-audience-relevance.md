@@ -659,7 +659,8 @@ clear a job ran successfully, though a failed job shows the same label. Nothing 
 - **A true quotation is found whatever its marks.** White space, letter case, Markdown marks, a
   link's address, the shape of quotation marks, dashes, and ellipses, and punctuation at either end
   make no difference. Any other difference does, and a passage starts and ends with whole words.
-- **A longer passage that is there still counts.** Only its first 30 words are kept.
+- **A longer passage that is there still counts.** Only its first 30 words are kept. One of more than
+  4,000 characters, the most a description is sent with, is refused without being looked for.
 - **A narrative with words and no valid passage adds one trigger**, `NARRATIVE_EVIDENCE_MISSING`,
   whose detail lists the audience codes, in the order of their codes. Like every trigger, it only
   adds a need for review: the narrative, the category, and the flags stay as they were. A `none`,

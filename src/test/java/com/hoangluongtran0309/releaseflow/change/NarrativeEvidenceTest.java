@@ -110,6 +110,35 @@ class NarrativeEvidenceTest {
         assertThat(kept).startsWith("word1 ").endsWith(" word30…");
     }
 
+    // Anyone who opens a pull request can write such a line, and a pattern that recurses on it overflows the stack.
+    @Test
+    void aLongRunOfQuotationMarksInTheDescriptionIsRead() {
+        AiClassificationRequest request = request("Adds paging\n" + ">".repeat(4_000), List.of(), "");
+
+        assertThat(NarrativeEvidence.found("Adds paging", request)).isEqualTo("Adds paging");
+    }
+
+    @Test
+    void aLongRunOfQuotationMarksInTheContextIsRead() {
+        AiClassificationRequest request = request("", List.of(), ">".repeat(4_000) + " Operators read the console");
+
+        assertThat(NarrativeEvidence.found("Operators read the console", request)).isEqualTo("Operators read the console");
+    }
+
+    @Test
+    void aLongRunOfQuotationMarksAsThePassageSaysNothing() {
+        assertThat(NarrativeEvidence.found(">".repeat(4_000), request(DESCRIPTION, List.of(), ""))).isEmpty();
+    }
+
+    @Test
+    void aPassageLongerThanADescriptionAsSentIsRefusedEvenWhenItsWordsAreThere() {
+        AiClassificationRequest request = request("Adds paging", List.of(), "");
+        int spaces = AiClassificationPrompt.DESCRIPTION_LIMIT - "Addspaging".length();
+
+        assertThat(NarrativeEvidence.found("Adds" + " ".repeat(spaces) + "paging", request)).isNotEmpty();
+        assertThat(NarrativeEvidence.found("Adds" + " ".repeat(spaces + 1) + "paging", request)).isEmpty();
+    }
+
     private static AiClassificationRequest request(String description, List<LinkedIssue> issues, String context) {
         AiClassificationRequest base = OpenAiCompatibleClassifierTest.request(description, null, "en");
         return new AiClassificationRequest(base.changeId(), base.title(), base.description(), base.labels(),

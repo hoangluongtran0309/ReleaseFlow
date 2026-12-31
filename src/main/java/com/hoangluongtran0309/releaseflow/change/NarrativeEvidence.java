@@ -30,9 +30,10 @@ final class NarrativeEvidence {
     static final int CHARACTERS = 500;
 
     private static final Pattern LINK = Pattern.compile("!?\\[([^\\]]*)]\\([^()\\s]*(?:\\s+\"[^\"]*\")?\\)");
-    // A heading, a quotation, a list marker, or a task's box, at the start of a line.
+    // A heading, a quotation, a list marker, or a task's box, at the start of a line. Possessive: a
+    // repeated group is matched by recursion otherwise, and a long run of ">" overflows the stack.
     private static final Pattern LINE_START = Pattern.compile(
-            "(?m)^[ \\t]*(?:>[ \\t]*)*(?:(?:#{1,6}|[-*+]|\\d+[.)])[ \\t]+)?(?:\\[[ xX]][ \\t]+)?");
+            "(?m)^[ \\t]*+(?:>[ \\t]*+)*+(?:(?:#{1,6}+|[-*+]|\\d++[.)])[ \\t]++)?+(?:\\[[ xX]][ \\t]++)?+");
     // The same marks once a list was copied onto one line, and a table's rule.
     private static final Pattern LOOSE_MARK = Pattern.compile("(?<!\\S)(?:#{1,6}|[-+>]|:?-{3,}:?)(?!\\S)");
     private static final Pattern ESCAPE = Pattern.compile("\\\\(\\p{Punct})");
@@ -47,7 +48,8 @@ final class NarrativeEvidence {
 
     /** The passage as the AI wrote it, cut to {@link #WORDS} words, or empty when it is not in what was sent. */
     static String found(String passage, AiClassificationRequest request) {
-        if (passage == null || passage.isBlank()) {
+        // No quotation of 30 words is longer than a description as sent, and the patterns below are slow on one.
+        if (passage == null || passage.length() > AiClassificationPrompt.DESCRIPTION_LIMIT || passage.isBlank()) {
             return "";
         }
         List<String> sent = sent(request);
