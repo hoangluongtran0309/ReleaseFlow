@@ -277,6 +277,17 @@ changing behavior.
   match its step is corrected and adds `MIGRATION_KIND_MISMATCH`. A step whose
   writer named no kind is `UNSPECIFIED`, and nothing presents it as required. An
   AI step that only says nothing needs doing is dropped, and its kind is `none`.
+- An AI narrative quotes the passage it rests on: at most 30 words, copied, never translated, and
+  looked for in what was sent, ignoring white space, letter case, Markdown marks, and the shape of
+  quotation marks, dashes, and ellipses. One that isn't there adds `NARRATIVE_EVIDENCE_MISSING`, which
+  settles nothing and can't catch a wrong conclusion beside a right quotation. The passage belongs to
+  the AI's words: a person's edit removes it from the narrative it changes, a narrative recorded
+  before it has none and raises nothing, and one asked for later says so beside itself and never
+  touches the change's triggers. It is for reviewers only, like `leftOut` (ADR-0035, amended
+  2026-12-31).
+- With too little evidence, the prompt asks for a restated title, review, and `brief`, never `none`,
+  and a lack of evidence alone is not breaking (ADR-0013 and ADR-0035, amended 2026-12-31). Every
+  classification request limits its answer to 16,000 tokens (ADR-0049, amended 2026-12-31).
 - A change with a title of fewer than three words reaches a note only with a
   summary a person wrote, or one the AI wrote from a description of at least ten
   words whose context it did not find insufficient; approval waits otherwise.

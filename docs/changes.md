@@ -69,6 +69,7 @@ a review trigger:
 | Possible duplicate of an earlier change | The change looks like an earlier one (see [Review signals](#review-signals)) |
 | AI proposed a new category | No category of the catalog fits (see [Categories](#categories)) |
 | Migration kind corrected | The AI's migration kind did not match its migration step, so ReleaseFlow corrected it (see [AI classification](#ai-classification-and-summaries)) |
+| The AI quoted no passage of the change for its narrative | A narrative's quotation is missing, or isn't in what the AI was sent; the audience codes follow (see [What a narrative rests on](#what-a-narrative-rests-on)) |
 
 ![An Unknown change: its labels bug and enhancement conflict and it touches sensitive files, so it waits for a person to choose a category](assets/changes/c-6-unknown.webp)
 
@@ -191,7 +192,8 @@ Each audience's narrative has a relevance (`none`, `brief`, or `full`), a one-li
 headline, and a body; a release note leaves out a change that is `none` for its audience
 unless the change is breaking (see
 [What each audience reads](release-notes.md#what-each-audience-reads)). A missing or
-empty narrative is simply left out.
+empty narrative is simply left out. When the change says too little to tell whether an audience is
+concerned, the AI is asked for `brief`, never `none`, so the change isn't lost from its note.
 
 A **dependency update**, a change whose author is `dependabot[bot]` or `renovate[bot]`
 or whose head branch starts with `dependabot/` or `renovate/`, reaches the AI without what
@@ -244,10 +246,33 @@ The Change Inbox shows the summary and narratives under each change, each narrat
 with its relevance and headline, and the changes API returns them as `neutralSummary`,
 `audienceNarratives` (each audience's narrative text, keyed by audience code), and
 `audienceNarrativeDetails` (an object per audience code with `relevance`, `headline`, and
-`body`), with `contentLanguage` and `aiProvider`. A summary written by a person on a
+`body`, and `leftOut` and `evidence` when there is something to say), with `contentLanguage` and `aiProvider`. A summary written by a person on a
 release page is never replaced by a later AI answer.
 
 ![A change's neutral summary with its limitations and a migration step labelled by its kind, followed by each audience's relevance, headline, and narrative](assets/changes/c-5-summary.webp)
+
+### What a narrative rests on
+
+For each narrative, the AI quotes the passage it rests on: at most 30 words, copied from the change,
+its linked issues, or the Project context, in their own language. ReleaseFlow looks for the passage
+in what it sent. White space, letter case, Markdown marks, and the shape of quotation marks, dashes,
+and ellipses make no difference.
+
+The Change Inbox and the [Review tab](release-notes.md#releases) show it under the narrative:
+
+- **Quoted by the AI:** and the passage, when it is there;
+- a line saying that the AI quoted no passage that is in what it was sent, when it isn't. The change
+  then needs review.
+
+A passage shows where the AI looked, not that the narrative is right: a wrong conclusion can stand
+beside a right quotation. Read both.
+
+The passage belongs to the AI's words. **Edit summary** removes it from a narrative you change, and
+keeps it beside one you leave alone. Narratives recorded before 1.6.0 have none, and nothing is said
+about them. Narratives [asked for later](release-notes.md#retiring-an-audience) show the same
+lines but never send a change back to review. The passage is for reviewers only: it is never in a
+note, a translation, or anything an Action sends. The changes API gives it as `evidence`, empty when
+the AI quoted nothing that is there. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on).
 
 ### Project context
 
@@ -290,8 +315,9 @@ session and a CSRF token. The failure trigger stays, so a person still reviews t
 An Unknown change that was classified while no provider was configured, and that nobody
 has reviewed, can be sent the same way once one is.
 
-Sometimes the AI answers that it can't tell what changed, as for a pull request titled only "fix"
-with no description. When the change's [context](#review-signals) is insufficient, that is an
+A pull request titled only "fix", with no description, says nothing about what it does. The AI is
+asked to restate the title, to ask for review, and not to call it breaking for that alone. Some models
+still answer that they can't tell what changed. When the change's [context](#review-signals) is insufficient, that is an
 answer, not a failure: `aiStatus` is `SUCCEEDED` with no `neutralSummary`. ReleaseFlow keeps its
 context score and reasons and takes nothing else from it, neither a category nor a flag, so what
 the rules set stays and a person reviews the change. The reason `NO_AI_SUMMARY` marks it. The AI

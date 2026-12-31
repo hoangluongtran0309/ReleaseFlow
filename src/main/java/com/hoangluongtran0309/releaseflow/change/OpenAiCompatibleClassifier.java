@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * response schema (Structured Outputs); DeepSeek only guarantees a JSON object, so
  * the schema is spelled out in the prompt and checked by the shared parser. A model that
  * refuses the temperature gets the same request once more without it, and none after that
- * (ADR-0039).
+ * (ADR-0039). Each names its output limit its own way (ADR-0049).
  */
 final class OpenAiCompatibleClassifier implements AiChangeClassifier {
 
@@ -161,6 +161,9 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
         if (withTemperature) {
             body.put("temperature", temperature.getAsDouble());
         }
+        // OpenAI deprecated max_tokens, and its reasoning models refuse it; DeepSeek has no other.
+        body.put(provider == AiProvider.OPENAI ? "max_completion_tokens" : "max_tokens",
+                AiClassificationPrompt.MAX_OUTPUT_TOKENS);
         String system = AiClassificationPrompt.system(request);
         ObjectNode schema = AiClassificationPrompt.responseSchema(request, objectMapper);
         if (provider == AiProvider.OPENAI) {

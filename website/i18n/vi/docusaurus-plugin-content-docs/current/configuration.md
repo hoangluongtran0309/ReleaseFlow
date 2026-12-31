@@ -90,6 +90,11 @@ log ([ADR-0039](adr/0039-ai-temperature-fallback.md)). Chỉ lỗi 400 có `erro
 `RELEASEFLOW_AI_TEMPERATURE=default` không gửi temperature ngay từ request đầu tiên, nên không
 có lần từ chối nào.
 
+Mọi request, tới bất kỳ nhà cung cấp nào, đều giới hạn câu trả lời ở 16.000 token, gồm cả phần suy luận
+theo cách nhà cung cấp tính. Câu trả lời bị cắt ở mức đó là một lần phân loại thất bại, và một người
+có thể gửi lại. Giới hạn này không phải là cấu hình
+([bản sửa đổi của ADR-0049](adr/0049-terms-translated-more-than-one-way.md#amendment-2026-12-31-classification-has-the-same-output-limit)).
+
 Nếu OpenAI sắp ngừng model bạn đang dùng, xem
 [Chuyển sang một model OpenAI khác](operations.md#moving-to-another-openai-model).
 

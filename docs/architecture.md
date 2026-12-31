@@ -925,6 +925,7 @@ network I/O itself.
 | Sensitive word | The source has no files at all, and the title or description contains `breaking change`, `migration`, `security`, `auth`, `credential`, `password`, or `encryption` | One `SENSITIVE_KEYWORD` review trigger per match |
 | Linked issues | Commits could not be read, or Jira would not show a mentioned issue | `LINKED_CONTEXT_UNAVAILABLE` review trigger |
 | Migration kind | The AI's migration kind did not match its step, and the parser corrected it | `MIGRATION_KIND_MISMATCH` review trigger, added by `ChangeAiMerge` |
+| Narrative evidence | A narrative named no passage that is in what the AI was sent | One `NARRATIVE_EVIDENCE_MISSING` review trigger with the audience codes, added by `ChangeAiMerge` |
 
 A source that cannot report files at all is not a source whose files failed to
 arrive. `ChangedFileStatus.NOT_SUPPORTED` says so, and the keyword scan stands in
@@ -997,8 +998,8 @@ the user JSON) and `AiClassificationParser`, which rejects an incomplete or
 mistyped answer as a whole. The request names the Organization's audiences
 (code and communication intent, from `AudienceService.briefs`), and the
 response schema is built for each request with one required narrative object
-per audience code (`relevance` of `none`, `brief`, or `full`, a `headline`, and a
-`body`; ADR-0035), which OpenAI strict mode and Anthropic Structured Outputs
+per audience code (`relevance` of `none`, `brief`, or `full`, the `evidence` it rests on, a
+`headline`, and a `body`; ADR-0035), which OpenAI strict mode and Anthropic Structured Outputs
 enforce. The parser reads only the requested codes; a missing or mistyped
 narrative is left out without failing the answer, an unknown relevance reads as
 `full`, a headline over 20 words or several lines is dropped, `Limitations`
@@ -1011,7 +1012,16 @@ this stage" or the change is breaking or has a migration kind other than `none`;
 stored beside the narrative as `leftOut` (in the same JSONB, omitted when null), shown on the
 change page and in the API, and never read by `ReleaseNoteWriter`, DeepL, or the AI. `Change`
 applies it when the AI classifies a change and when it adds missing narratives (ADR-0035, amended
-2026-12-23). Every provider refuses to run inside a transaction
+2026-12-23). `NarrativeEvidence` looks for each narrative's passage in the texts of the
+`AiClassificationRequest`, one by one and as the request cut them, ignoring white space, letter case,
+Markdown marks, and the shape of quotation marks, dashes, and ellipses, and stores it beside the
+narrative as `evidence`: empty when it is not there, absent for `none`, for a person's words, and for
+narratives recorded before it (ADR-0035, amended 2026-12-31). `ChangeSummaryService` keeps it only
+beside a narrative the edit left as it was. `Change.addMissingNarratives` stores it and adds no
+trigger, and like `leftOut` it is never read by `ReleaseNoteWriter`, DeepL, or the AI.
+Each request limits its answer to `AiClassificationPrompt.MAX_OUTPUT_TOKENS`, 16,000, as
+`max_completion_tokens` for OpenAI and `max_tokens` for the other two (ADR-0049, amended
+2026-12-31). Every provider refuses to run inside a transaction
 and turns timeouts, HTTP errors, refusals, truncation, and invalid JSON into a
 fixed message that never contains a key or a response body. See
 [ADR-0009](adr/0009-automatic-ai-classification.md), which supersedes
@@ -1242,8 +1252,8 @@ write's answer leaves `reviews` out.
 The Review tab shows each change's narratives beside its evidence (#111, part a) from the
 `ChangeView` the page already holds: `ReleaseView.narrativeRows` gives one
 `ReleaseNarrativeRow` per active audience, with the relevance and inclusion that
-`ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query and
-no API field, and every value is escaped text. `DescriptionExcerpt` cuts the description at 4,000
+`ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query, and every value is escaped text. Under each narrative it shows the passage the AI
+quoted, or that it quoted none that is there (part b). `DescriptionExcerpt` cuts the description at 4,000
 characters. From 1024 px the evidence is a sticky region no taller than the space below the page
 header, which scrolls on its own and has a tab stop and a name.
 

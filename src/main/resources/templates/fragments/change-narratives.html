@@ -10,6 +10,8 @@
     <summary class="cursor-pointer text-sm font-semibold text-indigo-700"
              th:text="#{ui.release.narratives(${#lists.size(rows.?[written()])},${#lists.size(rows)})}">Narratives (4 of 6)</summary>
     <p class="mt-2 text-xs text-slate-600" th:text="#{ui.release.narrativesPurpose}">A claim that only one narrative makes, or that neither the description nor a changed file supports, deserves a second look.</p>
+    <p class="mt-1 text-xs text-slate-600" th:unless="${#lists.isEmpty(rows.?[narrative != null and narrative.evidence != null])}"
+       th:text="#{ui.release.narrativesQuoted}">A passage the AI quoted shows where it looked, not that the narrative is right.</p>
     <!--/* One order at every size, in the markup and on the screen: the evidence, then the audiences.
            Beside the narratives (from 1024px) the evidence stays in view and is never taller than
            the space below the sticky page header: it scrolls on its own, so its last file can be
@@ -77,6 +79,8 @@
                         <p class="mt-1 whitespace-pre-line" th:unless="${#strings.isEmpty(row.narrative.body)}"
                            th:lang="${change.contentLanguage}" th:text="${row.narrative.body}">The backups endpoint takes ?limit=N.</p>
                         <p class="narrative-left-out mt-1 text-xs text-slate-600" th:if="${row.narrative.leftOut != null}"><span th:text="#{ui.changes.narrativeLeftOut}">Left out of the note:</span> <q th:lang="${change.contentLanguage}" th:text="${row.narrative.leftOut}">No operational changes are required.</q></p>
+                        <p class="narrative-evidence mt-1 text-xs text-slate-600" th:if="${row.narrative.evidence != null and !row.narrative.lacksEvidence()}"><span th:text="#{ui.changes.narrativeEvidence}">Quoted by the AI:</span> <q lang="" th:text="${row.narrative.evidence}">adds ?limit=N to the backups endpoint</q></p>
+                        <p class="narrative-evidence-missing mt-1 text-xs font-medium text-slate-700" th:if="${row.narrative.lacksEvidence()}" th:text="#{ui.changes.narrativeEvidenceMissing}">The AI quoted nothing that is in the change.</p>
                     </th:block>
                     <p class="narrative-missing mt-1 text-xs text-slate-600" th:if="${row.narrative == null}"
                        th:text="${change.neutralSummary != null} ? #{ui.release.narrativesMissing} : #{ui.release.narrativesMissingTitle}">No narrative: the note shows this change with its neutral summary only.</p>

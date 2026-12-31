@@ -27,7 +27,8 @@ import java.util.Optional;
  * missing limitations field is empty, and a limitation about the input or the change's
  * scope rather than what it does not do yet is dropped (ADR-0035). A well-formed answer whose
  * {@code what_changed} is empty is kept only when the change's context is insufficient, and
- * then only for its context score and reasons; a request for narratives alone refuses it.
+ * then only for its context score and reasons; a request for narratives alone refuses it. The
+ * passage a narrative rests on is looked for in what was sent, and is empty when it is not there.
  */
 final class AiClassificationParser {
 
@@ -112,7 +113,7 @@ final class AiClassificationParser {
                         migrationKind,
                         Limitations.stated(optionalText(core, "limitations"))
                 ),
-                narratives(result.path("narratives"), request.audienceCodes()),
+                narratives(result.path("narratives"), request),
                 category.isUnknown() ? suggestion(result.path("suggested_category"), request) : null,
                 contextScore,
                 contextReasons,
@@ -178,9 +179,9 @@ final class AiClassificationParser {
 
     // One audience's narrative never makes the answer unusable: whatever is malformed in it
     // is dropped, and a plain string is a body, as narratives were before ADR-0035.
-    private static Map<String, AudienceNarrative> narratives(JsonNode narratives, List<String> audienceCodes) {
+    private static Map<String, AudienceNarrative> narratives(JsonNode narratives, AiClassificationRequest request) {
         Map<String, AudienceNarrative> result = new LinkedHashMap<>();
-        for (String code : audienceCodes) {
+        for (String code : request.audienceCodes()) {
             JsonNode value = narratives.path(code);
             AudienceNarrative narrative = null;
             if (value.isObject()) {
@@ -193,10 +194,19 @@ final class AiClassificationParser {
                 narrative = AudienceNarrative.of(body(value));
             }
             if (narrative != null && !narrative.saysNothing()) {
-                result.put(code, narrative);
+                result.put(code, withEvidence(narrative, value.path("evidence"), request));
             }
         }
         return result;
+    }
+
+    // Only words said to a reader rest on something: "not for them" and an emptied narrative don't.
+    private static AudienceNarrative withEvidence(AudienceNarrative narrative, JsonNode passage, AiClassificationRequest request) {
+        boolean claims = narrative.relevance() != Relevance.NONE
+                && !(narrative.headline().isBlank() && narrative.body().isBlank());
+        return claims
+                ? narrative.withEvidence(NarrativeEvidence.found(passage.isString() ? passage.stringValue() : null, request))
+                : narrative;
     }
 
     private static String headline(JsonNode value) {

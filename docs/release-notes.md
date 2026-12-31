@@ -657,10 +657,11 @@ A release moves through four steps, shown at the top of its page:
    linked issues and review reasons in the Change Inbox. On a wide screen the evidence stays in
    view beside the narratives and scrolls on its own, with the keyboard too. Each
    audience's line says what its note will do: the relevance the note reads the change with,
-   the sentence left out of the narrative, "Not in this audience's note" for a change that is
+   the sentence left out of the narrative, [the passage the AI
+   quoted](changes.md#what-a-narrative-rests-on) or that it quoted none, "Not in this audience's note" for a change that is
    not for that audience, or, when there is no narrative, that the note shows the change with
    its neutral summary, or under its title. A claim that only one narrative makes, or that neither
-   the description nor a changed file supports, deserves a second look. It is evidence only: it flags, decides, and
+   the description nor a changed file supports, deserves a second look. It is evidence only: the panel flags, decides, and
    blocks nothing. An Unknown
    change must be edited. **Approve release** becomes available once every
    change has a decision. A change whose title is fewer than three words, once

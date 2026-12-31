@@ -73,7 +73,7 @@ class AiClassificationPromptTest {
     }
 
     @Test
-    void asksEachAudienceOfTheRequestForARelevanceAHeadlineAndABody() {
+    void asksEachAudienceOfTheRequestForARelevanceItsEvidenceAHeadlineAndABody() {
         AiClassificationRequest request = request(SourceType.GITHUB, "");
         JsonNode narratives = AiClassificationPrompt.responseSchema(request, OBJECT_MAPPER)
                 .path("properties").path("narratives");
@@ -81,12 +81,27 @@ class AiClassificationPromptTest {
         assertThat(narratives.path("required")).isEqualTo(OBJECT_MAPPER.valueToTree(request.audienceCodes()));
         for (String code : request.audienceCodes()) {
             assertThat(narratives.path("properties").path(code).path("required").toString())
-                    .isEqualTo("[\"relevance\",\"headline\",\"body\"]");
+                    .isEqualTo("[\"relevance\",\"evidence\",\"headline\",\"body\"]");
         }
         assertThat(AiClassificationPrompt.system(request))
                 .contains("relevance (none when this reader would neither notice nor need the change")
                 .contains("one line of at most 20 words, without links")
-                .contains("return relevance none with an empty headline and body");
+                .contains("return relevance none with an empty headline, body, and evidence");
+    }
+
+    // #111 and #245: a quotation nobody translated, and a thin change that no note leaves out.
+    @Test
+    void asksForAQuotationInItsOwnLanguageAndNeverForNothingWhenTheChangeIsThin() {
+        assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "")))
+                .contains("evidence (one passage of at most " + NarrativeEvidence.WORDS + " words that this narrative rests on,"
+                        + " copied character by character from the change, its linked issues, or project_context, in the"
+                        + " language of its source; an empty string when relevance is none)")
+                .contains("category values are identifiers; never translate them. A narrative's evidence is a quotation:"
+                        + " copy it as it is written, and never translate it into output_language.")
+                .contains("what_changed is never empty: when the change says nothing more than its title, restate the title")
+                .contains("Leave the field empty instead; what_changed restates the title.")
+                .contains("that alone does not make the change breaking: leave breaking_change false.")
+                .contains("return relevance brief with a headline that restates the change, never none.");
     }
 
     // #245: what the parser needs to judge an answer without a summary is never sent.

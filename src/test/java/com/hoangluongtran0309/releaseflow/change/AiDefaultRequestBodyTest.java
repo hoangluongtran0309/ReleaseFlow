@@ -22,10 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * ADR-0038: a deployment that leaves {@code RELEASEFLOW_AI_TEMPERATURE} unset, or sets it to
- * nothing, sends OpenAI and DeepSeek exactly the bytes they were sent before the setting
- * existed, so recorded requests still match. Anthropic is sent the body captured when it
- * moved to API version 2026-10-21, which takes no temperature, whatever the setting says
- * (ADR-0045). The setting is read as the application reads it, from
+ * nothing, sends OpenAI and DeepSeek exactly the captured bytes, so recorded requests still
+ * match. Anthropic is sent its captured body, which takes no temperature, whatever the setting
+ * says (ADR-0045). The bodies are captured again only when the request changes on purpose. The setting is read as the application reads it, from
  * {@code application.properties} over the environment.
  */
 class AiDefaultRequestBodyTest {
@@ -39,7 +38,7 @@ class AiDefaultRequestBodyTest {
             "deepseek|unset", "deepseek|''", "deepseek|'  '",
             "anthropic|unset", "anthropic|''", "anthropic|'  '"
     })
-    void sendsTheBytesOfTheRequestBeforeTheSetting(String provider, String environmentValue) throws Exception {
+    void sendsTheCapturedBytesWhenTheSettingSaysNothing(String provider, String environmentValue) throws Exception {
         String temperature = resolvedTemperature(environmentValue);
         assertThat(temperature).isEqualTo(UNSET.equals(environmentValue) ? "0" : environmentValue);
 

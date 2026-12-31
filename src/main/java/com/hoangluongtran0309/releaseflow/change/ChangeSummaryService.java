@@ -52,7 +52,13 @@ public class ChangeSummaryService {
                 narratives.put(code, narrative);
             }
         });
-        narratives.putAll(request.narratives(audienceService.briefs(organizationId).stream().map(AudienceBrief::code).toList()));
+        // The passage behind a narrative belongs to the AI's words: it stays only beside a narrative
+        // this edit left as the AI wrote it (ADR-0035, amended 2026-12-31).
+        request.narratives(audienceService.briefs(organizationId).stream().map(AudienceBrief::code).toList())
+                .forEach((code, narrative) -> {
+                    AudienceNarrative before = change.getAudienceNarratives().get(code);
+                    narratives.put(code, narrative.saysTheSameAs(before) ? narrative.withEvidence(before.evidence()) : narrative);
+                });
         change.editSummary(
                 request.summary(),
                 narratives,

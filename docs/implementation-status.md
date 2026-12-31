@@ -1063,7 +1063,11 @@ where it first appears; ADRs are linked from the slice they record.
     for missing narratives;
   - such a change never listed among those with missing narratives and never asked about again,
     before or after a person writes its summary, and in every audience's note.
-- The prompt half, telling the AI what to answer without evidence, is not done.
+- The prompt half ([ADR-0013](adr/0013-context-sufficiency-and-duplicates.md#amendment-2026-12-31-the-ai-is-told-what-to-answer-without-evidence)
+  and [ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-a-change-with-too-little-evidence-stays-in-every-note),
+  amended 2026-12-31): the AI is asked to restate a bare title, not to call a change breaking only for
+  lack of evidence, and to answer `brief`, never `none`, when it can't tell whether an audience is
+  concerned. Tested with stubs; no model has answered this prompt yet.
 
 ### A narrative's closing filler
 
@@ -1099,8 +1103,23 @@ where it first appears; ADRs are linked from the slice they record.
   - a person's edit named once; retired audiences are not listed;
   - plain, escaped text, no extra query (30 statements for a release of 25 changes, before and
     after), no API field, no AI call, and nothing it decides or blocks.
-- #111's second part, the AI naming the evidence each narrative rests on, is not done, and
-  nothing marks a claim that only one narrative makes.
+- The second part of #111
+  ([ADR-0035's 2026-12-31 amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)),
+  with no migration:
+  - the AI quotes the passage each narrative rests on, and ReleaseFlow looks for it in what it sent;
+  - a narrative without one adds `NARRATIVE_EVIDENCE_MISSING`, except one asked for later, which only
+    says so beside itself;
+  - the passage, or its absence, under the narrative in the Change Inbox and on the Review tab, and as
+    `evidence` in the changes API; never in a note, a translation, or an Action;
+  - an edit keeps it only beside a narrative the person left alone.
+- The trigger can't catch a wrong conclusion beside a right quotation, and nothing marks a claim that
+  only one narrative makes.
+
+### An output limit for classification
+
+- #241 ([ADR-0049's 2026-12-31 amendment](adr/0049-terms-translated-more-than-one-way.md#amendment-2026-12-31-classification-has-the-same-output-limit)):
+  every classification request limits its answer to 16,000 tokens, the one sent again without the
+  temperature included. An answer cut off there is a failure, as before.
 
 ### A change's files
 

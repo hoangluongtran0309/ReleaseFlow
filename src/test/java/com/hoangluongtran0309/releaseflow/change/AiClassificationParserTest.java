@@ -103,17 +103,19 @@ class AiClassificationParserTest {
                 """, REQUEST);
 
         // A plain string, as answers were before ADR-0035, is a full body.
-        assertThat(answer.narratives()).containsExactly(Map.entry("operator", AudienceNarrative.of("Watch the import logs.")));
+        assertThat(answer.narratives()).containsExactly(Map.entry("operator", AudienceNarrative.of("Watch the import logs.").withEvidence("")));
     }
 
     @Test
     void readsARelevanceAHeadlineAndABodyForEachAudience() {
         AiClassification answer = parser.parse(withNarratives("""
-                {"operator":{"relevance":"brief","headline":"  Exports queue in the background.  ","body":" Watch the queue. "},
+                {"operator":{"relevance":"brief","headline":"  Exports queue in the background.  ","body":" Watch the queue. ",
+                             "evidence":" tidy exporter "},
                  "end_user":{"relevance":"none","headline":"","body":""}}"""), REQUEST);
 
         assertThat(answer.narratives()).containsOnly(
-                Map.entry("operator", new AudienceNarrative(Relevance.BRIEF, "Exports queue in the background.", "Watch the queue.")),
+                Map.entry("operator", new AudienceNarrative(Relevance.BRIEF, "Exports queue in the background.", "Watch the queue.")
+                        .withEvidence("tidy exporter")),
                 // None says something having no narrative would not: the note leaves the change out.
                 Map.entry("end_user", new AudienceNarrative(Relevance.NONE, "", ""))
         );
@@ -127,7 +129,7 @@ class AiClassificationParserTest {
                 {"operator":{"relevance":%s,"headline":"Exports queue.","body":"Watch the queue."}}""".formatted(relevance)), REQUEST);
 
         assertThat(answer.narratives().get("operator"))
-                .isEqualTo(new AudienceNarrative(Relevance.FULL, "Exports queue.", "Watch the queue."));
+                .isEqualTo(new AudienceNarrative(Relevance.FULL, "Exports queue.", "Watch the queue.").withEvidence(""));
     }
 
     @ParameterizedTest
@@ -142,7 +144,7 @@ class AiClassificationParserTest {
         AiClassification answer = parser.parse(withNarratives("""
                 {"operator":{"relevance":"full","headline":"%s","body":"Watch the queue."}}""".formatted(headline)), REQUEST);
 
-        assertThat(answer.narratives().get("operator")).isEqualTo(new AudienceNarrative(Relevance.FULL, "", "Watch the queue."));
+        assertThat(answer.narratives().get("operator")).isEqualTo(new AudienceNarrative(Relevance.FULL, "", "Watch the queue.").withEvidence(""));
     }
 
     @Test
@@ -173,6 +175,20 @@ class AiClassificationParserTest {
                  "end_user":{"relevance":"brief","headline":"","body":""}}"""), REQUEST);
 
         assertThat(answer.narratives()).containsOnly(Map.entry("end_user", new AudienceNarrative(Relevance.BRIEF, "", "")));
+    }
+
+    // #111, ADR-0035 amended 2026-12-31: a passage counts only when it is there, and only words
+    // said to a reader need one.
+    @ParameterizedTest
+    @ValueSource(strings = {"", ",\"evidence\":\"\"", ",\"evidence\":null", ",\"evidence\":3", ",\"evidence\":\"Recent backups load faster.\""})
+    void aNarrativeWhosePassageIsNotThereHasAnEmptyOne(String evidence) {
+        AiClassification answer = parser.parse(withNarratives("""
+                {"operator":{"relevance":"brief","headline":"Exports queue.","body":""%s},
+                 "end_user":{"relevance":"none","headline":"Nothing to see.","body":""%s}}""".formatted(evidence, evidence)), REQUEST);
+
+        assertThat(answer.narratives().get("operator").lacksEvidence()).isTrue();
+        assertThat(answer.narratives().get("end_user").evidence()).isNull();
+        assertThat(answer.narrativesWithoutEvidence()).containsExactly("operator");
     }
 
     private static String withNarratives(String narratives) {

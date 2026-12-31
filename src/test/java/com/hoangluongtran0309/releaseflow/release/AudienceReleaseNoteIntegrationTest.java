@@ -684,6 +684,38 @@ class AudienceReleaseNoteIntegrationTest extends PostgreSqlIntegrationTest {
                 Boolean.class, change)).isFalse();
     }
 
+    // #111, ADR-0035 amended 2026-12-31: the passage belongs to the AI's words. A person's edit keeps
+    // it only beside a narrative it left alone, and it never reaches a note.
+    @Test
+    void aPassageIsNeverInANoteAndGoesWithTheWordsAPersonReplaces() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner);
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add table export", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, change, "Tables export as CSV.", """
+                {"end_user":{"relevance":"FULL","headline":"","body":"Download any table.","evidence":"the quoted passage"},
+                 "operator":{"relevance":"FULL","headline":"","body":"Watch the export queue.","evidence":"the quoted passage"},
+                 "support":{"relevance":"FULL","headline":"","body":"Exports are faster.","evidence":""}}""");
+        UUID releaseId = draftWithAllChanges(owner, projectId, "1.4.0");
+
+        String approved = approve(owner, projectId, releaseId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.evidence").value("the quoted passage"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(approved, "$.notes[*].content"))
+                .isNotEmpty()
+                .allSatisfy(note -> assertThat(note).doesNotContain("the quoted passage"))
+                .anySatisfy(note -> assertThat(note).contains("Download any table."));
+
+        editSummary(owner, projectId, releaseId, change, "Tables export as CSV.",
+                Map.of("end_user", "Download any table as CSV.", "operator", "Watch the export queue.",
+                        "support", "Exports open in a spreadsheet."))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.end_user.evidence").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.support.evidence").doesNotExist())
+                .andExpect(jsonPath("$.changes[0].audienceNarrativeDetails.operator.evidence").value("the quoted passage"));
+    }
+
     private ResultActions summary(Owner owner, UUID projectId, UUID releaseId, UUID changeId, String body) throws Exception {
         return mockMvc.perform(put(releaseApi(projectId, releaseId) + "/changes/{changeId}/summary", changeId)
                 .session(owner.session())

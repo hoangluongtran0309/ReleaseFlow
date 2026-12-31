@@ -49,6 +49,10 @@ public record ReviewTrigger(ReviewTriggerType type, String detail) {
         return new ReviewTrigger(ReviewTriggerType.MIGRATION_KIND_MISMATCH, returned.isBlank() ? null : returned);
     }
 
+    static ReviewTrigger narrativeEvidenceMissing(List<String> audienceCodes) {
+        return new ReviewTrigger(ReviewTriggerType.NARRATIVE_EVIDENCE_MISSING, String.join(", ", audienceCodes));
+    }
+
     static ReviewTrigger duplicateCandidate(UUID earlierChangeId) {
         return new ReviewTrigger(ReviewTriggerType.DUPLICATE_CANDIDATE, earlierChangeId.toString());
     }

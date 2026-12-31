@@ -109,9 +109,10 @@ class OpenAiCompatibleClassifierTest {
         JsonNode endUser = narratives.path("properties").path("end_user");
         assertThat(endUser.path("type").stringValue()).isEqualTo("object");
         assertThat(endUser.path("additionalProperties").booleanValue()).isFalse();
-        assertThat(endUser.path("required").toString()).isEqualTo("[\"relevance\",\"headline\",\"body\"]");
+        assertThat(endUser.path("required").toString()).isEqualTo("[\"relevance\",\"evidence\",\"headline\",\"body\"]");
         assertThat(endUser.path("properties").path("relevance").path("enum").toString())
                 .isEqualTo("[\"none\",\"brief\",\"full\"]");
+        assertThat(endUser.path("properties").path("evidence").path("type").stringValue()).isEqualTo("string");
         assertThat(endUser.path("properties").path("headline").path("type").stringValue()).isEqualTo("string");
         assertThat(endUser.path("properties").path("body").path("type").stringValue()).isEqualTo("string");
         assertThat(narratives.path("properties").path("operator")).isEqualTo(endUser);
@@ -281,6 +282,38 @@ class OpenAiCompatibleClassifierTest {
         assertThat(output.getOut()).doesNotContain(WARNING);
     }
 
+    // #241: each provider's own parameter, in the request sent again without the temperature too.
+    @ParameterizedTest
+    @CsvSource({"openai, max_completion_tokens, max_tokens", "deepseek, max_tokens, max_completion_tokens"})
+    void limitsTheAnswerInEveryRequest(String provider, String sent, String other) {
+        OpenAiCompatibleClassifier classifier = classifier(provider, ZERO);
+        stub.refuseTemperature(UNSUPPORTED_VALUE);
+        stub.respondWithClassification("fix", false, "Empty tables export a header.");
+
+        classifier.classify(request(null, null, "en"));
+
+        assertThat(stub.requests()).hasSize(2).allSatisfy(recorded -> {
+            JsonNode body = OBJECT_MAPPER.readTree(recorded.body());
+            assertThat(body.path(sent).intValue()).isEqualTo(16_000);
+            assertThat(body.has(other)).isFalse();
+        });
+        assertThat(stub.requests()).extracting(recorded -> OBJECT_MAPPER.readTree(recorded.body()).has("temperature"))
+                .containsExactly(true, false);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"openai, OpenAI returned an incomplete response.", "deepseek, DeepSeek returned an incomplete response."})
+    void anAnswerCutOffAtTheLimitIsAFailureAskedForOnce(String provider, String message) {
+        // Complete JSON all the same: the stop reason decides, never what arrived.
+        stub.respond(200, OpenAiStub.completion("fix", false, false, "Empty tables export a header.")
+                .replace("\"finish_reason\":\"stop\"", "\"finish_reason\":\"length\""));
+
+        assertThatThrownBy(() -> classifier(provider, ZERO).classify(request(null, null, "en")))
+                .isInstanceOf(AiClassificationException.class)
+                .hasMessage(message);
+        assertThat(stub.requests()).hasSize(1);
+    }
+
     private OpenAiCompatibleClassifier classifier(String provider, OptionalDouble temperature) {
         return "deepseek".equals(provider)
                 ? OpenAiCompatibleClassifier.deepSeek(API_KEY, "deepseek-test", temperature, stub.baseUrl(),
@@ -297,8 +330,8 @@ class OpenAiCompatibleClassifierTest {
         AiClassification answer = openAi.classify(request(null, null, "en"));
 
         assertThat(answer.narratives()).containsOnly(
-                Map.entry("operator", AudienceNarrative.of("No action needed.")),
-                Map.entry("end_user", AudienceNarrative.of("Empty exports now open in spreadsheets."))
+                Map.entry("operator", AudienceNarrative.of("No action needed.").withEvidence("Tidy exporter")),
+                Map.entry("end_user", AudienceNarrative.of("Empty exports now open in spreadsheets.").withEvidence("Tidy exporter"))
         );
     }
 

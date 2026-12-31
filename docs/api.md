@@ -99,8 +99,10 @@ already read rather than changing its shape. A change, for example, keeps
 `audienceNarratives` as a map from audience code to narrative text, and
 `audienceNarrativeDetails` beside it gives each narrative's `relevance`, `headline`, and
 `body`, and `leftOut`, the closing sentence the filter left out, only when there is one
-([What each audience reads](release-notes.md#what-each-audience-reads)); Edit
-summary accepts either shape in `narratives`, and never takes `leftOut`. Likewise a release gained `glossaries`, and
+([What each audience reads](release-notes.md#what-each-audience-reads)), and `evidence`, the passage
+the AI quoted, empty when it quoted none that is there and absent when nothing was asked
+([What a narrative rests on](changes.md#what-a-narrative-rests-on)); Edit
+summary accepts either shape in `narratives`, and never takes `leftOut` or `evidence`. Likewise a release gained `glossaries`, and
 each note `glossaryStatus` and `glossaryReason`, beside the fields it already had
 ([Glossary](release-notes.md#glossary)), and each note, revision, and correction preview
 `foreignWords`, `null` when not checked

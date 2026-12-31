@@ -43,6 +43,18 @@ section into the version's entry, and the GitHub release is written from it.
   narratives, and on a wide screen they stay in view and scroll on their own
   ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
 
+- The AI now quotes the passage of the change that each narrative rests on. The Change Inbox and the
+  Review tab show it under the narrative, and the API gives it as `evidence`. A narrative whose
+  passage isn't in what the AI was sent says so, and its change needs review: more changes may ask for
+  one ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+- For a change that says almost nothing, the AI is asked to restate the title instead of leaving the
+  summary empty, not to call it breaking for that alone, and to keep it as `brief` in a note when it
+  can't tell whether the audience is concerned. Small changes may appear in more notes
+  ([#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)).
+- Classification requests to OpenAI and DeepSeek limit the answer to 16,000 tokens, as those to
+  Anthropic already did. An answer cut off there is a failed classification, as before
+  ([#241](https://github.com/hoangluongtran0309/ReleaseFlow/issues/241)).
+
 ### Fixed
 
 - A Notion page no longer keeps the links Notion adds to names such as `README.md`,

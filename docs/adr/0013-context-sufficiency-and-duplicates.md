@@ -3,7 +3,9 @@
 - Status: Accepted
 - Date: 2026-09-15
 - Amended: 2026-12-25, for an AI answer that cannot say what changed; see
-  [the amendment](#amendment-2026-12-25-an-answer-that-cannot-say-what-changed)
+  [the amendment](#amendment-2026-12-25-an-answer-that-cannot-say-what-changed), and 2026-12-31, for
+  what the AI is told to answer without evidence; see
+  [the amendment](#amendment-2026-12-31-the-ai-is-told-what-to-answer-without-evidence)
 
 ## Context
 
@@ -109,3 +111,27 @@ there is no evidence joins the next change to the request.
 - `aiStatus: SUCCEEDED` no longer implies a `neutralSummary`. No migration is needed: the database
   already allowed it.
 - Changes recorded as failures before this stay failures, and can still be sent again.
+
+## Amendment, 2026-12-31: the AI is told what to answer without evidence
+
+- Status: Accepted
+- Tracked by: [#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)
+
+The amendment above handles an answer that can't say what changed, and leaves the request as it was.
+The request now changes for [#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111), so
+the AI is also told what to answer.
+
+**Decision.**
+
+- **`what_changed` is never empty.** When a change says nothing more than its title, the AI restates
+  the title in one sentence and adds nothing. Any other field the input gives nothing for stays
+  empty.
+- **No evidence means review, not breaking.** See
+  [ADR-0035's amendment](0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-a-change-with-too-little-evidence-stays-in-every-note).
+- **The amendment above stays.** A model may still leave `what_changed` empty. Such an answer is
+  recorded with only its score and reasons, or refused, as before.
+
+**Consequences.** The change has a summary, narratives, and a category from the AI. Its context is
+still insufficient, so a person still reviews it, and a title of fewer than three words still waits
+for a person's summary before approval. It may be asked for missing narratives like any change with
+a summary.

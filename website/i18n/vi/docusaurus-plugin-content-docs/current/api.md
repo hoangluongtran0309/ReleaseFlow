@@ -97,8 +97,10 @@ bản phát hành minor chỉ thêm vào phản hồi: trường mới nằm bê
 chứ không đổi hình dạng của nó. Ví dụ, một thay đổi vẫn giữ `audienceNarratives` là map từ mã
 audience tới nội dung narrative, còn `audienceNarrativeDetails` bên cạnh cho biết `relevance`,
 `headline` và `body` của từng narrative, cùng `leftOut`, câu cuối mà bộ lọc đã bỏ, chỉ khi có
-([Mỗi audience đọc gì](release-notes.md#what-each-audience-reads));
-Sửa tóm tắt nhận cả hai dạng trong `narratives`, và không bao giờ nhận `leftOut`. Tương tự, một release có thêm `glossaries`, và
+([Mỗi audience đọc gì](release-notes.md#what-each-audience-reads)), và `evidence`, đoạn AI trích, rỗng
+khi AI không trích được đoạn nào có thật và vắng mặt khi AI không được hỏi
+([Narrative dựa vào đâu](changes.md#what-a-narrative-rests-on));
+Sửa tóm tắt nhận cả hai dạng trong `narratives`, và không bao giờ nhận `leftOut` hay `evidence`. Tương tự, một release có thêm `glossaries`, và
 mỗi note có thêm `glossaryStatus` và `glossaryReason`, bên cạnh các trường vốn có
 ([Bảng thuật ngữ](release-notes.md#glossary)), và mỗi note, bản sửa đổi và bản xem trước của một
 lần sửa có thêm `foreignWords`, là `null` khi không kiểm tra

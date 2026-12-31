@@ -88,7 +88,7 @@ final class NarrativeFiller {
         narratives.forEach((code, narrative) -> {
             Filtered body = filter(narrative.body());
             filtered.put(code, body.leftOut() == null ? narrative
-                    : new AudienceNarrative(narrative.relevance(), narrative.headline(), body.body(), body.leftOut()));
+                    : narrative.withoutClosing(body.body(), body.leftOut()));
         });
         return filtered;
     }

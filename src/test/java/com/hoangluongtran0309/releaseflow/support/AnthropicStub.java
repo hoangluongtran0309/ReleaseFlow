@@ -107,7 +107,7 @@ public final class AnthropicStub implements AutoCloseable {
             Thread.currentThread().interrupt();
             return;
         }
-        byte[] payload = current.body().getBytes(StandardCharsets.UTF_8);
+        byte[] payload = OpenAiStub.withTitle(current.body(), requestBody).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(current.status(), payload.length);
         exchange.getResponseBody().write(payload);

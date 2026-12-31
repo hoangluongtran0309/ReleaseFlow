@@ -635,10 +635,11 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
    thay đổi hay không liệt kê được chúng, và một liên kết mở issue liên kết và lý do cần review của
    thay đổi trong Hộp thay đổi. Trên màn hình rộng, bằng chứng luôn nằm trong tầm nhìn bên cạnh các
    narrative và cuộn riêng, kể cả bằng bàn phím. Dòng của mỗi audience nói note của audience đó sẽ làm gì: mức liên quan mà note
-   dùng cho thay đổi, câu đã bỏ khỏi narrative, "Không có trong note của audience này" với một
+   dùng cho thay đổi, câu đã bỏ khỏi narrative, [đoạn AI
+   trích](changes.md#what-a-narrative-rests-on) hoặc việc AI không trích được đoạn nào, "Không có trong note của audience này" với một
    thay đổi không dành cho audience đó, hoặc, khi không có narrative, rằng note hiển thị thay đổi
    với tóm tắt trung lập, hoặc dùng tiêu đề của thay đổi. Nếu một ý chỉ có trong một narrative,
-   hoặc cả mô tả lẫn tệp đã thay đổi đều không cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: nó
+   hoặc cả mô tả lẫn tệp đã thay đổi đều không cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: bảng này
    không đánh dấu, không quyết định và không chặn gì. Thay đổi Unknown bắt buộc
    phải sửa. **Duyệt release** dùng được khi mọi thay đổi đã có quyết định. Một thay đổi mà tiêu
    đề, sau khi bỏ tiền tố Conventional Commit và key issue, còn dưới ba từ (`fix`, `update deps`)

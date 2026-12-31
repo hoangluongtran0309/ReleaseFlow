@@ -21,5 +21,7 @@ public enum ReviewTriggerType {
     /** An earlier change looks the same; the detail is that change's ID. */
     DUPLICATE_CANDIDATE,
     /** The AI's migration kind did not match its step and was corrected; the detail is what it returned. */
-    MIGRATION_KIND_MISMATCH
+    MIGRATION_KIND_MISMATCH,
+    /** An AI narrative named no passage that is in what the AI was sent; the detail is the audience codes. */
+    NARRATIVE_EVIDENCE_MISSING
 }
