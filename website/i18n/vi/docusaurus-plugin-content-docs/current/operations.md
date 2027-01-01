@@ -154,7 +154,7 @@ bao giờ chạy phiên bản cũ trên cơ sở dữ liệu đã được migra
 Sao lưu, dừng phiên bản cũ, rồi khởi động 1.6.0 theo cách [Nâng cấp lên 1.5.0](#upgrading-to-150) mô
 tả. Nếu bạn nâng cấp từ 1.4.x, mọi điều trong phần đó cũng áp dụng.
 
-1.6.0 thêm một migration, **`V48`**, làm thay đổi những gì release note của bạn in ra. Audience mà một
+1.6.0 thêm hai migration. **`V48`** làm thay đổi những gì release note của bạn in ra. Audience mà một
 thay đổi chỉ cần nêu ngắn gọn (`brief`) giờ cũng đọc được bước chuyển đổi của nó, và audience mẫu
 người dùng cuối in cả bước chỉ áp dụng cho một số người đọc, dưới nhãn **Nếu áp dụng cho bạn**
 ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)).
@@ -174,6 +174,11 @@ người dùng cuối in cả bước chỉ áp dụng cho một số người �
 - **Note giữ template mà nó được duyệt cùng**, dù đã publish hay chưa. Để một release đã duyệt dùng
   template mới, hãy đưa nó về bản nháp rồi duyệt lại; việc đó bỏ các quyết định và mọi note đã sửa của
   nó.
+
+**`V49`** thêm các cột trống để ghi lại [liên kết do Notion tự thêm](automation.md#the-links-notion-adds)
+vào một trang ra sao; 1.6.0 gỡ chúng sau khi gửi hoặc sửa trang. Việc gỡ cần quyền **Read content** và
+**Update content** của integration Notion. Thiếu chúng, trang vẫn được gửi như trước, các liên kết còn
+lại, và lần chạy nói rõ điều đó. Các trang đã có trong Notion không bị đụng tới.
 
 Không request nào tới AI hay DeepL thay đổi, và không có cấu hình mới. Quay lại 1.5.x cần bản sao lưu
 đã tạo trước khi nâng cấp.

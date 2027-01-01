@@ -16,7 +16,7 @@ deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
 health, member management, audience retirement, review history, and foreign word slices: one
-Spring Boot application, PostgreSQL/Flyway V1-V48,
+Spring Boot application, PostgreSQL/Flyway V1-V49,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -429,6 +429,13 @@ changing behavior.
   or such an image makes v2 refuse the whole page. The heading ReleaseFlow wrote is left out, a
   person's is sent, and a warning is logged by its code, never its message (ADR-0024, amended
   2026-12-24).
+- The links Notion adds to a page are removed after the delivery is recorded, in a step that never
+  changes how it ended, taken only when no delivery can be claimed, and never while a correction
+  writes the page. A link is Notion's only when its address is `http://` and the text itself and the
+  note has no such link there. The page is read before every write, and anybody else's edit ends the
+  step for the whole page: one more write would hide that edit from a correction. At most 40 calls and
+  one minute; a write that may have landed is never repeated, and a link left is always reported
+  (ADR-0024, amended 2026-12-31).
 - A delivery made of more than one call fails by where it got to. Nothing is
   published until Zendesk's article call, so every way its token call can fail is
   `FAILED`, a 5xx included: only a call that may have written something becomes

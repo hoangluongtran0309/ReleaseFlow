@@ -4,6 +4,8 @@
 - Date: 2026-09-21
 - Amended: 2026-12-24, for the Markdown Notion is sent; see
   [the amendment](#amendment-2026-12-24-notion-flavored-markdown-v2)
+- Amended: 2026-12-31, for the links Notion adds; see
+  [the amendment](#amendment-2026-12-31-the-links-notion-adds)
 
 ## Context
 
@@ -130,3 +132,93 @@ A trial on a real workspace, with a published note, settled what `v2` needs:
 **Not decided here:** Notion turns names such as `README.md` or `localhost` into links whatever
 escapes surround them. No Markdown prevents it but a code span, so the guide says so, and #238
 decides the rest.
+
+## Amendment, 2026-12-31: the links Notion adds
+
+Notion turns names in a page's text into links the note doesn't have: `README.md`,
+`cli.properties`, `localhost`, a bare host name. `.md` and `.properties` are real top-level domains,
+so a file name in a published note can lead to a site anybody may register (#238).
+
+A trial on a real workspace (2026-12-24) found that `v2` adds them whatever escapes surround the
+name, that one block sent again without the link stays plain and nothing else on the page moves, and
+that a correction can bring a removed link back. Notion's changelog and its `v2` reference, read
+again on 2026-12-31, offer no way to turn them off.
+
+**Decision: after a Notion delivery or correction has succeeded, the worker removes the links Notion
+added, in a step of its own.** The page is still written as Markdown, in one call.
+
+- **The delivery stays as it ended.** The step starts after the outcome is recorded, with no
+  transaction open, and its own outcome is recorded beside it (`V49`). A step that fails, or whose
+  worker stops, leaves a `SUCCEEDED` delivery: a failed action could be run again, and that would
+  create a second page.
+- **Deliveries go first.** The worker takes the step only when no delivery can be claimed, so a
+  release's messages and emails don't wait behind it. One that becomes due while a step is under way
+  waits for that step, at most a minute.
+- **A note that names nothing Notion may link costs no call.** The Markdown that was sent, the
+  correction line included, is read for `localhost` and for words joined by dots whose last has two
+  letters or more, outside code, the note's links, and addresses written in full. This finds more
+  than Notion links, such as `build.gradle`. That costs a few reads, where a list of top-level
+  domains would go out of date.
+- **A link is Notion's when its address is `http://` and the text itself**, letter case and a final
+  `/` aside, and the note has no such link of its own in that block. An address written in full keeps
+  its link: it leads where it says.
+- **It reads only where such a link can be**: the page's blocks, and those under a block whose part of
+  the note has such a name below it. Below a block the step doesn't repair, such as a callout, it
+  always reads, because the note can't say what is there; only a child page or a child database is
+  left unread, since what is in it belongs to another page. A block is sent again as it was read,
+  with its formatting and the note's own links, and without Notion's.
+- **A `default` colour is left out.** The API reads `default` for text nobody chose a colour for, but
+  keeps one that is sent as a colour somebody chose, and code then loses its red. A run's
+  `annotations.color` is therefore sent only when it is another colour.
+- **It repairs paragraphs, headings, bulleted and numbered list items, to-dos, quotes, and table
+  rows.** Notion's API replaces a table row's cells as a whole, so the row is sent with all of them.
+  Any other block keeps its link, an image's caption for one, and so does a block whose text isn't
+  the note's, or that holds a mention or an equation. The result then says that links remain.
+- **Somebody else's edit ends the step for the whole page.** A correction trusts the page's last
+  editor to tell whether a person changed it
+  ([ADR-0046](0046-correcting-a-published-note.md#amendment-2026-12-13-slice-b-and-a-first-delivery-from-the-correction-form)),
+  so one more write here would hide that person's edit, and the next correction would write over it.
+  The page is read right before every write, and a block a person edited last ends the step too. An
+  edit between that read and the write goes unseen, the same window of one request a correction has.
+- **At most 40 calls and one minute**, for a delivery and a correction alike. Each call has
+  `RELEASEFLOW_AUTOMATION_TIMEOUT`, but never more than 10 seconds, and none starts that could end
+  after the minute. When Notion answers `429` and says how long to wait, the step waits once, if the
+  time allows, and reads the page again before it writes. A read answered `529` is treated the same.
+  A write that may have landed is never sent again.
+- **A step and a correction never write one page at once.** A correction waits for a step under way,
+  and a step isn't taken while a correction is running. A step whose worker stopped is closed after
+  the same five minutes as a delivery, as `notion_links_step_stopped`, so it holds a correction up no
+  longer than that. Both sides lock the page's deliveries and look again before they claim it.
+- **A correction doesn't wait for a step that hasn't started**, because it writes the whole page
+  again. Once it has succeeded, that step is dropped, as `SUPERSEDED`. If it fails, the step still has
+  its page.
+- **The run says what happened**, on the Automation page and in the API: how many links were removed,
+  how many are left, or that some may be, and why. It also warns that removing them by hand makes that
+  person the page's last editor, so ReleaseFlow then refuses to correct the page.
+
+**What it needs.** Reading and changing blocks takes the integration's **Read content** and **Update
+content** capabilities, as a correction does. Without them the page is delivered as before, the links
+stay, and the run names the capability.
+
+**Not decided here**
+
+- A button to try again. The next correction tries again by itself.
+- Pages already in Notion are not touched. A correction of one is cleaned up like any other.
+- An e-mail address. Notion makes it a `mailto:` link, which leads where it says, so it stays.
+
+**A trial of the step on a real workspace, 2026-12-31 and 2027-01-01**, found that:
+
+- the links are gone in Notion's app, and what is under a repaired item stays;
+- after a person's edit, the step wrote nothing;
+- a GitHub alert becomes a plain quote with `[!NOTE]` as text, not a callout, and the step repairs it;
+- an e-mail address becomes a `mailto:` link, which the step leaves alone;
+- code in a repaired block took the colour of plain text, which only the app shows. The step had sent
+  `default` back as it read it. The same block sent again without it turned red again, hence the rule
+  above, and with that rule the code in another repaired quote stayed red;
+- a correction kept every block whose text was the same. In the first trial the one block that had
+  been repaired got its link back; in this one none of eight did, and the trials don't say why. So the
+  step also reads the page after a correction, and removes what it finds.
+
+**Tests.** They run against a stand-in that keeps a page's blocks, adds links as the first trial saw
+Notion do, and tells a colour that was sent from one that wasn't. In it, a correction brings every
+link back, which is the harder case.

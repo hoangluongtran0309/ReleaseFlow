@@ -100,6 +100,27 @@ class AutomationActionRun {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    // The step that removes the links Notion added to the delivered page (V49); null when the
+    // delivery has none. It never changes the delivery's own status.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "link_cleanup_status", length = 20)
+    private LinkCleanupStatus linkCleanupStatus;
+
+    @Column(name = "link_cleanup_removed")
+    private Integer linkCleanupRemoved;
+
+    @Column(name = "link_cleanup_remaining")
+    private Integer linkCleanupRemaining;
+
+    @Column(name = "link_cleanup_reason", length = 100)
+    private String linkCleanupReason;
+
+    @Column(name = "link_cleanup_claimed_at")
+    private Instant linkCleanupClaimedAt;
+
+    @Column(name = "link_cleanup_completed_at")
+    private Instant linkCleanupCompletedAt;
+
     protected AutomationActionRun() {
     }
 
@@ -191,6 +212,42 @@ class AutomationActionRun {
      */
     void recordSentBody(String sha256) {
         this.sentBodySha256 = sha256;
+    }
+
+    /** Leaves the page's links to a later step, now that the delivery succeeded. */
+    void awaitLinkCleanup() {
+        this.linkCleanupStatus = LinkCleanupStatus.PENDING;
+    }
+
+    void claimLinkCleanup(Instant now) {
+        this.linkCleanupStatus = LinkCleanupStatus.RUNNING;
+        this.linkCleanupClaimedAt = now;
+    }
+
+    /** True only for the worker still holding the step's current claim. */
+    boolean isLinkCleanupClaimedAt(Instant claim) {
+        return linkCleanupStatus == LinkCleanupStatus.RUNNING && claim.equals(linkCleanupClaimedAt);
+    }
+
+    void finishLinkCleanup(LinkCleanupResult result, Instant now) {
+        this.linkCleanupStatus = result.reason() == null ? LinkCleanupStatus.CLEAN : LinkCleanupStatus.LINKS_REMAIN;
+        this.linkCleanupRemoved = result.removed();
+        this.linkCleanupRemaining = result.remaining();
+        this.linkCleanupReason = result.reason();
+        this.linkCleanupCompletedAt = now;
+    }
+
+    /** Closes a step nobody finished: nobody knows how many links it removed. */
+    void abandonLinkCleanup(Instant now) {
+        this.linkCleanupStatus = LinkCleanupStatus.LINKS_REMAIN;
+        this.linkCleanupReason = LinkCleanupResult.STEP_STOPPED;
+        this.linkCleanupCompletedAt = now;
+    }
+
+    /** What became of the links Notion added, or null when the delivery has no such step. */
+    LinkCleanupView linkCleanup() {
+        return linkCleanupStatus == null ? null : new LinkCleanupView(linkCleanupStatus, linkCleanupRemoved,
+                linkCleanupRemaining, linkCleanupReason, linkCleanupCompletedAt);
     }
 
     void retry() {

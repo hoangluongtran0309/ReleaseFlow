@@ -444,6 +444,27 @@
                                 <span class="text-xs text-slate-600"
                                       th:if="${action.status.name() == 'FAILED' && action.errorCode == 'correction_read_failed'}"
                                       th:text="#{ui.automation.failedCorrectionReadFailed}">The page could not be read, so nothing was changed.</span>
+                                <!--/* What became of the links Notion added to the page (ADR-0024, amended 2026-12-31). The delivery succeeded either way. */-->
+                                <th:block th:if="${action.linkCleanup != null}" th:with="links=${action.linkCleanup}">
+                                    <span class="text-xs text-slate-600"
+                                          th:if="${links.status.name() == 'PENDING' or links.status.name() == 'RUNNING'}"
+                                          th:text="#{ui.automation.links.underWay}">Links Notion may have added are being removed.</span>
+                                    <span class="text-xs text-slate-600"
+                                          th:if="${links.status.name() == 'SUPERSEDED'}"
+                                          th:text="#{ui.automation.links.superseded}">A later correction wrote this page again.</span>
+                                    <span class="text-xs text-slate-600"
+                                          th:if="${links.removed != null and links.removed > 0}"
+                                          th:text="#{ui.automation.links.removed(${links.removed})}">Removed 6 links Notion had added.</span>
+                                    <th:block th:if="${links.status.name() == 'LINKS_REMAIN'}">
+                                        <span class="text-xs text-slate-600"
+                                              th:text="${links.remaining == null} ? #{ui.automation.links.mayRemain} : #{ui.automation.links.remain(${links.remaining})}">2 links Notion added are still on the page.</span>
+                                        <span class="text-xs text-slate-600"
+                                              th:text="#{${'ui.automation.links.reason.' + links.reason}}">The integration lacks the Update content capability.</span>
+                                        <span class="text-xs text-slate-600"
+                                              th:unless="${links.reason == 'notion_links_page_changed'}"
+                                              th:text="#{ui.automation.links.byHand}">Removing them in Notion yourself makes you the page's last editor, so a later correction is refused.</span>
+                                    </th:block>
+                                </th:block>
                                 <a class="link" th:if="${action.externalReference != null}" th:href="${action.externalReference}"
                                    rel="noreferrer noopener" target="_blank" th:text="#{ui.automation.open}">Open</a>
                             </li>

@@ -319,6 +319,9 @@ bại (`correction_read_failed`), khi nội dung vượt giới hạn của Noti
 trước mọi lời gọi), hoặc khi lần gửi được sửa không ghi lại liên kết tới trang nào
 (`correction_target_unknown`, trước mọi lời gọi); xem
 [Sửa một trang Notion](automation.md#correcting-a-notion-page).
+Một action Notion đã thành công có thể có `linkCleanup`: các liên kết do Notion tự thêm vào trang ra
+sao. Nó không bao giờ đổi `status` của chính action đó; xem
+[Liên kết do Notion tự thêm](automation.md#the-links-notion-adds).
 Một action của lần chạy sửa có `kind`: `CORRECTION` khi nó thay thế một lần gửi, được
 `correctsRevision` nêu tên, hoặc `FIRST_DELIVERY` khi nó gửi bản sửa đổi mới nhất tới một action
 chỉ từng bị bỏ qua; xem [Gửi một bản sửa](automation.md#delivering-a-correction).

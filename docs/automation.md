@@ -97,10 +97,47 @@ A Notion page holds the note's text, with these differences:
   text too.
 - **An image inside a line of text becomes a link** with the image's alt text. An image on its own,
   with a blank line before and after it, stays an image.
-- **Notion adds links of its own.** It turns names such as `README.md`, `cli.properties`, or
-  `localhost` into links to a site of that name, which may belong to anybody. ReleaseFlow can't
-  prevent it. In the note, writing the name as code, between backticks, prevents it. A
-  correction's reason shows as typed, backticks included, so that doesn't work there.
+- **Notion adds links of its own, and ReleaseFlow removes them.** Notion turns names such as
+  `README.md`, `cli.properties`, or `localhost` into links to a site of that name, which may belong
+  to anybody. ReleaseFlow removes them shortly after it has written the page; see
+  [the links Notion adds](#the-links-notion-adds). An address written in full, such as
+  `http://localhost:8090`, keeps its link.
+
+### The links Notion adds
+
+After a Notion delivery or correction succeeds, ReleaseFlow reads the page and removes the links that
+Notion added and the note doesn't have. This happens once no other delivery is waiting, and only when
+the note holds a name that Notion may link. The delivery stays **Succeeded** whatever comes of it, and
+the run says how it went:
+
+| The run says | `linkCleanup.status` | What it means |
+| --- | --- | --- |
+| Waiting to be removed | `PENDING`, `RUNNING` | The page is written; the links are next |
+| Removed 3 links, or nothing | `CLEAN` | No link that Notion added is left. Nothing is shown when Notion added none |
+| 2 links are still on the page, or some may be | `LINKS_REMAIN` | See the reason below |
+| A later correction wrote this page again | `SUPERSEDED` | The correction's own line says what became of the links |
+
+| `linkCleanup.reason` | Why links stay |
+| --- | --- |
+| `notion_links_read_denied` | Notion refused to show the page: check the token and the integration's **Read content** capability |
+| `notion_links_update_denied` | Notion refused to change the page: check the integration's **Update content** capability |
+| `notion_links_page_changed` | Somebody else edited the page last, or it is gone, in the trash, archived, or no longer shared. ReleaseFlow leaves the whole page alone |
+| `notion_links_other_block` | The link is in a block ReleaseFlow doesn't change, such as an image's caption, or in text that isn't the note's |
+| `notion_links_limit_reached` | The page needed more than 40 calls or one minute |
+| `notion_links_unanswered` | Notion didn't answer, or asked ReleaseFlow to wait too long |
+| `notion_links_refused` | Notion refused a change, or kept the link |
+| `notion_links_step_stopped` | ReleaseFlow stopped before it finished |
+| `notion_links_page_unknown` | The delivery recorded no link to a page |
+
+ReleaseFlow repairs paragraphs, headings, list items, to-dos, quotes, and table rows.
+
+Nothing is tried again by itself, but the next correction of the page removes its links anew. You can
+also remove them in Notion yourself. That makes you the page's last editor, though, and ReleaseFlow
+then refuses to correct the page (`notion_page_edited`). To keep Notion from linking a name at all,
+write it as code in the note, between backticks. A correction's reason shows as typed, backticks
+included, so that doesn't work there.
+
+Pages delivered before 1.6.0 keep the links they have until they are corrected.
 
 ## A rule another system calls
 
@@ -394,6 +431,10 @@ Correcting a page needs the integration's **Read content** and **Update content*
 besides **Insert content**, and the page must still be shared with it. Enabling a rule does not
 check them: a missing capability fails the correction as `notion_rejected`, with nothing written.
 
+A correction waits while ReleaseFlow is still removing
+[the links Notion added](#the-links-notion-adds) to that page, at most a minute, or five when
+ReleaseFlow stopped in the middle.
+
 ![The contributors' Notion page with its content replaced by the correction: the line "Corrected on 24 December 2026", then revision 2; Activity shows it was edited and created by the ReleaseFlow integration](assets/automation/a-19-correction-notion.webp)
 
 ## REST
@@ -455,7 +496,11 @@ runs it had not finished and frees its name. `GET /api/automation/runs` answers
 `{"items", "page", "size", "total"}`, with `size` between 1 and 100. Each of a run's
 actions has `noteRevision`, the revision of its note it carried
 ([ADR-0046](adr/0046-correcting-a-published-note.md)), or `null` when it carried no note;
-a run made before revisions existed carried revision `1`.
+a run made before revisions existed carried revision `1`. A Notion action also has `linkCleanup`,
+`{"status", "removed", "remaining", "reason", "completedAt"}`, or `null` when its note names nothing
+that Notion may link; see [the links Notion adds](#the-links-notion-adds). `remaining` is `null` when
+none is left, or when nobody knows how many are. `removed` is `null` until the step has ended, and
+when nobody knows how far it got.
 
 `GET /{id}/corrections?releaseId=` answers `{"ruleId", "releaseId", "releaseVersion", "items",
 "suggestedReason"}`. Each item is `{"ruleActionId", "position", "actionType", "audienceName",

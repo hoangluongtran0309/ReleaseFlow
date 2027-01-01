@@ -29,6 +29,9 @@ import java.util.regex.Pattern;
  * content: a page records who created it and who edited it last, and whether it is in the trash
  * or archived. Its URL has the shape Notion answers with today, {@code app.notion.com/p/}, the
  * title, a hyphen, and the page's 32 hexadecimal digits.
+ *
+ * <p>It also gives a page's blocks, read from its Markdown by {@link NotionStubBlocks} with the
+ * links Notion adds to names, and lets one block be changed.
  */
 public final class NotionStub implements AutoCloseable {
 
@@ -54,6 +57,11 @@ public final class NotionStub implements AutoCloseable {
     private volatile boolean applyRefusedUpdate;
     private volatile boolean stopAfterRead;
     private volatile List<Map<String, String>> warnings = List.of();
+    private final Map<String, NotionStubBlocks> blocks = new ConcurrentHashMap<>();
+    private volatile Failure blockReads = Failure.NONE;
+    private volatile Failure blockUpdates = Failure.NONE;
+    private volatile boolean keepsLinks;
+    private volatile int pageSize = 100;
 
     private NotionStub() {
         try {
@@ -144,9 +152,51 @@ public final class NotionStub implements AutoCloseable {
         stopAfterRead = true;
     }
 
+    /** The page's blocks as they are now, made of its Markdown when nobody read them yet. */
+    public NotionStubBlocks blocks(String id) {
+        return blocks.compute(id, (key, known) -> known != null && known.isOf(pages.get(id).markdown())
+                ? known : new NotionStubBlocks(id, pages.get(id).markdown()));
+    }
+
+    /** Somebody else edits one block in Notion, and so becomes the page's last editor. */
+    public void editBlockByHand(String id, String text, String edited) {
+        blocks(id).edit(text, edited, PERSON);
+        editedBy(id, PERSON);
+    }
+
+    /** Answers the next {@code times} reads of blocks with this status. */
+    public void failBlockReads(int status, int times, String retryAfter) {
+        blockReads = new Failure(status, times, retryAfter);
+    }
+
+    /** Answers the next {@code times} changes of a block with this status, changing nothing. */
+    public void failBlockUpdates(int status, int times, String retryAfter) {
+        blockUpdates = new Failure(status, times, retryAfter);
+    }
+
+    /** Saves a changed block with Notion's link still in it. */
+    public void keepLinks() {
+        keepsLinks = true;
+    }
+
+    /** Gives at most this many blocks in one answer. */
+    public void pageSize(int size) {
+        pageSize = size;
+    }
+
+    private void editedBy(String id, String editor) {
+        pages.computeIfPresent(id, (key, page) -> new Page(page.createdBy(), editor, page.inTrash(),
+                page.archived(), page.markdown()));
+    }
+
     public void reset() {
         requests.clear();
         pages.clear();
+        blocks.clear();
+        blockReads = Failure.NONE;
+        blockUpdates = Failure.NONE;
+        keepsLinks = false;
+        pageSize = 100;
         status = 200;
         delay = Duration.ZERO;
         redirectTo = null;
@@ -193,8 +243,72 @@ public final class NotionStub implements AutoCloseable {
             read(exchange, page.group(1));
         } else if (method.equals("PATCH") && page.matches() && page.group(2) != null) {
             replace(exchange, page.group(1), body);
+        } else if (method.equals("GET") && path.matches("/v1/blocks/[^/]+/children")) {
+            readBlocks(exchange, path.split("/")[3]);
+        } else if (method.equals("PATCH") && path.matches("/v1/blocks/[^/]+")) {
+            updateBlock(exchange, path.split("/")[3], body);
         } else {
             respond(exchange, 404, error("object_not_found"));
+        }
+    }
+
+    private void readBlocks(HttpExchange exchange, String parent) throws IOException {
+        Failure failure = blockReads;
+        if (failure.times() > 0) {
+            blockReads = failure.used();
+            fail(exchange, failure);
+            return;
+        }
+        List<Map<String, Object>> children = pages.containsKey(parent) ? blocks(parent).children(parent)
+                : blocks.values().stream().map(page -> page.children(parent)).filter(java.util.Objects::nonNull)
+                        .findFirst().orElse(null);
+        if (children == null) {
+            respond(exchange, 404, error("object_not_found"));
+            return;
+        }
+        Matcher cursor = Pattern.compile("start_cursor=(\\d+)").matcher(
+                exchange.getRequestURI().getQuery() == null ? "" : exchange.getRequestURI().getQuery());
+        int from = cursor.find() ? Integer.parseInt(cursor.group(1)) : 0;
+        int to = Math.min(children.size(), from + pageSize);
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("object", "list");
+        answer.put("results", children.subList(from, to));
+        answer.put("has_more", to < children.size());
+        answer.put("next_cursor", to < children.size() ? Integer.toString(to) : null);
+        respond(exchange, 200, JSON.writeValueAsString(answer));
+    }
+
+    private void updateBlock(HttpExchange exchange, String id, String body) throws IOException {
+        Failure failure = blockUpdates;
+        if (failure.times() > 0) {
+            blockUpdates = failure.used();
+            fail(exchange, failure);
+            return;
+        }
+        for (Map.Entry<String, NotionStubBlocks> page : blocks.entrySet()) {
+            Map<String, Object> block = page.getValue().update(id, JSON.readTree(body), INTEGRATION, keepsLinks);
+            if (block != null) {
+                editedBy(page.getKey(), INTEGRATION);
+                respond(exchange, 200, JSON.writeValueAsString(block));
+                return;
+            }
+        }
+        respond(exchange, 404, error("object_not_found"));
+    }
+
+    private static void fail(HttpExchange exchange, Failure failure) throws IOException {
+        if (failure.retryAfter() != null) {
+            exchange.getResponseHeaders().add("Retry-After", failure.retryAfter());
+        }
+        respond(exchange, failure.status(), error("stand_in_failure"));
+    }
+
+    private record Failure(int status, int times, String retryAfter) {
+
+        private static final Failure NONE = new Failure(200, 0, null);
+
+        private Failure used() {
+            return new Failure(status, times - 1, retryAfter);
         }
     }
 

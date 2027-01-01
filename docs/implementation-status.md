@@ -984,7 +984,7 @@ where it first appears; ADRs are linked from the slice they record.
     already escaped is unchanged; an image inside a line becomes a link with its alt text;
   - the heading ReleaseFlow wrote, in English or Vietnamese, is left out of both writes;
   - the codes of the warnings Notion answers a correction with are logged, never their messages.
-- The links Notion adds by itself to names such as `README.md` stay (#238).
+- The links Notion adds by itself to names such as `README.md` are removed since `V49` (#238, below).
 
 ### A public page's ETag names its build
 
@@ -1030,6 +1030,26 @@ where it first appears; ADRs are linked from the slice they record.
   - the page for a new audience opening with a template that leads with the headline and prints
     all four kinds, under the presets' labels in the Organization's output language;
   - no change to any AI or DeepL request.
+
+### The links Notion adds (V49)
+
+- [ADR-0024's 2026-12-31 amendment](adr/0024-notion-and-confluence-actions.md#amendment-2026-12-31-the-links-notion-adds)
+  (#238), with Flyway `V49`:
+  - after a Notion delivery or correction succeeded, a step of the worker's own that removes the links
+    Notion added and the note doesn't have, taken only when no delivery can be claimed, and never
+    changing how the delivery ended;
+  - no call when the note holds no name Notion may link; otherwise reads only where one can be, at
+    most 40 calls and one minute;
+  - paragraphs, headings, list items, to-dos, quotes, and table rows repaired; any other block keeps
+    its link and is counted;
+  - the page read before every write, and the step ended for the whole page when anybody but the
+    integration edited it last;
+  - a correction waiting for a step under way, for five minutes at most, and dropping one that hadn't
+    started;
+  - the outcome on the Automation page in both interface languages, and in the API as `linkCleanup`.
+- Tested against a stand-in, and tried on a real Notion workspace on 2026-12-31 and 2027-01-01. The
+  trial found that code in a repaired block lost its red, so a run's colour is now sent only when it
+  isn't `default`.
 
 ### An answer without a summary
 
