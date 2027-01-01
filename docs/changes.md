@@ -212,7 +212,10 @@ files or code for a tracker issue whose text names none, and no remarks about wh
 the evidence lacks, where an empty field belongs. It is also told not to say that nothing
 needs to be done, that no step is given, or that somebody should review the change, unless
 the change says so, and to keep a name in code, such as `cli.properties`, when the evidence
-writes it in code. ReleaseFlow doesn't check either.
+writes it in code. ReleaseFlow leaves out a remark that no step is given, such as "No migration
+step is specified.", from a narrative and from the limitations. When it stands beside a fact, as in
+"Deleting old artifacts is logged, and no migration step is specified.", the fact stays. It doesn't
+check the rest, apart from a narrative's [closing sentence](release-notes.md#what-each-audience-reads).
 
 A migration step has a kind:
 

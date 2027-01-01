@@ -57,6 +57,9 @@ section into the version's entry, and the GitHub release is written from it.
   decide how much a change concerns an audience, to end no headline with a period, and not to write
   that nothing needs doing or no step is given unless the change says so
   ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+- An AI narrative or limitation no longer remarks that no step is given, as in "No migration step is
+  specified." When the remark stands beside a fact, the fact stays. This needs no new AI request
+  ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
 - Classification requests to OpenAI and DeepSeek limit the answer to 16,000 tokens, as those to
   Anthropic already did. An answer cut off there is a failed classification, as before
   ([#241](https://github.com/hoangluongtran0309/ReleaseFlow/issues/241)).

@@ -1119,8 +1119,13 @@ where it first appears; ADRs are linked from the slice they record.
   - gpt-6-luna's 36 answers of 2027-01-01 to the first wording, three for each of twelve changes, all
     had their evidence. The prompt was then revised in five places: the order a relevance is decided
     in, the passage, a headline without a final period, no remark that nothing needs doing or no step is
-    given, and #113's code spans. No model has answered the revised prompt yet, and no filter is added
-    for a remark such as "No migration step is specified."
+    given, and #113's code spans;
+  - the round: gpt-6-luna answered all 101 changes three times with the revised prompt. None of the 303
+    answers was cut off, late, or unusable. Of 924 narratives, one has no evidence, no headline ends
+    in a period, and 12 remark that no step is given. 711 of 735 technical names are in code. In 116 of
+    417 cases the three answers don't agree on the relevance;
+  - a filter leaves that remark out of narratives and limitations, in English and Vietnamese, and keeps
+    the rest of its sentence. It reads only the answer, so no request changes (#113).
 - The trigger can't catch a wrong conclusion beside a right quotation, and nothing marks a claim that
   only one narrative makes.
 

@@ -1047,7 +1047,10 @@ qualified or another clause still asks something, so its kind becomes `none`. A 
 `limitations` reads as empty, and `Limitations.stated` drops every sentence of it that
 talks about the input ("not provided", "not specified", "no information", and their kin
 in English and Vietnamese) or only states the change's scope ("does not affect", "has
-no impact on", "only affects") rather than what the change does not do yet. Both read
+no impact on", "only affects") rather than what the change does not do yet. In limitations,
+headlines, and bodies, `Limitations` also leaves out a remark that no step is given ("no migration
+step is specified", #113). It goes by clause, split at a semicolon or at a comma before "and" or
+"but", and only when the whole clause is the remark, so a fact beside it stays. Both read
 only the answer, so the request, and replays recorded from it, are unchanged. `NeutralSummary` stores both;
 a summary stored before them reads its step as `UNSPECIFIED` (`MigrationKind`),
 which no template or label treats as required.

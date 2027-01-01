@@ -203,7 +203,11 @@ lại để nói như thay đổi của chính dự án này, không nêu tệp 
 dung của nó không nhắc tới, và không bình luận về những gì bằng chứng còn thiếu, chỗ đó để trống.
 AI cũng được dặn không viết rằng không cần làm gì, rằng không có bước nào được nêu, hay rằng ai đó nên
 review thay đổi, trừ khi chính thay đổi nói vậy, và giữ một cái tên ở dạng code, như `cli.properties`,
-khi bằng chứng viết nó ở dạng code. ReleaseFlow không kiểm tra hai điều này.
+khi bằng chứng viết nó ở dạng code. ReleaseFlow bỏ câu nhận xét rằng không có bước nào được nêu, như
+"No migration step is specified.", khỏi narrative và khỏi phần giới hạn. Khi nhận xét đó đứng cạnh một
+thông tin, như trong "Deleting old artifacts is logged, and no migration step is specified.", thông tin
+được giữ lại. ReleaseFlow không kiểm tra những điều còn lại, trừ
+[câu cuối](release-notes.md#what-each-audience-reads) của một narrative.
 
 Một bước chuyển đổi có loại:
 

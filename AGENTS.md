@@ -294,8 +294,9 @@ changing behavior.
 - A dependency update's quoted upstream notes never reach the AI; it is breaking
   only when its own words say so, and the prompt says that only to a dependency
   update. "If unsure, it is breaking and needs review" is the first breaking rule. An AI limitation about the input itself, or
-  one that only states the change's scope, is dropped; these filters read the
-  answer and never change the request. Every OpenAI and DeepSeek classification
+  one that only states the change's scope, is dropped, and so is a remark in a limitation,
+  headline, or body that no step is given, by whole clause, keeping the rest of its sentence;
+  these filters read the answer and never change the request. Every OpenAI and DeepSeek classification
   request uses the same temperature, set by `RELEASEFLOW_AI_TEMPERATURE`, `0` by default
   (ADR-0038), until a model refuses it (ADR-0039).
 - An AI narrative's closing sentence is left out only when it is the last of at least two and

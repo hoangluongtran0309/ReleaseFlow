@@ -168,6 +168,19 @@ class AiClassificationParserTest {
         assertThat(answer.narratives()).doesNotContainKey("end_user");
     }
 
+    // #113: beside a fact only the remark goes, and a headline with one goes as any other remark does.
+    @Test
+    void leavesOutARemarkThatNoStepIsGiven() {
+        AiClassification answer = parser.parse(withNarratives("""
+                {"operator":{"relevance":"full","headline":"No migration step is specified.","body":"Deleting old artifacts is logged, and no migration step is specified."},
+                 "end_user":{"relevance":"brief","headline":"Exports queue","body":"No customer action is described."}}"""), REQUEST);
+
+        assertThat(answer.narratives().get("operator"))
+                .isEqualTo(new AudienceNarrative(Relevance.FULL, "", "Deleting old artifacts is logged.").withEvidence(""));
+        assertThat(answer.narratives().get("end_user"))
+                .isEqualTo(new AudienceNarrative(Relevance.BRIEF, "Exports queue", "").withEvidence(""));
+    }
+
     @Test
     void leavesOutANarrativeThatSaysNothing() {
         AiClassification answer = parser.parse(withNarratives("""

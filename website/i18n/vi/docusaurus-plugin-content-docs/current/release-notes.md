@@ -83,8 +83,9 @@ theo thứ tự: `none`, khi ý định truyền đạt của audience nói rằ
 không nhận ra và cũng không cần nó; `full`, khi người đọc phải làm gì đó, hoặc cần chi tiết mà dòng
 tiêu đề không chứa hết; và `brief` trong mọi trường hợp còn lại. AI cũng viết một **dòng tiêu đề**, một dòng tối đa 20 từ, bên cạnh narrative. Dòng tiêu đề dài hơn, kéo
 qua nhiều dòng, hoặc nhận xét về bằng chứng còn thiếu sẽ bị bỏ, và mọi câu trong narrative nhận
-xét như vậy ("not provided", "not specified") cũng bị bỏ. Mức liên quan không xác định được coi là
-`full`.
+xét như vậy ("not provided", "not specified") cũng bị bỏ. Nhận xét rằng không có bước nào được nêu
+("no migration step is specified") cũng bị bỏ, và phần còn lại của câu được giữ. Mức liên quan không
+xác định được coi là `full`.
 
 Câu cuối của một narrative mà chỉ nói rằng không cần làm gì, như "No operational changes are
 required." hay "No action is required unless you want to use this feature in your scripts.", bị

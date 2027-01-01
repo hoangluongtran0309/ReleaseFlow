@@ -85,8 +85,9 @@ would neither notice nor need it; `full`, when the reader has to act or needs de
 headline can't hold; and `brief` in every other case. It also writes a **headline**, one line of
 at most 20 words, beside the narrative. A headline that is
 longer, runs over several lines, or remarks on missing evidence is dropped, and so is any
-sentence of a narrative that remarks on it ("not provided", "not specified"). An unknown
-relevance reads as `full`.
+sentence of a narrative that remarks on it ("not provided", "not specified"). A remark that no step
+is given ("no migration step is specified") is dropped too, and the rest of its sentence stays. An
+unknown relevance reads as `full`.
 
 A narrative's closing sentence that only says nothing needs doing, such as "No operational
 changes are required." or "No action is required unless you want to use this feature in your

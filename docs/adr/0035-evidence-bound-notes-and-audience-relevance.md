@@ -700,14 +700,39 @@ twelve changes of dbvault, three times each. A person read all 36 answers.
 - **The passage is the one that best supports the headline**, as the decision above now says.
 - **A headline has no final period**, and still no link.
 - **A narrative never says that nothing needs to be done, that no step is given, or that somebody
-  should review the change**, unless the change's own text says so. No filter is added for these
-  sentences: what the new wording leaves is counted first.
+  should review the change**, unless the change's own text says so. No filter was added for these
+  sentences at first: what the new wording leaves was counted, as below.
 - **A name that the evidence writes in code stays in code** in the neutral summary, the headline, and the
   body ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)). The prompt asks for it and
   ReleaseFlow doesn't check it. DeepL's answer already gets its source's code spans back
   ([ADR-0040](0040-translation-placeholders.md)).
 
-The pilot's answers belong to the first wording, so its twelve changes are asked again with the others.
+The pilot's answers belong to the first wording, so its twelve changes were asked again with the others.
+
+**What the round found.** gpt-6-luna then answered all 101 changes three times with the prompt as
+revised.
+
+- None of the 303 answers was cut off, late, or unusable.
+- Of 924 narratives, one has no evidence, and no headline ends in a period.
+- 711 of 735 technical names are in code.
+- In 116 of 417 cases, one audience of one change, the three answers don't agree on the relevance.
+- 12 narratives still remark that no step is given.
+
+**A remark that no step is given is left out** (2027-01-02,
+[#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
+
+- **It is a remark about the input**, like "Rollback steps are not provided.", and is treated as one: in
+  limitations, headlines, and bodies, in English and Vietnamese, and never in a person's words.
+- **Only the remark goes.** "Deleting old artifacts is logged, and no migration step is specified."
+  becomes "Deleting old artifacts is logged." A sentence is read clause by clause, split at a semicolon
+  or at a comma before "and" or "but".
+- **The whole clause has to be the remark.** "It makes no changes to backups." and "If no backups would
+  be deleted, the command says so in one line." stay. So does a sentence whose remaining words start
+  with what may be a name in lower case.
+- **A clause that only names the subject goes with it**: "This change describes console behavior; it does
+  not describe a deployment or configuration change."
+- **The request doesn't change.** The filter reads the answer, so it can be measured on the 303 recorded
+  ones. A limitation that repeats a narrative stays, and is decided separately.
 
 **What it can't do.** The trigger can't catch a wrong conclusion beside a right quotation. Both
 narratives above could quote their change and pass. The passage under the narrative makes that
