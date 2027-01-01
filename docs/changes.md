@@ -209,7 +209,10 @@ consequence the change does not describe (a crash, an outage, a blocked startup)
 no place in the product the change or the Project context does not name, nothing
 from a dependency's quoted changelog presented as this project's own change, no
 files or code for a tracker issue whose text names none, and no remarks about what
-the evidence lacks, where an empty field belongs.
+the evidence lacks, where an empty field belongs. It is also told not to say that nothing
+needs to be done, that no step is given, or that somebody should review the change, unless
+the change says so, and to keep a name in code, such as `cli.properties`, when the evidence
+writes it in code. ReleaseFlow doesn't check either.
 
 A migration step has a kind:
 
@@ -253,8 +256,8 @@ release page is never replaced by a later AI answer.
 
 ### What a narrative rests on
 
-For each narrative, the AI quotes the passage it rests on: at most 30 words, copied from the change,
-its linked issues, or the Project context, in their own language. ReleaseFlow looks for the passage
+For each narrative, the AI quotes the one passage that best supports its headline: at most 30 words,
+copied from the change, its linked issues, or the Project context, in their own language. ReleaseFlow looks for the passage
 in what it sent. White space, letter case, Markdown marks, and the shape of quotation marks, dashes,
 and ellipses make no difference.
 

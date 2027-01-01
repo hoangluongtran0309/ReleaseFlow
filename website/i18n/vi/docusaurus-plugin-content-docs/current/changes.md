@@ -201,6 +201,9 @@ không mô tả (crash, ngừng dịch vụ, không khởi động được), kh
 thay đổi hay ngữ cảnh Project không nhắc tới, không lấy changelog của một dependency được trích
 lại để nói như thay đổi của chính dự án này, không nêu tệp hay code cho một tracker issue mà nội
 dung của nó không nhắc tới, và không bình luận về những gì bằng chứng còn thiếu, chỗ đó để trống.
+AI cũng được dặn không viết rằng không cần làm gì, rằng không có bước nào được nêu, hay rằng ai đó nên
+review thay đổi, trừ khi chính thay đổi nói vậy, và giữ một cái tên ở dạng code, như `cli.properties`,
+khi bằng chứng viết nó ở dạng code. ReleaseFlow không kiểm tra hai điều này.
 
 Một bước chuyển đổi có loại:
 
@@ -242,7 +245,7 @@ giờ bị câu trả lời AI sau đó thay thế.
 
 ### Narrative dựa vào đâu {#what-a-narrative-rests-on}
 
-Với mỗi narrative, AI trích đoạn mà nó dựa vào: tối đa 30 từ, chép từ thay đổi, các issue liên kết của
+Với mỗi narrative, AI trích một đoạn làm chỗ dựa tốt nhất cho dòng tiêu đề: tối đa 30 từ, chép từ thay đổi, các issue liên kết của
 nó, hoặc ngữ cảnh Project, giữ nguyên ngôn ngữ của nguồn. ReleaseFlow tìm đoạn đó trong dữ liệu đã
 gửi. Khoảng trắng, chữ hoa hay thường, ký hiệu Markdown, và kiểu dấu ngoặc kép, dấu gạch hay dấu ba
 chấm không làm kết quả khác đi.

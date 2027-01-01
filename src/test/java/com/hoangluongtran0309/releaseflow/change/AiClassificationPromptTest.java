@@ -84,8 +84,10 @@ class AiClassificationPromptTest {
                     .isEqualTo("[\"relevance\",\"evidence\",\"headline\",\"body\"]");
         }
         assertThat(AiClassificationPrompt.system(request))
-                .contains("relevance (none when this reader would neither notice nor need the change")
-                .contains("one line of at most 20 words, without links")
+                .contains("relevance (decide in this order: none when the audience's intent says that a change like this is none,"
+                        + " or when this reader would neither notice nor need the change; full when the reader has to act, or"
+                        + " needs detail that the headline cannot hold; brief in every other case)")
+                .contains("one line of at most 20 words, without links or a final period)")
                 .contains("return relevance none with an empty headline, body, and evidence");
     }
 
@@ -93,8 +95,8 @@ class AiClassificationPromptTest {
     @Test
     void asksForAQuotationInItsOwnLanguageAndNeverForNothingWhenTheChangeIsThin() {
         assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "")))
-                .contains("evidence (one passage of at most " + NarrativeEvidence.WORDS + " words that this narrative rests on,"
-                        + " copied character by character from the change, its linked issues, or project_context, in the"
+                .contains("evidence (the one passage, of at most " + NarrativeEvidence.WORDS + " words, that best supports the"
+                        + " headline, copied character by character from the change, its linked issues, or project_context, in the"
                         + " language of its source; an empty string when relevance is none)")
                 .contains("category values are identifiers; never translate them. A narrative's evidence is a quotation:"
                         + " copy it as it is written, and never translate it into output_language.")
@@ -102,6 +104,17 @@ class AiClassificationPromptTest {
                 .contains("Leave the field empty instead; what_changed restates the title.")
                 .contains("that alone does not make the change breaking: leave breaking_change false.")
                 .contains("return relevance brief with a headline that restates the change, never none.");
+    }
+
+    // What the pilot of 2027-01-01 found: a note that says no step is given, and names written as plain words.
+    @Test
+    void asksForNoRemarkThatNothingIsToBeDoneAndForNamesInCode() {
+        assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "")))
+                .contains("Never write that nothing needs to be done, that no step is given, or that somebody should review"
+                        + " the change, unless the change's own text says so.")
+                .endsWith("\n- A name that the evidence writes in code, between backticks, such as a file, path, command,"
+                        + " option, setting, field, or value, is written in code in every neutral_core value, headline, and"
+                        + " body too, exactly as it is there.\n");
     }
 
     // #245: what the parser needs to judge an answer without a summary is never sent.

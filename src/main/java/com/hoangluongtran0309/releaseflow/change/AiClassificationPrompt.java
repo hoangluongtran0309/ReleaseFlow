@@ -73,9 +73,9 @@ final class AiClassificationPrompt {
             - suggested_category: an object with code, display_name, group, and rationale. Fill it only when the change is clear but no listed category fits: then return category UNKNOWN, propose one new category (code in UPPER_SNAKE_CASE, a short display name, the closest group, and why none of the listed categories fits), and set needs_human_review to true. Otherwise return empty strings and the group other.
             - context_sufficiency: an object with score (an integer from 0 to 100) and reasons (a few short upper-snake-case codes for missing source evidence, such as NO_PROBLEM_STATEMENT). Score how much evidence the pull request gives about what changed and why, not how well it is written.
             - narratives: an object with one entry for each audience listed in the user message, keyed by the audience's code. Each entry explains this same change to that audience, following the audience's intent, with four strings:
-              relevance (none when this reader would neither notice nor need the change, as the audience's intent describes; brief when its headline is enough; full when the reader needs the detail),
-              evidence (one passage of at most 30 words that this narrative rests on, copied character by character from the change, its linked issues, or project_context, in the language of its source; an empty string when relevance is none),
-              headline (this reader's lead for the change: one line of at most 20 words, without links),
+              relevance (decide in this order: none when the audience's intent says that a change like this is none, or when this reader would neither notice nor need the change; full when the reader has to act, or needs detail that the headline cannot hold; brief in every other case),
+              evidence (the one passage, of at most 30 words, that best supports the headline, copied character by character from the change, its linked issues, or project_context, in the language of its source; an empty string when relevance is none),
+              headline (this reader's lead for the change: one line of at most 20 words, without links or a final period),
               body (one or two sentences for this reader; an empty string when relevance is none).
 
             Rules:
@@ -90,11 +90,12 @@ final class AiClassificationPrompt {
               - Never say where something is found in the product, or how a person reaches it, unless the change or project_context says so.
               - Text the change quotes from another project, such as a dependency's release notes or changelog, describes that dependency. Never turn it into a change or an action of this project unless the change's own words apply it.
               - For a tracker_issue, never name files, code, or configuration it changed unless its own text does.
-              - A migration step is required only when the evidence says installations cannot do without it. Never write that nothing needs to be done when the evidence describes a step.
+              - A migration step is required only when the evidence says installations cannot do without it. Never write that nothing needs to be done, that no step is given, or that somebody should review the change, unless the change's own text says so.
               - Never write about what the evidence lacks, such as details that are not given or a summary that is limited. Leave the field empty instead; what_changed restates the title.
             - neutral_core states the facts once. The narratives express the same facts for different readers: they differ in the kind of information they keep, not merely in wording, and never add facts the evidence does not support.
             - The keys of narratives are exactly the audience codes given. Never invent, omit, or translate a code. When the evidence shows that an audience is not concerned, return relevance none with an empty headline, body, and evidence. When it is too thin to tell, return relevance brief with a headline that restates the change, never none.
             - Write every neutral_core value and every narrative headline and body in the language named by output_language. The field names, audience codes, relevance values, and category values are identifiers; never translate them. A narrative's evidence is a quotation: copy it as it is written, and never translate it into output_language.
+            - A name that the evidence writes in code, between backticks, such as a file, path, command, option, setting, field, or value, is written in code in every neutral_core value, headline, and body too, exactly as it is there.
             """;
 
     private static final String BASE_SCHEMA = """
@@ -177,7 +178,7 @@ final class AiClassificationPrompt {
 
     /**
      * The response schema: the category codes to choose from, and one required narrative per
-     * audience code, each with a relevance, the passage it rests on, a headline, and a body
+     * audience code, each with a relevance, the passage that best supports its headline, a headline, and a body
      * (ADR-0035).
      */
     static ObjectNode responseSchema(AiClassificationRequest request, ObjectMapper objectMapper) {

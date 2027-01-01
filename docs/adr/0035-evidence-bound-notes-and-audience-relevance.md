@@ -647,8 +647,8 @@ clear a job ran successfully, though a failed job shows the same label. Nothing 
 
 **Decision.** The AI quotes, for each narrative, the passage of the change it rests on.
 
-- **One passage of at most 30 words**, copied character by character from the change, its linked
-  issues, or the Project's context, in the language of its source. The rule about the output
+- **The one passage, of at most 30 words, that best supports the headline**, copied character by
+  character from the change, its linked issues, or the Project's context, in the language of its source. The rule about the output
   language says so too, so that it is never translated. It is empty when the relevance is `none`.
   The response schema requires the field, `evidence`, for every audience, before the headline and
   the body, so the AI quotes before it writes.
@@ -675,6 +675,39 @@ clear a job ran successfully, though a failed job shows the same label. Nothing 
 - **Reviewers see it, and nobody else.** The change page and the Review tab show it under the
   narrative, and the changes API gives it as `audienceNarrativeDetails.<code>.evidence`. It never
   reaches a note, a revision, DeepL, a later AI request, a public page, or an Action.
+
+**What the pilot found.** On 2027-01-01, gpt-6-luna answered the first wording of this prompt for
+twelve changes of dbvault, three times each. A person read all 36 answers.
+
+- No answer was cut off, refused, or without its evidence, and no fact was one its source doesn't
+  support. Luna says far less often than gpt-4.1 that nothing needs doing. So the design above stands.
+- **The relevance was not stable.** In 16 of 52 cases, one audience of one change, the three answers
+  disagree, and 3 of them jump between `full` and `none`. dbvault #27 changes only documentation, which
+  the operators' intent calls `none`. Two answers said `full`.
+- **A passage could be true and support little**: "Only `true` counts." under the headline "Remote HTTP
+  CLI settings need HTTPS or an explicit opt-out".
+- **10 of 120 headlines ended in a period.**
+- **Some narratives remarked on the change instead of describing it**: "No migration step is
+  specified.", "No action is described.", "Review the change before release."
+- **A name that the change writes in code was written in code in 50 of 93 places.** gpt-4.1 did so in
+  none.
+
+**Five changes to the prompt**, before the other changes are recorded:
+
+- **The relevance is decided in an order.** First `none`, when the audience's intent says that a change
+  like this is none, or the reader would neither notice nor need it. Then `full`, when the reader has to
+  act or needs detail the headline can't hold. `brief` is every other case.
+- **The passage is the one that best supports the headline**, as the decision above now says.
+- **A headline has no final period**, and still no link.
+- **A narrative never says that nothing needs to be done, that no step is given, or that somebody
+  should review the change**, unless the change's own text says so. No filter is added for these
+  sentences: what the new wording leaves is counted first.
+- **A name that the evidence writes in code stays in code** in the neutral summary, the headline, and the
+  body ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)). The prompt asks for it and
+  ReleaseFlow doesn't check it. DeepL's answer already gets its source's code spans back
+  ([ADR-0040](0040-translation-placeholders.md)).
+
+The pilot's answers belong to the first wording, so its twelve changes are asked again with the others.
 
 **What it can't do.** The trigger can't catch a wrong conclusion beside a right quotation. Both
 narratives above could quote their change and pass. The passage under the narrative makes that
@@ -706,7 +739,7 @@ leave it out of every note.
 
 - **`none` needs evidence.** The prompt asks for `none` when the evidence shows that an audience is
   not concerned. When it is too thin to tell, it asks for `brief`, with a headline that restates the
-  change, and never `none`.
+  change, and never `none`. The order the amendment above gives the three relevances doesn't change this.
 - **Too little evidence is not a breaking change.** When a change says nothing at all about what it
   does, that alone leaves `breaking_change` false, and the change needs review. "If you are unsure
   whether the change is breaking" stays the first of the breaking rules, for every other doubt.

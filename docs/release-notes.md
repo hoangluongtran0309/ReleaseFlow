@@ -79,9 +79,11 @@ the audience's main template, so translate the labels under **Language templates
 
 ### What each audience reads
 
-For each audience, the AI says how much a change concerns it: `none` (this reader would
-neither notice nor need it), `brief` (its headline is enough), or `full`. It also writes a
-**headline**, one line of at most 20 words, beside the narrative. A headline that is
+For each audience, the AI says how much a change concerns it. It is told to decide in this
+order: `none`, when the audience's intent says that a change like this is none or this reader
+would neither notice nor need it; `full`, when the reader has to act or needs detail that the
+headline can't hold; and `brief` in every other case. It also writes a **headline**, one line of
+at most 20 words, beside the narrative. A headline that is
 longer, runs over several lines, or remarks on missing evidence is dropped, and so is any
 sentence of a narrative that remarks on it ("not provided", "not specified"). An unknown
 relevance reads as `full`.

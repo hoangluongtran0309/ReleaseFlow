@@ -51,6 +51,12 @@ section into the version's entry, and the GitHub release is written from it.
   summary empty, not to call it breaking for that alone, and to keep it as `brief` in a note when it
   can't tell whether the audience is concerned. Small changes may appear in more notes
   ([#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)).
+- The AI is asked to keep a name in code when the change writes it in code, such as `cli.properties`, in
+  the summary, the headline, and the narrative
+  ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)). It is also told in which order to
+  decide how much a change concerns an audience, to end no headline with a period, and not to write
+  that nothing needs doing or no step is given unless the change says so
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
 - Classification requests to OpenAI and DeepSeek limit the answer to 16,000 tokens, as those to
   Anthropic already did. An answer cut off there is a failed classification, as before
   ([#241](https://github.com/hoangluongtran0309/ReleaseFlow/issues/241)).

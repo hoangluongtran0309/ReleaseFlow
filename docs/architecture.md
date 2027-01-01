@@ -1035,7 +1035,8 @@ it through `ProjectService.context` before the call, outside any transaction.
 The instructions forbid, in every field, consequences, product locations, and
 tracker-issue files the evidence does not state, a dependency's quoted
 changelog presented as this project's change, and remarks about missing
-evidence. `neutral_core` gains `migration_kind` and `limitations`. The parser
+evidence, that nothing needs doing, or that no step is given. They ask for a name the evidence
+writes in code to stay in code (amended 2026-12-31). `neutral_core` gains `migration_kind` and `limitations`. The parser
 never rejects an answer over the kind: `none` with a step becomes `recommended`,
 any other kind (or none at all) without a step becomes `none`, a step with an
 unknown kind becomes `recommended` and one with no kind `unspecified`, and the answer records what the AI returned

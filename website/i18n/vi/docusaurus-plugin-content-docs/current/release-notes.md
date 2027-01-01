@@ -78,9 +78,10 @@ thêm sau này bắt đầu bằng bản sao template chính của audience, nê
 
 ### Mỗi audience đọc gì {#what-each-audience-reads}
 
-Với từng audience, AI cho biết thay đổi liên quan tới audience đó tới mức nào: `none` (người đọc
-này sẽ không nhận ra và cũng không cần nó), `brief` (chỉ dòng tiêu đề là đủ), hoặc `full`. AI cũng
-viết một **dòng tiêu đề**, một dòng tối đa 20 từ, bên cạnh narrative. Dòng tiêu đề dài hơn, kéo
+Với từng audience, AI cho biết thay đổi liên quan tới audience đó tới mức nào. AI được dặn quyết định
+theo thứ tự: `none`, khi ý định truyền đạt của audience nói rằng loại thay đổi này là none, hoặc người đọc này sẽ
+không nhận ra và cũng không cần nó; `full`, khi người đọc phải làm gì đó, hoặc cần chi tiết mà dòng
+tiêu đề không chứa hết; và `brief` trong mọi trường hợp còn lại. AI cũng viết một **dòng tiêu đề**, một dòng tối đa 20 từ, bên cạnh narrative. Dòng tiêu đề dài hơn, kéo
 qua nhiều dòng, hoặc nhận xét về bằng chứng còn thiếu sẽ bị bỏ, và mọi câu trong narrative nhận
 xét như vậy ("not provided", "not specified") cũng bị bỏ. Mức liên quan không xác định được coi là
 `full`.

@@ -1067,7 +1067,8 @@ where it first appears; ADRs are linked from the slice they record.
   and [ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-a-change-with-too-little-evidence-stays-in-every-note),
   amended 2026-12-31): the AI is asked to restate a bare title, not to call a change breaking only for
   lack of evidence, and to answer `brief`, never `none`, when it can't tell whether an audience is
-  concerned. Tested with stubs; no model has answered this prompt yet.
+  concerned. gpt-6-luna answered it for twelve changes on 2027-01-01, a title of only "fix" among them;
+  the prompt was then revised, and no model has answered the revised one yet.
 
 ### A narrative's closing filler
 
@@ -1084,7 +1085,9 @@ where it first appears; ADRs are linked from the slice they record.
     note, DeepL, or the AI;
   - measured on gpt-4.1's recorded answers: 102 distinct sentences from 294 of 3,410 bodies,
     the same in the Java rule as in the scan, and to be measured again on another model.
-- #113's limitation that restates a narrative, and code spans, are not done.
+- #113's code spans are asked for, in the prompt revised on 2027-01-01: a name that the evidence
+  writes in code stays in code in the neutral summary, the headline, and the body. ReleaseFlow doesn't check it.
+- #113's limitation that restates a narrative is not done.
 
 ### Narratives beside their evidence
 
@@ -1106,12 +1109,18 @@ where it first appears; ADRs are linked from the slice they record.
 - The second part of #111
   ([ADR-0035's 2026-12-31 amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)),
   with no migration:
-  - the AI quotes the passage each narrative rests on, and ReleaseFlow looks for it in what it sent;
+  - the AI quotes the one passage that best supports each narrative's headline, and ReleaseFlow looks
+    for it in what it sent;
   - a narrative without one adds `NARRATIVE_EVIDENCE_MISSING`, except one asked for later, which only
     says so beside itself;
   - the passage, or its absence, under the narrative in the Change Inbox and on the Review tab, and as
     `evidence` in the changes API; never in a note, a translation, or an Action;
-  - an edit keeps it only beside a narrative the person left alone.
+  - an edit keeps it only beside a narrative the person left alone;
+  - gpt-6-luna's 36 answers of 2027-01-01 to the first wording, three for each of twelve changes, all
+    had their evidence. The prompt was then revised in five places: the order a relevance is decided
+    in, the passage, a headline without a final period, no remark that nothing needs doing or no step is
+    given, and #113's code spans. No model has answered the revised prompt yet, and no filter is added
+    for a remark such as "No migration step is specified."
 - The trigger can't catch a wrong conclusion beside a right quotation, and nothing marks a claim that
   only one narrative makes.
 
