@@ -993,6 +993,14 @@ AI is optional. `AiClassifierConfiguration` builds exactly one
 - `AnthropicChangeClassifier` serves `anthropic` through the official Java SDK,
   with Structured Outputs (`output_config.format`) and SDK retries disabled.
 
+Each has one `ask`, which sends an `AiRequest` (system prompt, user message, and a named schema) and
+returns the complete answer unread, with the tokens the provider reported, or throws an
+`AiRequestException` that says why there is none. The model, temperature, output limit, and stop rule
+are decided there, so every kind of request gets the same. `classify` builds a classification's
+request, asks, parses the answer, and turns a failure into the change's fixed message. Nothing else
+asks yet; the term check of ADR-0049 will. The token counts are read leniently, and nothing stores them
+yet.
+
 All three share `AiClassificationPrompt` (instructions, response schema, and
 the user JSON) and `AiClassificationParser`, which rejects an incomplete or
 mistyped answer as a whole. The request names the Organization's audiences

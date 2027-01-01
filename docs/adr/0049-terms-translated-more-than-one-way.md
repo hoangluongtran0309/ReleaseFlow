@@ -4,6 +4,8 @@
 - Date: 2026-12-22
 - Amended: 2026-12-31, for classification requests, which now have the same output limit; see
   [the amendment](#amendment-2026-12-31-classification-has-the-same-output-limit)
+- Amended: 2027-01-01, before the term check is written: what it sends, compares, stores, and offers;
+  see [the amendment](#amendment-2027-01-01-the-term-check-before-its-code)
 - Refers to: [ADR-0009](0009-automatic-ai-classification.md) (the configured AI),
   [ADR-0015](0015-multilingual-release-notes.md) (translation jobs and the cache),
   [ADR-0036](0036-translation-glossary.md) and its
@@ -394,3 +396,150 @@ as before, for Anthropic.
 tokens, reasoning included, so the limit leaves room for an ordinary answer. An answer that runs on
 usually meets `RELEASEFLOW_AI_TIMEOUT` first. On DeepSeek, reasoning may be billed on top, for the
 reason given above.
+
+## Amendment, 2027-01-01: the term check, before its code
+
+- Status: Accepted
+- Tracked by: [#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)
+
+The proposal this record asked for was approved on 2027-01-01. The record described `develop` at
+`cb25833`, and reading it against the code and against dbvault's recorded releases showed gaps. Where
+this amendment and the sections above differ, this amendment holds. Everything else stands.
+
+### One request, shared with classification
+
+- **Each provider class sends every request the same way.** What is asked (the system prompt, the
+  user message, and the schema with its name) is the caller's. The model, the temperature, the
+  16,000-token limit, `store: false` for OpenAI, where the schema goes, and the stop rule are the
+  provider's. No classification request changes by a byte.
+- **A refused temperature counts for both.** It is one setting and one model, so once either kind of
+  request is refused, neither names a temperature again until ReleaseFlow restarts (ADR-0039). The
+  request that was refused is still the only one sent twice.
+- **The time limit is classification's,** `RELEASEFLOW_AI_TIMEOUT`, 60 seconds by default. At the rate
+  recorded for gpt-6-luna, about 135 tokens a second, that is about 8,000 output tokens, so a longer
+  answer meets the time limit before the output limit. The first recorded checks of v0.2.0 decide
+  whether the term check needs a limit of its own.
+- **A term check is not counted in the classification metrics,** and adds none. The tokens the
+  provider reported are on the check's own row, for a failed check too, since an answer that was
+  refused or cut off was still billed.
+
+### Which texts are sent
+
+A check sends the translations the notes print, and no others. A translation job also holds fields no
+note prints, such as `whatChanged` when every audience has a headline.
+
+**The notes** are the release's notes in the language, those of a retired audience included. Each is
+read as its latest revision. A note a person wrote or edited is not included, and the page names it
+and says why. With no other note in the language, there is nothing to check, and the ask is refused.
+
+**The candidates** for a note are every translated text of each of the release's changes, whichever
+audience it was written for, and the release summary. They come from the jobs the note was written
+with:
+
+- for an approved release, each subject's latest job that succeeded;
+- for a published release, its latest job that succeeded by the publication, as rendering again reads
+  it (ADR-0046);
+- for a note whose latest revision was translated again, by that revision.
+
+Each candidate has two wordings: DeepL's answer as the cache keeps it, and that answer with the
+source's forms restored (ADR-0040). A note written before a repair existed prints the first.
+
+**A candidate is printed when either test says so:**
+
+1. **The note holds it.** The note and the wording are compared on their letters, combining marks, and
+   digits alone: both in NFC and lowercase, with everything else removed. So a backslash that
+   `escapeRawHtml` or `escape` added, a template's indentation, a line break, and the letter case of a
+   name hide nothing. The repaired wording is looked for first, and the one found is the one sent.
+2. **The note's template prints it.** The note's own template snapshot is rendered for that change
+   with a marker in the text's place, under the digest's own rules for which changes a note has and
+   which are brief. A marker in the result means the text is printed, and so is a release summary that
+   is not blank. The repaired wording is sent.
+
+The first test reads the note as it is, whatever version of ReleaseFlow wrote it. The second catches a
+text the first would lose for a reason nobody has met yet. So a text is left out only when the note
+does not hold it **and** its template would not print it. A text that only looks printed is sent, which
+costs a few tokens and loses nothing.
+
+**Nothing is left out unnoticed.** The page and the API name every text that was not sent, by its
+change and field, with one reason:
+
+- `NOT_IN_A_NOTE`: no included note has the change;
+- `NOT_PRINTED`: the notes that have the change do not print that field for it;
+- `NOT_TRANSLATED`: a note prints it, but no stored translation exists, so the note has it in its own
+  language.
+
+The page keeps the first two reasons in a closed section, because they are normal and a large release
+can have dozens. The API also counts the texts sent on the second test alone. That count should be
+zero. When it is not, the first test missed something, and ReleaseFlow logs a warning with the count.
+
+On the golden package `1.2.0-dev`, the first test finds all 674 texts its 21 Vietnamese notes print.
+Ten of them it finds only because escapes, white space, and letter case are ignored, such as those with
+an `<id>`. The test that comes with the check pins both, and that the second test finds the same texts.
+dbvault's v1.4.0 has 52 translated texts, of which its notes print 44. The other 8 are `NOT_PRINTED`: five `whatChanged`, which the
+templates print only for a change without a headline, and the `whyChanged`, `technicalDetail`, and
+`limitations` of one change that is brief in both notes that have it.
+
+**The order** is by audience code, then by the change's place in the release, then by the text's key,
+with the release summary last. The record's "audience code, then key" left the order of two changes
+open. A pair that appears again keeps its first place.
+
+**The source language** is sent as it is. A release's texts are in the Organization's output language,
+which need not be English. The simple plural rule applies only when it is.
+
+### How an answer is compared
+
+These rules replace the ones above where they differ.
+
+- **A wrong citation costs itself, not the term.** A citation is dropped when its ID was not sent, when
+  the term is not in that text's source, or when the form is not in its translation. The term is kept
+  when at least two different forms remain, across at least two texts. In v1.4.0 each of the three forms
+  of "client" is in one text only, so one wrong ID would otherwise lose the finding this check exists
+  for.
+- **Words have edges, in the scripts where they do.** A term or a form that begins with a digit or a
+  Latin, Greek, or Cyrillic letter matches only where no digit or letter of those scripts, or combining
+  mark, comes right before it. The same holds after one that ends so. "port" is not found in
+  "export", and "API" is found in "API를". A form that begins or ends in any other script has no edge
+  there: Korean, Arabic, and Hebrew attach particles to a word, and Japanese, Chinese, and Thai put no
+  space between words.
+- **Two forms are one** when they differ only in letter case, white space, or punctuation, as the
+  prompt says: when their letters, combining marks, and digits are the same, in NFC and lowercase.
+  Their citations are joined. A form with no letter or digit is dropped.
+- **Words are stored as the texts write them, not as the AI does.** The comparison ignores letter case,
+  and a term or form may go into the glossary, whose uniqueness is exact. Each is stored as the first
+  cited text, in the order sent, writes it. When the answer's "client" is "clients" in one cited text
+  and "client" in another, the first text that writes the answer's own number is used, so a plural is
+  stored only when no cited text has what the answer says.
+
+### One table
+
+A check has one result, so `V50` adds one table, `release_term_checks`, not a job table and a result
+table. An ask writes its row; the worker completes it. Each cited pair is stored once, with its ID, and
+the forms refer to it by that ID. The pairs stay with the result, so an old check still shows what it
+compared. The input hash is of the user message alone: a new version of the prompt does not make a
+stored result look as if the translations had changed.
+
+If the translations changed between the ask and the claim, the check fails without sending anything.
+
+### Offering a glossary entry
+
+- **The link carries positions, not words:** the check's ID and the places of the term and the form in
+  its stored result. ReleaseFlow looks the check up within the administrator's Organization and fills
+  the glossary's own form from it. A link that carried the words would let anybody write one that fills
+  the form with words of their own and says they came from a term check.
+- **Nothing is saved until a person saves the form,** which checks it as always. A link to a check or a
+  position that is not there opens the glossary with an empty form.
+- **A term or a form longer than the glossary's 100 characters is not offered.** It stays in the list.
+
+### Corrected sizes
+
+Measured on dbvault's recorded jobs (fixture set `v5`), with the approved prompt, 1,977 characters, and
+schema, 429. These replace the table in [Cost model](#cost-model).
+
+| Release | Changes | Texts sent | Source characters | Vietnamese characters | Estimated input tokens |
+|---|---|---|---|---|---|
+| v0.2.0 | 25 | 153 (4 notes) | 28,340 | 36,212 | ≈ 18,400 |
+| v1.4.0 | 5 | 44 (5 notes) | 5,803 | 6,911 | ≈ 4,300 |
+
+v1.4.0 has 5 changes, not 8. The estimate still counts less than the real input, by a factor that the
+first recorded answer gives. The live calls that record it, on gpt-6-luna, are approved separately,
+with the final prompt.

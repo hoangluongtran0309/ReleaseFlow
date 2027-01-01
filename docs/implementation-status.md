@@ -1148,6 +1148,13 @@ where it first appears; ADRs are linked from the slice they record.
   every classification request limits its answer to 16,000 tokens, the one sent again without the
   temperature included. An answer cut off there is a failure, as before.
 
+### One AI request for more than classification
+
+- The first slice of #112's second half
+  ([ADR-0049's 2027-01-01 amendment](adr/0049-terms-translated-more-than-one-way.md#amendment-2027-01-01-the-term-check-before-its-code)),
+  with no migration: each AI provider class sends any request the same way, and classification is its
+  only caller. No classification request changes. The term check itself is not written yet.
+
 ### A change's files
 
 - #242, with no migration and no API change: the Change Inbox lists at most a hundred of a

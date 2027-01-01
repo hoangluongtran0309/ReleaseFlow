@@ -1,5 +1,6 @@
 package com.hoangluongtran0309.releaseflow.change;
 
+import com.hoangluongtran0309.releaseflow.change.AiRequestException.Reason;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -103,11 +104,34 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
 
     @Override
     public AiClassification classify(AiClassificationRequest request) {
-        AiChangeClassifier.requireNoTransaction();
-        return parse(request, send(request, temperature.isPresent() && !temperatureRefused.get()));
+        try {
+            AiAnswer answer = ask(new AiRequest(
+                    AiClassificationPrompt.system(request),
+                    AiClassificationPrompt.userMessage(request, objectMapper),
+                    AiClassificationPrompt.SCHEMA_NAME,
+                    AiClassificationPrompt.responseSchema(request, objectMapper)
+            ));
+            return parser.parse(answer.content(), request);
+        } catch (AiRequestException exception) {
+            throw failure(request, AiChangeClassifier.message(provider, timeout, exception));
+        } catch (AiClassificationException exception) {
+            throw failure(request, AiChangeClassifier.message(provider, timeout,
+                    AiRequestException.of(Reason.UNREADABLE)));
+        }
     }
 
-    private String send(AiClassificationRequest request, boolean withTemperature) {
+    /**
+     * Sends one request and returns its complete answer unread. A refusal of the temperature counts
+     * for the process, whatever was asked, and only then is a request sent a second time (ADR-0039).
+     *
+     * @throws AiRequestException if there is no complete answer
+     */
+    AiAnswer ask(AiRequest request) {
+        AiChangeClassifier.requireNoTransaction();
+        return answer(send(request, temperature.isPresent() && !temperatureRefused.get()));
+    }
+
+    private String send(AiRequest request, boolean withTemperature) {
         try {
             return restClient.post()
                     .uri("/chat/completions")
@@ -120,13 +144,11 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
                 temperatureRefused();
                 return send(request, false);
             }
-            throw failure(request, provider.getLabel() + " returned HTTP " + exception.getStatusCode().value() + ".");
+            throw AiRequestException.httpStatus(exception.getStatusCode().value());
         } catch (ResourceAccessException exception) {
-            throw failure(request, causedByTimeout(exception)
-                    ? provider.getLabel() + " did not respond within " + describe(timeout) + "."
-                    : "Could not reach " + provider.getLabel() + ".");
+            throw AiRequestException.of(causedByTimeout(exception) ? Reason.TIMEOUT : Reason.UNREACHABLE);
         } catch (RestClientException exception) {
-            throw failure(request, "Could not reach " + provider.getLabel() + ".");
+            throw AiRequestException.of(Reason.UNREACHABLE);
         }
     }
 
@@ -148,13 +170,13 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
 
     private void temperatureRefused() {
         if (temperatureRefused.compareAndSet(false, true)) {
-            log.warn("{} model {} refused the temperature, so classification requests leave it out until ReleaseFlow "
+            log.warn("{} model {} refused the temperature, so requests leave it out until ReleaseFlow "
                             + "restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.",
                     provider.getLabel(), model);
         }
     }
 
-    private String requestBody(AiClassificationRequest request, boolean withTemperature) {
+    private String requestBody(AiRequest request, boolean withTemperature) {
         ObjectNode body = objectMapper.createObjectNode();
         body.put("model", model);
         // Left out for a model that accepts only its default, or once it refused one.
@@ -164,55 +186,56 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
         // OpenAI deprecated max_tokens, and its reasoning models refuse it; DeepSeek has no other.
         body.put(provider == AiProvider.OPENAI ? "max_completion_tokens" : "max_tokens",
                 AiClassificationPrompt.MAX_OUTPUT_TOKENS);
-        String system = AiClassificationPrompt.system(request);
-        ObjectNode schema = AiClassificationPrompt.responseSchema(request, objectMapper);
+        String system = request.system();
         if (provider == AiProvider.OPENAI) {
             body.put("store", false);
             ObjectNode jsonSchema = body.putObject("response_format")
                     .put("type", "json_schema")
                     .putObject("json_schema");
-            jsonSchema.put("name", "change_classification");
+            jsonSchema.put("name", request.schemaName());
             jsonSchema.put("strict", true);
-            jsonSchema.set("schema", schema);
+            jsonSchema.set("schema", request.schema());
         } else {
             body.putObject("response_format").put("type", "json_object");
-            system = system + "\nRespond with JSON only, matching this JSON schema:\n" + objectMapper.writeValueAsString(schema);
+            system = system + "\nRespond with JSON only, matching this JSON schema:\n"
+                    + objectMapper.writeValueAsString(request.schema());
         }
         body.putArray("messages")
                 .add(objectMapper.createObjectNode().put("role", "system").put("content", system))
                 .add(objectMapper.createObjectNode()
                         .put("role", "user")
-                        .put("content", AiClassificationPrompt.userMessage(request, objectMapper)));
+                        .put("content", request.user()));
         return objectMapper.writeValueAsString(body);
     }
 
-    private AiClassification parse(AiClassificationRequest request, String responseBody) {
-        final JsonNode choice;
+    private AiAnswer answer(String responseBody) {
+        final JsonNode response;
         try {
-            choice = objectMapper.readTree(responseBody == null ? "" : responseBody).path("choices").path(0);
+            response = objectMapper.readTree(responseBody == null ? "" : responseBody);
         } catch (JacksonException exception) {
-            throw invalid(request);
+            throw AiRequestException.of(Reason.UNREADABLE);
         }
+        AiUsage usage = new AiUsage(
+                tokens(response.path("usage").path("prompt_tokens")),
+                tokens(response.path("usage").path("completion_tokens"))
+        );
+        JsonNode choice = response.path("choices").path(0);
         JsonNode message = choice.path("message");
         if (message.path("refusal").isString() && !message.path("refusal").stringValue().isBlank()) {
-            throw failure(request, provider.getLabel() + " declined to classify this change.");
+            throw AiRequestException.of(Reason.REFUSED, usage);
         }
         if (!"stop".equals(choice.path("finish_reason").asString(""))) {
-            throw failure(request, provider.getLabel() + " returned an incomplete response.");
+            throw AiRequestException.of(Reason.INCOMPLETE, usage);
         }
         JsonNode content = message.path("content");
         if (!content.isString()) {
-            throw invalid(request);
+            throw AiRequestException.of(Reason.UNREADABLE, usage);
         }
-        try {
-            return parser.parse(content.stringValue(), request);
-        } catch (AiClassificationException exception) {
-            throw invalid(request);
-        }
+        return new AiAnswer(content.stringValue(), usage);
     }
 
-    private AiClassificationException invalid(AiClassificationRequest request) {
-        return failure(request, provider.getLabel() + " returned an invalid classification.");
+    private static Long tokens(JsonNode count) {
+        return count.isIntegralNumber() && count.canConvertToLong() ? count.longValue() : null;
     }
 
     private AiClassificationException failure(AiClassificationRequest request, String message) {
@@ -227,9 +250,5 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
             }
         }
         return false;
-    }
-
-    static String describe(Duration duration) {
-        return duration.toMillis() % 1000 == 0 ? duration.toSeconds() + " seconds" : duration.toMillis() + " ms";
     }
 }

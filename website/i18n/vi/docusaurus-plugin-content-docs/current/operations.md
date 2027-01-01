@@ -268,7 +268,7 @@ một lần nữa nhưng không có temperature, và không gửi temperature tr
 khi khởi động lại ([ADR-0039](adr/0039-ai-temperature-fallback.md)). Log ghi điều này một lần:
 
 ```text
-OpenAI model o4-mini refused the temperature, so classification requests leave it out until ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.
+OpenAI model o4-mini refused the temperature, so requests leave it out until ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.
 ```
 
 Mỗi lần khởi động tốn một request bị từ chối. Để bỏ qua request đó, đặt:

@@ -34,7 +34,7 @@ class OpenAiCompatibleClassifierTest {
     private static final String API_KEY = "sk-test-key-that-must-not-leak";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final OptionalDouble ZERO = OptionalDouble.of(AiClassificationPrompt.TEMPERATURE);
-    private static final String WARNING = "refused the temperature, so classification requests leave it out until "
+    private static final String WARNING = "refused the temperature, so requests leave it out until "
             + "ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.";
 
     /**
@@ -399,10 +399,108 @@ class OpenAiCompatibleClassifierTest {
             assertThatThrownBy(() -> openAi.classify(request(null, null, "en")))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("inside a database transaction");
+            assertThatThrownBy(() -> openAi.ask(question())).isInstanceOf(IllegalStateException.class);
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
         assertThat(stub.requests()).isEmpty();
+    }
+
+    // ADR-0049: a request that is not a classification carries what a classification does, its own
+    // schema name, and its own schema, and OpenAI is told to store nothing of it.
+    @ParameterizedTest
+    @ValueSource(strings = {"openai", "deepseek"})
+    void asksAnythingElseInTheSameEnvelope(String provider) {
+        OpenAiCompatibleClassifier classifier = classifier(provider, ZERO);
+        stub.respond(200, answer("{\"terms\":[]}", "stop", "{\"prompt_tokens\":4300,\"completion_tokens\":900}"));
+
+        AiAnswer answer = classifier.ask(question());
+
+        assertThat(answer).isEqualTo(new AiAnswer("{\"terms\":[]}", new AiUsage(4300L, 900L)));
+        String recorded = stub.requests().getFirst().body();
+        assertThat(recorded).isEqualTo("openai".equals(provider)
+                ? """
+                {"model":"test-model","temperature":0.0,"max_completion_tokens":16000,"store":false,\
+                "response_format":{"type":"json_schema","json_schema":{"name":"term_check","strict":true,\
+                "schema":{"type":"object"}}},"messages":[{"role":"system","content":"Compare."},\
+                {"role":"user","content":"{\\"texts\\":[]}"}]}"""
+                : """
+                {"model":"deepseek-test","temperature":0.0,"max_tokens":16000,\
+                "response_format":{"type":"json_object"},"messages":[{"role":"system","content":"Compare.\\n\
+                Respond with JSON only, matching this JSON schema:\\n{\\"type\\":\\"object\\"}"},\
+                {"role":"user","content":"{\\"texts\\":[]}"}]}""");
+    }
+
+    // One setting, one model, one process: whichever request is refused first, neither kind sends it again.
+    @ParameterizedTest
+    @CsvSource({"openai, true", "openai, false", "deepseek, true", "deepseek, false"})
+    void aRefusedTemperatureCountsForEveryKindOfRequest(String provider, boolean classificationFirst) {
+        OpenAiCompatibleClassifier classifier = classifier(provider, ZERO);
+        stub.refuseTemperature(UNSUPPORTED_VALUE);
+        stub.respondWithClassification("fix", false, "Empty tables export a header.");
+
+        if (classificationFirst) {
+            classifier.classify(request(null, null, "en"));
+            classifier.ask(question());
+        } else {
+            classifier.ask(question());
+            classifier.classify(request(null, null, "en"));
+        }
+
+        assertThat(stub.requests()).extracting(recorded -> OBJECT_MAPPER.readTree(recorded.body()).has("temperature"))
+                .containsExactly(true, false, false);
+    }
+
+    @Test
+    void saysWhyARequestFailedAndWhatItUsed() {
+        stub.respond(200, answer("{}", "length", "{\"prompt_tokens\":4300,\"completion_tokens\":16000}"));
+        assertAskFails(AiRequestException.Reason.INCOMPLETE, null, new AiUsage(4300L, 16_000L));
+
+        stub.respond(200, """
+                {"choices":[{"finish_reason":"stop","message":{"content":null,"refusal":"No."}}],\
+                "usage":{"prompt_tokens":4300,"completion_tokens":12}}""");
+        assertAskFails(AiRequestException.Reason.REFUSED, null, new AiUsage(4300L, 12L));
+
+        stub.respond(200, "<html>gateway</html>");
+        assertAskFails(AiRequestException.Reason.UNREADABLE, null, AiUsage.UNKNOWN);
+
+        stub.respond(503, "{\"error\":{\"message\":\"secret-body\"}}");
+        assertAskFails(AiRequestException.Reason.HTTP_STATUS, 503, AiUsage.UNKNOWN);
+
+        stub.close();
+        assertAskFails(AiRequestException.Reason.UNREACHABLE, null, AiUsage.UNKNOWN);
+    }
+
+    // The counts are only recorded, so an answer is never lost over one.
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "[]", "{}", "{\"prompt_tokens\":\"many\",\"completion_tokens\":1.5}",
+            "{\"prompt_tokens\":-1,\"completion_tokens\":99999999999999999999}"})
+    void anAnswerWithoutReadableUsageIsStillAnAnswer(String usage) {
+        stub.respond(200, answer("{\"terms\":[]}", "stop", usage));
+
+        assertThat(openAi.ask(question())).isEqualTo(new AiAnswer("{\"terms\":[]}", AiUsage.UNKNOWN));
+    }
+
+    private void assertAskFails(AiRequestException.Reason reason, Integer status, AiUsage usage) {
+        assertThatThrownBy(() -> openAi.ask(question()))
+                .isInstanceOfSatisfying(AiRequestException.class, exception -> {
+                    assertThat(exception.reason()).isEqualTo(reason);
+                    assertThat(exception.httpStatus()).isEqualTo(status);
+                    assertThat(exception.usage()).isEqualTo(usage);
+                    assertThat(exception.getMessage()).doesNotContain("secret-body", API_KEY);
+                    assertThat(exception.getCause()).isNull();
+                });
+    }
+
+    private static String answer(String content, String finishReason, String usage) {
+        return "{\"choices\":[{\"finish_reason\":\"" + finishReason + "\",\"message\":{\"role\":\"assistant\",\"content\":"
+                + OBJECT_MAPPER.writeValueAsString(content) + "}}],\"usage\":" + usage + "}";
+    }
+
+    /** A request that is not a classification. */
+    static AiRequest question() {
+        return new AiRequest("Compare.", "{\"texts\":[]}", "term_check",
+                OBJECT_MAPPER.createObjectNode().put("type", "object"));
     }
 
     private void assertFailure(String message) {

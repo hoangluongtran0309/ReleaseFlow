@@ -36,6 +36,9 @@ final class AiClassificationPrompt {
      */
     static final int MAX_OUTPUT_TOKENS = 16_000;
 
+    /** What OpenAI is told the schema is called. */
+    static final String SCHEMA_NAME = "change_classification";
+
     /**
      * Sent only for a dependency update (ADR-0035). Read by every change, it stopped the AI
      * marking an ordinary change breaking that its own words did not call breaking.

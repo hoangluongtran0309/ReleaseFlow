@@ -274,7 +274,7 @@ same request once more without it, and leaves it out of every later request unti
 restarts ([ADR-0039](adr/0039-ai-temperature-fallback.md)). The log says so once:
 
 ```text
-OpenAI model o4-mini refused the temperature, so classification requests leave it out until ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.
+OpenAI model o4-mini refused the temperature, so requests leave it out until ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.
 ```
 
 Each start costs one refused request. To skip it, set:
