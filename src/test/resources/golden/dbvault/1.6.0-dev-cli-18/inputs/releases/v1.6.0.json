@@ -1,0 +1,161 @@
+{
+  "version": "v1.6.0",
+  "summary": "By default, the CLI no longer sends your password over plain http:// to another machine.",
+  "capturedApprovedAt": "2026-12-24T02:48:54.971781Z",
+  "upgradeGuideUrl": null,
+  "previousVersion": null,
+  "publish": false,
+  "languages": [
+    "en",
+    "vi"
+  ],
+  "members": [
+    {
+      "source": "GITLAB",
+      "reference": "!18"
+    }
+  ],
+  "decisions": [
+    {
+      "source": "GITLAB",
+      "reference": "!18",
+      "action": "EDIT",
+      "category": "FIX",
+      "breaking": false,
+      "note": null,
+      "capturedAction": "APPROVE",
+      "security": true
+    }
+  ],
+  "atApproval": [
+    {
+      "source": "GITLAB",
+      "reference": "!18",
+      "category": "FIX",
+      "breaking": false,
+      "security": true,
+      "securityAtReview": false,
+      "securityBy": null,
+      "record": {
+        "title": "fix: refuse to send the password over plain http to another machine (OPS-22)",
+        "neutralSummary": {
+          "whatChanged": "dbvault-cli now refuses to send the password over plain HTTP to remote servers unless explicitly allowed.",
+          "whyChanged": "To prevent the user's password from being sent unencrypted over the network, improving security by default.",
+          "technicalDetail": "The CLI accepts http:// only for localhost, 127.0.0.0/8, and ::1 (no DNS lookup). For any other host, https:// is required unless allow-plain-http=true is set in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true is set in the environment. Otherwise, the CLI exits with code 2 before sending any credentials.",
+          "migrationStep": "If you connect to a remote server over plain HTTP, switch to HTTPS or set allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment to continue using HTTP.",
+          "migrationKind": "CONDITIONAL",
+          "limitations": "No DNS lookup is performed for hostnames; only literal localhost, 127.0.0.0/8, and ::1 are accepted as local."
+        }
+      },
+      "narratives": {
+        "aut_r4_probe": {
+          "relevance": "FULL",
+          "headline": "CLI now blocks sending passwords over plain HTTP to remote servers"
+        },
+        "contributor": {
+          "relevance": "FULL",
+          "headline": "CLI enforces secure password transmission to remote servers"
+        },
+        "dba": {
+          "relevance": "BRIEF",
+          "headline": "CLI requires HTTPS for remote servers unless explicitly overridden"
+        },
+        "end_user": {
+          "relevance": "BRIEF",
+          "headline": "CLI now blocks insecure password transmission to remote servers"
+        },
+        "operator": {
+          "relevance": "BRIEF",
+          "headline": "CLI enforces HTTPS for remote server connections by default"
+        },
+        "support": {
+          "relevance": "FULL",
+          "headline": "CLI blocks sending passwords over HTTP to remote servers by default"
+        }
+      }
+    }
+  ],
+  "glossaries": [
+    {
+      "language": "vi",
+      "status": "APPLIED",
+      "reason": null,
+      "texts": 18,
+      "textsWithoutGlossary": 0
+    }
+  ],
+  "notes": [
+    {
+      "audience": "contributor",
+      "language": "en",
+      "file": "snapshots/v1.6.0/contributor.en.md",
+      "sha256": "aadd2c17d3769484a6736acec6d72246ddca3840643438bb9b1023dd21c733a5"
+    },
+    {
+      "audience": "contributor",
+      "language": "vi",
+      "file": "snapshots/v1.6.0/contributor.vi.md",
+      "sha256": "e48128041bb26b4d91f779315f606dc09a685d68c068c7dd3454638d9dc0ddfa"
+    },
+    {
+      "audience": "dba",
+      "language": "en",
+      "file": "snapshots/v1.6.0/dba.en.md",
+      "sha256": "0bdd17487d41172e912d4ed96d8031121e8b0e07f3e7dead313399328cf4fb17"
+    },
+    {
+      "audience": "dba",
+      "language": "vi",
+      "file": "snapshots/v1.6.0/dba.vi.md",
+      "sha256": "ae82a0b41eb6c0b802da70f80a05526f5fb4b4067d1f2a298840dd0c664c0665"
+    },
+    {
+      "audience": "end_user",
+      "language": "en",
+      "file": "snapshots/v1.6.0/end_user.en.md",
+      "sha256": "3e2e925499aa867ab05a3ed1ed1357f3ce5d4caab5f593ad13bcf1691947bb40"
+    },
+    {
+      "audience": "end_user",
+      "language": "vi",
+      "file": "snapshots/v1.6.0/end_user.vi.md",
+      "sha256": "9da18e4040e748f6295d0d0067a0b48dae1d8454a546d9a417ee9445b5980afb"
+    },
+    {
+      "audience": "operator",
+      "language": "en",
+      "file": "snapshots/v1.6.0/operator.en.md",
+      "sha256": "220bcddd8d8bd24bb6e42e3c4546a16b12ff9cc1ceca7f7319d66a592d562664"
+    },
+    {
+      "audience": "operator",
+      "language": "vi",
+      "file": "snapshots/v1.6.0/operator.vi.md",
+      "sha256": "9885aefb6d46af8870d203245540ee6d393797a8f7127ad1808dbb38b1c16bfd"
+    },
+    {
+      "audience": "support",
+      "language": "en",
+      "file": "snapshots/v1.6.0/support.en.md",
+      "sha256": "812fcef0f7d8d719b4d817a7c78804e57a00e8709a546dabc6bac7ed0d771474"
+    },
+    {
+      "audience": "support",
+      "language": "vi",
+      "file": "snapshots/v1.6.0/support.vi.md",
+      "sha256": "98c4082c7658a62a31748442f5e3d61963bf0b0622757a233003fded55a9afd6"
+    },
+    {
+      "audience": "aut_r4_probe",
+      "language": "en",
+      "file": "snapshots/v1.6.0/aut_r4_probe.en.md",
+      "sha256": "8962c40289274ab4e7610ca87432ca9a12576efcccc8886f13196c93e6409193"
+    },
+    {
+      "audience": "aut_r4_probe",
+      "language": "vi",
+      "file": "snapshots/v1.6.0/aut_r4_probe.vi.md",
+      "sha256": "d774ee9655162372e3d9cd9687168f2bb7597b461f6f3ffe4df5a63691c2684e"
+    }
+  ]
+}

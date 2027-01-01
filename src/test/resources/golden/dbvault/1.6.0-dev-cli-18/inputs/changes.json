@@ -1,0 +1,170 @@
+[
+  {
+    "source": "GITLAB",
+    "reference": "!18",
+    "releases": [
+      "v1.6.0"
+    ],
+    "exclusion": null,
+    "summaryWritten": {
+      "whatChanged": "dbvault-cli now refuses to send the password over plain HTTP to remote servers unless explicitly allowed.",
+      "whyChanged": "To prevent the user's password from being sent unencrypted over the network, improving security by default.",
+      "technicalDetail": "The CLI accepts http:// only for localhost, 127.0.0.0/8, and ::1 (no DNS lookup). For any other host, https:// is required unless allow-plain-http=true is set in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true is set in the environment. Otherwise, the CLI exits with code 2 before sending any credentials.",
+      "migrationStep": "If you connect to a remote server over plain HTTP, switch to HTTPS or set allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment to continue using HTTP.",
+      "limitations": "No DNS lookup is performed for hostnames; only literal localhost, 127.0.0.0/8, and ::1 are accepted as local.",
+      "migrationKind": "CONDITIONAL",
+      "narratives": {
+        "aut_r4_probe": {
+          "relevance": "FULL",
+          "headline": "CLI now blocks sending passwords over plain HTTP to remote servers",
+          "body": "dbvault-cli will now refuse to send the password over plain HTTP to any server except localhost, 127.0.0.0/8, or ::1. Customers connecting to remote servers over HTTP must switch to HTTPS or explicitly allow plain HTTP using allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment. Support should advise customers to use HTTPS for security."
+        },
+        "contributor": {
+          "relevance": "FULL",
+          "headline": "CLI enforces secure password transmission to remote servers",
+          "body": "The CLI now blocks sending credentials over plain HTTP to non-local addresses, following ADR-041. Only literal localhost, 127.0.0.0/8, and ::1 are accepted as local. Opt-out is possible via allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true. Tests cover all cases, including address parsing and error messaging."
+        },
+        "dba": {
+          "relevance": "BRIEF",
+          "headline": "CLI requires HTTPS for remote servers unless explicitly overridden",
+          "body": "When using dbvault-cli, connections to remote servers over HTTP are now blocked unless allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true is set. Local connections (localhost, 127.0.0.0/8, ::1) are unaffected. Check your CLI configuration if you use HTTP to connect to remote servers."
+        },
+        "end_user": {
+          "relevance": "BRIEF",
+          "headline": "CLI now blocks insecure password transmission to remote servers",
+          "body": "You can no longer use dbvault-cli to connect to a remote server over HTTP unless you change a setting. Use HTTPS or update your configuration if needed."
+        },
+        "operator": {
+          "relevance": "BRIEF",
+          "headline": "CLI enforces HTTPS for remote server connections by default",
+          "body": "dbvault-cli now requires HTTPS for remote servers unless allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true is set. Localhost connections are not affected. Review your deployment if you use HTTP for remote CLI access."
+        },
+        "support": {
+          "relevance": "FULL",
+          "headline": "CLI blocks sending passwords over HTTP to remote servers by default",
+          "body": "Customers using dbvault-cli to connect to remote servers over HTTP will now see an error unless they use HTTPS or explicitly allow plain HTTP. Advise customers to use HTTPS for security, or guide them to set allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment if they must use HTTP."
+        }
+      }
+    },
+    "summaryWrittenFrom": "gpt-4.1's answer as the lab recorded it (set v6)",
+    "record": {
+      "title": "fix: refuse to send the password over plain http to another machine (OPS-22)",
+      "description": "The CLI sends the password with HTTP Basic on every request. With `server=http://backup-host:8090` in `cli.properties`, or the same address in `DBVAULT_URL`, the password crossed the network in clear text on every command. The server's `docs/deployment.md` (\"No TLS\") warns about this for the console; the CLI did nothing about it.\n\n**What changes**\n\n- `http://` is still accepted for this machine: `localhost`, `127.0.0.0/8` and `::1`, as written (no DNS lookup).\n- Any other host needs `https://`, or an explicit opt-out:\n  - `allow-plain-http=true` in `cli.properties`, or\n  - `DBVAULT_ALLOW_PLAIN_HTTP=true` in the environment, for scripts that set `DBVAULT_URL`.\n\n  Only `true` counts.\n- Otherwise the CLI exits with `2` before it sends anything or asks for the password. The message names where the address came from (`server in <file>` or `DBVAULT_URL`), and both ways out. It leaves out any `user:password@` in the address, as does the message for an address that is not one.\n\nThis follows ADR-041 for targets: secure by default, with a visible opt-out.\n\n**Tests** (`ServerCommandsTest`)\n\n- loopback `http://` accepted (`localhost`, `127.x.x.x`, `[::1]`), look-alikes refused;\n- remote `http://` from the file and from `DBVAULT_URL`: exit 2, nothing sent, no password asked;\n- remote `https://` accepted;\n- both opt-outs, and an opt-out other than `true`;\n- a refused address with `user:password@` is printed without the user info;\n- a host `java.net.URI` can't read, such as `my_host`, exits 2 with \"not a server address\".\n\n**Docs:** the README's \"Configure\" section and the exit-code paragraph.",
+      "authorLogin": "hoangluongtran0309",
+      "labels": [],
+      "targetBranch": "develop",
+      "mergeCommitSha": "19fa8f56aec31b716b098cf5b8a6fa432e05ea8e",
+      "mergedAt": "2026-12-24T01:53:18.148Z",
+      "url": "https://gitlab.com/dbvault1/dbvault-cli/-/merge_requests/18",
+      "category": "FIX",
+      "categoryName": "Fix",
+      "categoryGroup": "FIX",
+      "breaking": false,
+      "needsReview": false,
+      "reasons": [
+        "Title type \"fix\"",
+        "AI marked it a security change"
+      ],
+      "classificationSource": "RULES",
+      "aiStatus": "SUCCEEDED",
+      "aiModel": "gpt-4.1",
+      "aiProvider": "OPENAI",
+      "aiFailure": null,
+      "aiEligible": false,
+      "reviewerName": "dbvault Lead",
+      "reviewedAt": "2026-12-24T02:47:01.625690Z",
+      "processingStatus": "COMPLETED",
+      "changedFileStatus": "COLLECTED",
+      "linkedContextStatus": "COLLECTED",
+      "linkedIssues": [
+        {
+          "key": "OPS-22",
+          "title": "CLI: stop sending the password over plain http to remote servers",
+          "description": "dbvault-cli sends the operator's password (HTTP Basic) with every request. When `server` in `cli.properties`, or `DBVAULT_URL`, is an `http://` address on another machine, the password crosses the network unencrypted on every command, and nothing warns about it. The server's deployment guide already says the console needs TLS in front (\"No TLS\"); the CLI should not send the password in clear text either.\n\nExpected: `http://` only for this machine; another host needs `https://` or an explicit opt-out, as targets do since ADR-041.",
+          "type": "Issue",
+          "status": "Todo",
+          "url": "https://linear.app/dbvault/issue/OPS-22/cli-stop-sending-the-password-over-plain-http-to-remote-servers",
+          "tracker": "LINEAR",
+          "statusCategory": "open"
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/main/java/dev/dbvault/cli/CliConfig.java",
+          "previousPath": null,
+          "kind": "MODIFIED"
+        },
+        {
+          "path": "src/test/java/dev/dbvault/cli/ServerCommandsTest.java",
+          "previousPath": null,
+          "kind": "MODIFIED"
+        },
+        {
+          "path": "README.md",
+          "previousPath": null,
+          "kind": "MODIFIED"
+        }
+      ],
+      "reviewTriggers": [],
+      "context": {
+        "score": 95,
+        "status": "SUFFICIENT",
+        "reasons": []
+      },
+      "neutralSummary": {
+        "whatChanged": "dbvault-cli now refuses to send the password over plain HTTP to remote servers unless explicitly allowed.",
+        "whyChanged": "To prevent the user's password from being sent unencrypted over the network, improving security by default.",
+        "technicalDetail": "The CLI accepts http:// only for localhost, 127.0.0.0/8, and ::1 (no DNS lookup). For any other host, https:// is required unless allow-plain-http=true is set in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true is set in the environment. Otherwise, the CLI exits with code 2 before sending any credentials.",
+        "migrationStep": "If you connect to a remote server over plain HTTP, switch to HTTPS or set allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment to continue using HTTP.",
+        "migrationKind": "CONDITIONAL",
+        "limitations": "No DNS lookup is performed for hostnames; only literal localhost, 127.0.0.0/8, and ::1 are accepted as local."
+      },
+      "contentLanguage": "en",
+      "audienceNarratives": {
+        "aut_r4_probe": "dbvault-cli will now refuse to send the password over plain HTTP to any server except localhost, 127.0.0.0/8, or ::1. Customers connecting to remote servers over HTTP must switch to HTTPS or explicitly allow plain HTTP using allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment. Support should advise customers to use HTTPS for security.",
+        "contributor": "The CLI now blocks sending credentials over plain HTTP to non-local addresses, following ADR-041. Only literal localhost, 127.0.0.0/8, and ::1 are accepted as local. Opt-out is possible via allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true. Tests cover all cases, including address parsing and error messaging.",
+        "dba": "When using dbvault-cli, connections to remote servers over HTTP are now blocked unless allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true is set. Local connections (localhost, 127.0.0.0/8, ::1) are unaffected. Check your CLI configuration if you use HTTP to connect to remote servers.",
+        "end_user": "You can no longer use dbvault-cli to connect to a remote server over HTTP unless you change a setting. Use HTTPS or update your configuration if needed.",
+        "operator": "dbvault-cli now requires HTTPS for remote servers unless allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true is set. Localhost connections are not affected. Review your deployment if you use HTTP for remote CLI access.",
+        "support": "Customers using dbvault-cli to connect to remote servers over HTTP will now see an error unless they use HTTPS or explicitly allow plain HTTP. Advise customers to use HTTPS for security, or guide them to set allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment if they must use HTTP."
+      },
+      "summaryEditorName": null,
+      "summaryEditedAt": null,
+      "origin": "WEBHOOK",
+      "security": true,
+      "audienceNarrativeDetails": {
+        "aut_r4_probe": {
+          "relevance": "FULL",
+          "headline": "CLI now blocks sending passwords over plain HTTP to remote servers",
+          "body": "dbvault-cli will now refuse to send the password over plain HTTP to any server except localhost, 127.0.0.0/8, or ::1. Customers connecting to remote servers over HTTP must switch to HTTPS or explicitly allow plain HTTP using allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment. Support should advise customers to use HTTPS for security."
+        },
+        "contributor": {
+          "relevance": "FULL",
+          "headline": "CLI enforces secure password transmission to remote servers",
+          "body": "The CLI now blocks sending credentials over plain HTTP to non-local addresses, following ADR-041. Only literal localhost, 127.0.0.0/8, and ::1 are accepted as local. Opt-out is possible via allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true. Tests cover all cases, including address parsing and error messaging."
+        },
+        "dba": {
+          "relevance": "BRIEF",
+          "headline": "CLI requires HTTPS for remote servers unless explicitly overridden",
+          "body": "When using dbvault-cli, connections to remote servers over HTTP are now blocked unless allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true is set. Local connections (localhost, 127.0.0.0/8, ::1) are unaffected. Check your CLI configuration if you use HTTP to connect to remote servers."
+        },
+        "end_user": {
+          "relevance": "BRIEF",
+          "headline": "CLI now blocks insecure password transmission to remote servers",
+          "body": "You can no longer use dbvault-cli to connect to a remote server over HTTP unless you change a setting. Use HTTPS or update your configuration if needed."
+        },
+        "operator": {
+          "relevance": "BRIEF",
+          "headline": "CLI enforces HTTPS for remote server connections by default",
+          "body": "dbvault-cli now requires HTTPS for remote servers unless allow-plain-http=true or DBVAULT_ALLOW_PLAIN_HTTP=true is set. Localhost connections are not affected. Review your deployment if you use HTTP for remote CLI access."
+        },
+        "support": {
+          "relevance": "FULL",
+          "headline": "CLI blocks sending passwords over HTTP to remote servers by default",
+          "body": "Customers using dbvault-cli to connect to remote servers over HTTP will now see an error unless they use HTTPS or explicitly allow plain HTTP. Advise customers to use HTTPS for security, or guide them to set allow-plain-http=true in cli.properties or DBVAULT_ALLOW_PLAIN_HTTP=true in the environment if they must use HTTP."
+        }
+      },
+      "exclusion": null
+    }
+  }
+]
