@@ -5,6 +5,10 @@ import com.hoangluongtran0309.releaseflow.configuration.LocalizedException;
 public class TranslationsNotReadyException extends LocalizedException {
 
     public TranslationsNotReadyException() {
-        super("error.translations_not_ready");
+        this("error.translations_not_ready");
+    }
+
+    TranslationsNotReadyException(String messageKey) {
+        super(messageKey);
     }
 }

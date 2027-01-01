@@ -30,10 +30,13 @@ public class ReleaseApiController {
 
     private final ReleaseService releaseService;
     private final ReleaseNoteCorrectionService correctionService;
+    private final TermCheckService termCheckService;
 
-    ReleaseApiController(ReleaseService releaseService, ReleaseNoteCorrectionService correctionService) {
+    ReleaseApiController(ReleaseService releaseService, ReleaseNoteCorrectionService correctionService,
+                         TermCheckService termCheckService) {
         this.releaseService = releaseService;
         this.correctionService = correctionService;
+        this.termCheckService = termCheckService;
     }
 
     @GetMapping("/releases")
@@ -209,6 +212,28 @@ public class ReleaseApiController {
             @PathVariable UUID releaseId
     ) {
         return releaseService.retryTranslations(principal.organizationId(), projectId, releaseId);
+    }
+
+    // ADR-0049: what a term check would send in each language, and the latest one.
+    @GetMapping("/releases/{releaseId}/term-checks")
+    TermChecksView termChecks(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId
+    ) {
+        return termCheckService.view(principal.organizationId(), projectId, releaseId);
+    }
+
+    @PostMapping("/releases/{releaseId}/term-checks")
+    ResponseEntity<TermChecksView> requestTermCheck(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId,
+            @Valid @RequestBody TermCheckRequest request
+    ) {
+        termCheckService.request(principal, projectId, releaseId, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(termCheckService.view(principal.organizationId(), projectId, releaseId));
     }
 
     // A person's summary and narratives for one change, during review or after approval.

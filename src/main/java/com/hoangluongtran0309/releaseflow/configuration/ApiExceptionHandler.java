@@ -106,6 +106,7 @@ import com.hoangluongtran0309.releaseflow.release.ReleasePublishedException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseReviewIncompleteException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseStatusException;
 import com.hoangluongtran0309.releaseflow.release.ReleaseVersionTakenException;
+import com.hoangluongtran0309.releaseflow.release.TermCheckException;
 import com.hoangluongtran0309.releaseflow.release.TranslationsNotReadyException;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryConflictException;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryTermNotFoundException;
@@ -468,6 +469,18 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> releaseNoteTranslationGrown(ReleaseNoteTranslationGrownException exception) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, "release_note_translation_grown", messages.of(exception));
         problem.setProperty("characters", exception.characters());
+        return response(problem);
+    }
+
+    @ExceptionHandler(TermCheckException.class)
+    ResponseEntity<ProblemDetail> termCheck(TermCheckException exception) {
+        ProblemDetail problem = problem(exception.reason().status(), exception.reason().code(), messages.of(exception));
+        if (exception.estimatedTokens() != null) {
+            problem.setProperty("estimatedTokens", exception.estimatedTokens());
+        }
+        if (exception.maxInputTokens() != null) {
+            problem.setProperty("maxInputTokens", exception.maxInputTokens());
+        }
         return response(problem);
     }
 

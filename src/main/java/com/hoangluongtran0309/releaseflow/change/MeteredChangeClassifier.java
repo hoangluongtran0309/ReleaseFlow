@@ -41,6 +41,12 @@ final class MeteredChangeClassifier implements AiChangeClassifier, AutoCloseable
         }
     }
 
+    /** Not a classification, so it is not counted as one (ADR-0049). */
+    @Override
+    public AiAnswer ask(AiRequest request) {
+        return delegate.ask(request);
+    }
+
     @Override
     public void close() throws Exception {
         if (delegate instanceof AutoCloseable closeable) {

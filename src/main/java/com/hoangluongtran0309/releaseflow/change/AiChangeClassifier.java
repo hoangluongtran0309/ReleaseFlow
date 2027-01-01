@@ -17,6 +17,13 @@ interface AiChangeClassifier {
 
     AiClassification classify(AiClassificationRequest request);
 
+    /**
+     * Sends any other request the same way and returns its complete answer unread (ADR-0049).
+     *
+     * @throws AiRequestException if there is no complete answer
+     */
+    AiAnswer ask(AiRequest request);
+
     static void requireNoTransaction() {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("The AI provider must not be called inside a database transaction.");

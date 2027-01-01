@@ -605,6 +605,57 @@ that is rendered or translated again keeps its own, so its preview shows whether
 gone before you save. To change the word, correct the note, or give its source term a fixed
 translation in the [glossary](#glossary) for the next release.
 
+### Terms translated more than one way
+
+DeepL translates each text on its own, so one term can read differently from text to text: "client"
+as "máy khách" in one narrative and "khách hàng" in the next. When an AI provider is configured,
+an administrator can ask it to compare a release's texts with their translations and list such
+terms. A check runs only when somebody asks for it, and it is evidence for reviewers: it changes and
+blocks nothing ([ADR-0049](adr/0049-terms-translated-more-than-one-way.md)).
+
+**Ask for a check.** On the page of an approved or published release, under **Terms translated more
+than one way**, each translated language says what asking would send: how many texts, to which
+provider, and about how many input tokens. The estimate is the request's length divided by four, and
+the real count is usually higher. The answer, and any reasoning, is billed as output on top. Asking
+sends one request and never repeats it on its own. Only one check per language runs at a time, and the
+page reloads when the answer arrives.
+
+**What is sent.** The texts that the release's notes in that language print, each with its
+translation, and the two languages. Nothing names the Organization, the Project, or the release, but
+the texts themselves are what your notes say. The page names every text it leaves out and why:
+
+| Reason | Meaning |
+| --- | --- |
+| No stored translation | A note shows the text in its own language, because nothing was translated |
+| Written in another language | The Organization changed its output language, so the release holds texts in two; a check compares those in the language most of its changes were written in |
+| No compared note prints it | Normal: a template prints **What changed**, for example, only for a change without a headline |
+| No compared note has this change | Normal: the change concerns none of the compared audiences |
+
+The last two stay folded, because a large release can have dozens. A note a person wrote or edited is
+no translation, so it isn't compared, and the page names its audience.
+
+**Read the result.** Each term has the different ways it was translated, and each way opens the texts
+it was found in. ReleaseFlow keeps a term only when it finds the term in each cited source, each way in
+its cited translation, and at least two ways across at least two texts. It can't tell whether a way
+really translates the term, and the AI can miss a term, so an empty list doesn't prove that the
+translations agree. A term the [glossary](#glossary) already holds is left out of the list and named
+below it, with the entry that left it out.
+
+To settle a term, give it a fixed translation in the [glossary](#glossary). The next release uses it;
+for this one, [translate a published note again](#correcting-a-published-note) or edit it.
+
+**When it doesn't finish.** The page says why a check failed and the tokens the provider reported: an
+answer that was refused or cut off may still be billed. Ask again when you want to. If the
+translations change before the check starts, nothing is sent. If they change afterwards, the result
+stays and says that it was made from earlier translations.
+
+A deployment limits how large one check may be with
+[`RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`](configuration.md#ai). A release over the
+limit says so and can't be checked.
+
+Results are on the release page and in the API (`GET …/releases/{releaseId}/term-checks`), for every
+member. They are never on the public changelog, in its feed, or in anything an Action delivers.
+
 ## Releases
 
 Open **Releases** to prepare a Project's releases. The page creates a release

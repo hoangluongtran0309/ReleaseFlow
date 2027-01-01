@@ -17,8 +17,19 @@ section into the version's entry, and the GitHub release is written from it.
 - `V48` replaces the template of a preset audience, in each language, where it is still exactly the
   one shipped from 1.1.0 to 1.5.1. It can't tell a template you never opened from one you kept on
   purpose: copy any you want to keep, and write it back after the upgrade. Edited, custom, and 1.0.x
-  templates stay as they are, and may still leave a step out. `V49` only adds empty columns. Read
+  templates stay as they are, and may still leave a step out. `V49` only adds empty columns, and `V50` an empty
+  table. Read
   [Upgrading to 1.6.0](docs/operations.md#upgrading-to-160).
+
+### Added
+
+- On an approved or published release, an administrator can ask the AI which terms the translations
+  render in more than one way, such as "client" as both "máy khách" and "khách hàng". The page says
+  first how many texts would go to which provider, and about how many tokens they take. The list is
+  evidence for reviewers and changes nothing. It needs an AI provider, and
+  `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`, `40000` by default, limits one check. Read
+  [Terms translated more than one way](docs/release-notes.md#terms-translated-more-than-one-way)
+  ([#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)).
 
 ### Changed
 

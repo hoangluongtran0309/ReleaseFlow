@@ -473,8 +473,8 @@ can have dozens. The API also counts the texts sent on the second test alone. Th
 zero. When it is not, the first test missed something, and ReleaseFlow logs a warning with the count.
 
 On the golden package `1.2.0-dev`, the first test finds all 674 texts its 21 Vietnamese notes print.
-Ten of them it finds only because escapes, white space, and letter case are ignored, such as those with
-an `<id>`. The test that comes with the check pins both, and that the second test finds the same texts.
+Ten of them are not there as DeepL wrote them: two are there in the repaired wording, and eight, such as
+those with an `<id>`, it finds only because escapes, white space, and letter case are ignored. The test that comes with the check pins both, and that the second test finds the same texts.
 dbvault's v1.4.0 has 52 translated texts, of which its notes print 44. The other 8 are `NOT_PRINTED`: five `whatChanged`, which the
 templates print only for a change without a headline, and the `whyChanged`, `technicalDetail`, and
 `limitations` of one change that is brief in both notes that have it.
@@ -532,7 +532,7 @@ If the translations changed between the ask and the claim, the check fails witho
 
 ### Corrected sizes
 
-Measured on dbvault's recorded jobs (fixture set `v5`), with the approved prompt, 1,977 characters, and
+Measured on dbvault's recorded jobs (fixture set `v5`), with the approved prompt, 1,976 characters, and
 schema, 429. These replace the table in [Cost model](#cost-model).
 
 | Release | Changes | Texts sent | Source characters | Vietnamese characters | Estimated input tokens |
@@ -543,3 +543,26 @@ schema, 429. These replace the table in [Cost model](#cost-model).
 v1.4.0 has 5 changes, not 8. The estimate still counts less than the real input, by a factor that the
 first recorded answer gives. The live calls that record it, on gpt-6-luna, are approved separately,
 with the final prompt.
+
+### Where the code goes further
+
+Writing the check settled what the sections above left open.
+
+- **A fourth reason, `OTHER_SOURCE_LANGUAGE`.** One request has one source language, and a release can
+  hold texts in two, when its Organization changed its output language between two changes. The check
+  compares the texts in the language most of the release's changes were written in, the first of them
+  when two are equal. The others are named with this reason, in the open part of the page beside
+  `NOT_TRANSLATED`.
+- **A text no note prints, with no stored translation, is not listed.** A narrative for an audience the
+  release has no note for was never one to send.
+- **A template that no longer renders counts all its texts as printed,** so an error there loses none.
+- **White space in a term or a form matches any white space,** a line break included, and the wording
+  stored is on one line, because a glossary entry has none.
+- **The glossary is compared as loosely as the answer:** ignoring letter case, and the simple plural
+  when the source is English. The entry that left a term out is named.
+- **A malformed item of an answer costs itself.** Only an answer that is not JSON with a list of terms
+  fails as `INVALID`. A term the answer lists twice is one term, with the forms of both.
+- **A pending check ends as `STALLED` when no provider is configured any more.** It is not kept for one
+  configured later, because the administrator confirmed the provider the page named.
+- **The warning about texts sent on the second test alone** is logged when a check is asked for, not each
+  time the page is opened.

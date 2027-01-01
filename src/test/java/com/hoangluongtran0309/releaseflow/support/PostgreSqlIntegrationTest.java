@@ -28,6 +28,7 @@ public abstract class PostgreSqlIntegrationTest {
         registry.add("releaseflow.processing.enabled", () -> "false");
         registry.add("releaseflow.translation.worker-enabled", () -> "false");
         registry.add("releaseflow.linked-issues.worker-enabled", () -> "false");
+        registry.add("releaseflow.term-check.worker-enabled", () -> "false");
         registry.add("releaseflow.automation.worker-enabled", () -> "false");
         registry.add("releaseflow.automation.trigger-worker-enabled", () -> "false");
     }

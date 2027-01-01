@@ -66,6 +66,7 @@ public class ReleasePageController {
     private final NoteDeliveries noteDeliveries;
     private final AutomationCorrectionService correctionService;
     private final ChangeExclusionService exclusionService;
+    private final TermCheckService termCheckService;
 
     ReleasePageController(
             ProjectService projectService,
@@ -78,7 +79,8 @@ public class ReleasePageController {
             MissingNarratives missingNarratives,
             NoteDeliveries noteDeliveries,
             AutomationCorrectionService correctionService,
-            ChangeExclusionService exclusionService
+            ChangeExclusionService exclusionService,
+            TermCheckService termCheckService
     ) {
         this.categoryService = categoryService;
         this.projectService = projectService;
@@ -91,6 +93,7 @@ public class ReleasePageController {
         this.noteDeliveries = noteDeliveries;
         this.correctionService = correctionService;
         this.exclusionService = exclusionService;
+        this.termCheckService = termCheckService;
     }
 
     // A URL that names no Project opens on the one this person was last looking at.
@@ -500,6 +503,31 @@ public class ReleasePageController {
                 () -> releaseService.retryTranslations(principal.organizationId(), projectId, releaseId));
     }
 
+    // ADR-0049: an administrator asks the AI which terms the translations render in more than one way.
+    @PostMapping("/projects/{projectId}/releases/{releaseId}/term-checks")
+    String requestTermCheck(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @PathVariable UUID projectId,
+            @PathVariable UUID releaseId,
+            @Valid @ModelAttribute("termCheckRequest") TermCheckRequest request,
+            BindingResult bindingResult,
+            RedirectAttributes redirect,
+            Model model,
+            HttpServletResponse response
+    ) {
+        if (bindingResult.hasErrors()) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            return renderRelease(principal, projectId, releaseId, model, response);
+        }
+        String result = act(principal, projectId, releaseId, model, response,
+                releasePath(projectId, releaseId) + "#term-checks",
+                () -> termCheckService.request(principal, projectId, releaseId, request));
+        if (result.startsWith("redirect:")) {
+            UiNotice.flash(redirect, UiNotice.success("ui.termCheck.requested"));
+        }
+        return result;
+    }
+
     private String act(
             ReleaseFlowPrincipal principal,
             UUID projectId,
@@ -577,6 +605,9 @@ public class ReleasePageController {
                  | LinkedIssueStatusChangedException
                  | ChangeNotEligibleForAiException exception) {
             return refuse(principal, projectId, releaseId, HttpStatus.CONFLICT, exception, form, fieldOf, model, response);
+        } catch (TermCheckException exception) {
+            return refuse(principal, projectId, releaseId, exception.reason().status(), exception, form, fieldOf, model,
+                    response);
         } catch (AiClassificationFailedException exception) {
             return refuse(principal, projectId, releaseId, HttpStatus.BAD_GATEWAY, exception, form, fieldOf, model, response);
         } catch (AiClassificationUnavailableException exception) {
@@ -667,6 +698,8 @@ public class ReleasePageController {
         model.addAttribute("projectId", projectId);
         ReleaseView release = releaseService.get(principal.organizationId(), projectId, releaseId);
         model.addAttribute("release", release);
+        // What a term check would send, and the latest one (ADR-0049): reading it calls no provider.
+        model.addAttribute("termChecks", termCheckService.view(principal.organizationId(), projectId, releaseId));
         if (release.status() == ReleaseStatus.PUBLISHED) {
             model.addAttribute("histories", histories(principal.organizationId(), projectId, release));
             return "release-note";

@@ -5,9 +5,9 @@ package com.hoangluongtran0309.releaseflow.change;
  * underlying message. An answer that arrived and was refused or cut off was still billed, so what
  * the provider said it used is kept.
  */
-final class AiRequestException extends RuntimeException {
+public final class AiRequestException extends RuntimeException {
 
-    enum Reason {
+    public enum Reason {
         HTTP_STATUS,
         TIMEOUT,
         UNREACHABLE,
@@ -39,16 +39,16 @@ final class AiRequestException extends RuntimeException {
         return new AiRequestException(Reason.HTTP_STATUS, status, AiUsage.UNKNOWN);
     }
 
-    Reason reason() {
+    public Reason reason() {
         return reason;
     }
 
     /** The status the provider answered with; null unless that is the reason. */
-    Integer httpStatus() {
+    public Integer httpStatus() {
         return httpStatus;
     }
 
-    AiUsage usage() {
+    public AiUsage usage() {
         return usage;
     }
 }

@@ -2,11 +2,15 @@ package com.hoangluongtran0309.releaseflow.release;
 
 import com.hoangluongtran0309.releaseflow.account.RegistrationRequest;
 import com.hoangluongtran0309.releaseflow.account.RegistrationService;
+import com.hoangluongtran0309.releaseflow.change.ChangeInboxService;
+import com.hoangluongtran0309.releaseflow.change.ChangeView;
 import com.hoangluongtran0309.releaseflow.support.DeepLStub;
 import com.hoangluongtran0309.releaseflow.support.JiraStub;
 import com.hoangluongtran0309.releaseflow.support.LinearStub;
 import com.hoangluongtran0309.releaseflow.support.PostgreSqlIntegrationTest;
+import com.hoangluongtran0309.releaseflow.translation.StoredAnswer;
 import com.hoangluongtran0309.releaseflow.translation.TranslationQueue;
+import com.hoangluongtran0309.releaseflow.translation.TranslationService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +89,24 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired
     private LinkedIssueReadWorker readWorker;
 
+    @Autowired
+    private ReleaseRepository releaseRepository;
+
+    @Autowired
+    private ReleaseChangeRepository releaseChangeRepository;
+
+    @Autowired
+    private AudienceReleaseNoteRepository noteRepository;
+
+    @Autowired
+    private ReleaseLinkedIssueRepository linkedIssueRepository;
+
+    @Autowired
+    private ChangeInboxService changeService;
+
+    @Autowired
+    private TranslationService translationService;
+
     private MockHttpSession session;
     private UUID organizationId;
     private UUID projectId;
@@ -119,7 +141,7 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
         DEEPL.reset();
         LINEAR.reset();
         JIRA.reset();
-        jdbcTemplate.execute("TRUNCATE change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
+        jdbcTemplate.execute("TRUNCATE release_term_checks, change_reviews, release_note_revisions, public_changelog_entry_revisions, public_changelog_entries, automation_action_runs, automation_runs, "
                 + "automation_publish_jobs, automation_rule_actions, automation_rules, translation_jobs, "
                 + "release_audience_notes, release_change_reviews, release_notes, release_changes, linked_issue_reads, release_linked_issues, release_fold_decisions, releases");
         jdbcTemplate.update("DELETE FROM glossary_syncs");
@@ -169,6 +191,62 @@ class GoldenReleaseNotesIntegrationTest extends PostgreSqlIntegrationTest {
                 "v0.2.0 contributor.vi", skript, "v0.2.0 operator.vi", skript,
                 "v0.3.0 contributor.vi", skript, "v0.3.0 dba.vi", skript,
                 "v0.3.0 operator.vi", skript, "v0.3.0 support.vi", skript));
+        checkTermTexts();
+    }
+
+    /**
+     * ADR-0049, amended 2027-01-01: a term check must not lose a text a note prints. Over every
+     * Vietnamese note, what the note is found to hold is exactly what its template prints, each text
+     * once per note. Ten are not there as DeepL wrote them, and eight of those in neither wording:
+     * they are found only because escapes, white space, and letter case are ignored.
+     */
+    private void checkTermTexts() {
+        int vietnameseNotes = 0;
+        int printedTexts = 0;
+        int notAsDeepLWrote = 0;
+        int byLettersOnly = 0;
+        for (Release release : releaseRepository.findAll()) {
+            List<ChangeView> changes = changeService.changes(organizationId, projectId, releaseChangeRepository
+                    .findAllByReleaseIdAndOrganizationId(release.getId(), organizationId).stream()
+                    .map(ReleaseChange::getChangeId).toList());
+            String source = TermCheckTextChooser.sourceLanguage(changes, "vi");
+            IssueStatuses statuses = IssueStatuses.of(linkedIssueRepository
+                    .findAllByReleaseIdAndOrganizationId(release.getId(), organizationId));
+            List<TermCheckTextChooser.Subject> subjects = TermCheckTextChooser.subjects(release, changes, source);
+            Map<UUID, Map<String, StoredAnswer>> answers = translationService.stored(organizationId,
+                    subjects.stream().map(TermCheckTextChooser.Subject::asked).toList(), "vi", release.getPublishedAt());
+            for (AudienceReleaseNote note : noteRepository.findAllByReleaseIdAndOrganizationIdOrderByAudienceNameAscAudienceCodeAscLanguageAsc(
+                    release.getId(), organizationId)) {
+                if (!"vi".equals(note.getLanguage())) {
+                    continue;
+                }
+                vietnameseNotes++;
+                String content = note.view(null).content();
+                TermCheckTextChooser.Included included = new TermCheckTextChooser.Included(note, NoteWording.letters(content),
+                        release.getPublishedAt());
+                for (TermCheckTextChooser.Subject subject : subjects) {
+                    Set<String> printed = subject.change() == null ? subject.texts().keySet()
+                            : TermCheckTextChooser.printed(note, subject, statuses);
+                    Set<String> held = new LinkedHashSet<>();
+                    answers.get(subject.id()).forEach((key, answer) -> {
+                        if (included.wordingOf(answer) != null) {
+                            held.add(key);
+                        }
+                    });
+                    assertThat(held).as(release.getVersion() + " " + note.getAudienceCode() + " " + subject.id())
+                            .containsExactlyInAnyOrderElementsOf(printed);
+                    printedTexts += held.size();
+                    List<StoredAnswer> printedAnswers = held.stream().map(answers.get(subject.id())::get).toList();
+                    notAsDeepLWrote += (int) printedAnswers.stream()
+                            .filter(answer -> !content.contains(answer.raw())).count();
+                    byLettersOnly += (int) printedAnswers.stream()
+                            .filter(answer -> !content.contains(answer.raw()) && !content.contains(answer.repaired())).count();
+                }
+            }
+        }
+        assertThat(List.of(vietnameseNotes, printedTexts, notAsDeepLWrote, byLettersOnly))
+                .as("Vietnamese notes, texts they print, those not as DeepL wrote them, and those found by their letters alone")
+                .containsExactly(21, 674, 10, 8);
     }
 
     // The Organization and Project, their sources, context, glossary, categories, and audiences,

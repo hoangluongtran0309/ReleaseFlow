@@ -393,6 +393,18 @@ release_note_revisions (V40, only ever inserted; revision 1 is the release_audie
   glossary_texts, glossary_texts_without (V44, as on the note)
   foreign_words (V47, as on the note; null when MANUAL)
 
+release_term_checks (V50; deleted with a release that is deleted)
+  id (UUID PK); (release_id, organization_id, project_id) FK -> releases
+  source_language, target_language (never equal)
+  status (PENDING | RUNNING | SUCCEEDED | FAILED); at most one PENDING or RUNNING per release and target_language
+  input_hash (lowercase hex SHA-256 of the user message alone), text_count, estimated_tokens
+  requested_by (composite FK -> app_users), requester_name (the name they had then), requested_at
+  claimed_at, ai_provider, ai_model (together), completed_at
+  input_tokens, output_tokens (as the provider reported them, on a failed check too; null when it did not)
+  terms (jsonb: the cited texts once each, and the terms whose forms cite them by ID), left_out (jsonb);
+    both exactly when SUCCEEDED
+  failure_code (exactly when FAILED), failure_http_status (exactly with HTTP_STATUS)
+
 release_notes (legacy, immutable; releases published before V13)
   release_id (PK; composite FK with organization_id, project_id -> releases)
   version, summary, sections (jsonb), markdown, published_at
@@ -734,7 +746,7 @@ the site, key, account, and encrypted token with no webhook identity, a
 
 ## Background work
 
-Every call to another system that a request does not wait for runs in one of seven
+Every call to another system that a request does not wait for runs in one of eight
 scheduled workers. Each claims its work with `FOR UPDATE SKIP LOCKED` in a short
 transaction, calls out with no transaction open, and records the result in another
 short transaction that first checks the claim is still its own. Retries are bounded.
@@ -746,12 +758,13 @@ short transaction that first checks the claim is still its own. Retries are boun
 | `TranslationWorker` | second | `translation_jobs` | DeepL translations of change summaries and release summaries |
 | `LinkedIssueReadWorker` | 2 seconds | `linked_issue_reads` | Read a release's linked issues again when its review is requested |
 | `GlossarySyncWorker` | second | `glossary_syncs` | Send a language pair's glossary dictionary to DeepL, one sync per Organization at a time |
+| `TermCheckWorker` | 2 seconds | `release_term_checks` | Send the one request of each term check an administrator asked for |
 | `AutomationWorker` | second | `automation_publish_jobs`, `automation_action_runs` | Turn publications into runs, then deliver one action at a time |
 | `AutomationTriggerWorker` | `RELEASEFLOW_AUTOMATION_TRIGGER_DELAY` (15 s) | `automation_rules`, `automation_runs` | Book runs for due schedules and reminders; it never calls a provider |
 
 Each worker drains its due work before it sleeps, on a scheduling thread of its own:
 `spring.task.scheduling.pool.size` is at least the number of `@Scheduled` methods, the
-seven workers above plus `SignatureFailureRecorder` and the Linear refusal-log sweep, and
+eight workers above plus `SignatureFailureRecorder` and the Linear refusal-log sweep, and
 `SchedulingIntegrationTest` keeps it so. One worker waiting on a slow call therefore never
 holds up another. Spring never overlaps a fixed-delay method with itself, so each worker
 still takes its own jobs one at a time. A worker's stale recovery runs on its own thread,
@@ -1883,6 +1896,30 @@ ADR-0015 writes a note per audience and **release note language**; see
   `translationPoll` Alpine component reads the notes URL from a data attribute,
   polls it every three seconds for up to ten minutes, and reloads once no note
   is pending.
+
+### Term checks
+
+An administrator can ask the AI which terms a release's notes in one language translate in more than one
+way (ADR-0049). It is evidence: nothing reads `release_term_checks` but the release page and the
+authenticated API.
+
+- `TermCheckTextChooser` picks the texts. A text is printed when the note's own words hold it, compared
+  on letters, combining marks, and digits alone (`NoteWording`), or when the note's template, rendered
+  once per change with a marker in each text's place, prints it; so a text is left out only when both
+  say no. `TranslationService.stored` reads the translations of all the release's changes together, as
+  they were when each note was written. A text that isn't sent is returned with its reason.
+- `TermCheckService` builds the request from `TermCheckPrompt`, estimates its input tokens as its length
+  over four, and refuses a check over `releaseflow.term-check.max-input-tokens` or over the estimate the
+  administrator sent. An ask locks the release row, and a partial unique index keeps one open check per
+  release and language.
+- `TermCheckWorker` claims a check, builds the request again, and fails it with `TEXTS_CHANGED` when its
+  hash differs. It calls the provider between two short transactions through `ConfiguredAi`, which sends
+  a request as classification does, outside the classification metrics. Nothing is asked twice: a claim
+  older than ten minutes, or than twice `RELEASEFLOW_AI_TIMEOUT` and a minute when that is longer, ends
+  as `STALLED`, as does a pending check once no provider is configured.
+- `TermCheckAnswer` keeps a citation only when its ID was sent, the term is in that source, and the form
+  is in that translation; a term only with two forms across two texts; and each word as the first cited
+  text writes it. A term the glossary holds is set aside with its entry.
 
 ## Release Note publication
 

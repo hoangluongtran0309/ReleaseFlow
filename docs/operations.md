@@ -161,7 +161,7 @@ with the older version, never starting the older version against the migrated da
 Back up, stop the older version, and start 1.6.0 as [Upgrading to 1.5.0](#upgrading-to-150)
 describes. Coming from 1.4.x, everything there applies too.
 
-1.6.0 adds two migrations. **`V48`** changes what your release notes print. An audience for
+1.6.0 adds three migrations. **`V48`** changes what your release notes print. An audience for
 which a change is only `brief` now reads its migration step too, and the end-user preset prints a
 step that applies only to some readers, under **If it applies to you**
 ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)).
@@ -188,13 +188,19 @@ delivers or corrects one. Removing them needs the Notion integration's **Read co
 content** capabilities. Without them a page is delivered as before, its links stay, and the run says
 so. Pages already in Notion aren't touched.
 
+**`V50`** adds an empty table for
+[term checks](release-notes.md#terms-translated-more-than-one-way). With an AI provider configured,
+the page of an approved or published release offers administrators a check, which sends the texts its
+notes print, with their translations, to that provider. Nothing is sent until somebody asks.
+
 **Every classification request to the AI changes.** The AI now quotes a passage of the change for each
 narrative, is asked to judge the breaking and security flags by what existed before the change, and has
 an output limit of 16,000 tokens. So an answer is a little longer, and more changes may need review. Changes already classified
 are not asked about again ([AI classification and summaries](changes.md#ai-classification-and-summaries)).
 
-No DeepL request changes, and no setting is new. Going back to 1.5.x takes the backup from before the
-upgrade.
+No DeepL request changes. One setting is new and optional: `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`,
+`40000` by default, is the largest check an administrator may ask for. Going back to 1.5.x takes the
+backup from before the upgrade.
 
 ### Upgrading to 1.5.0
 

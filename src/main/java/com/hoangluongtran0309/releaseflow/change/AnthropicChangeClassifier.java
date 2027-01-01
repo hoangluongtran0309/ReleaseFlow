@@ -94,7 +94,8 @@ final class AnthropicChangeClassifier implements AiChangeClassifier, AutoCloseab
      *
      * @throws AiRequestException if there is no complete answer
      */
-    AiAnswer ask(AiRequest request) {
+    @Override
+    public AiAnswer ask(AiRequest request) {
         AiChangeClassifier.requireNoTransaction();
         Message response = send(request);
         AiUsage usage = usage(response);

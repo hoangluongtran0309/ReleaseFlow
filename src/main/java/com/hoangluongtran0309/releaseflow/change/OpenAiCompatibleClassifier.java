@@ -126,7 +126,8 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
      *
      * @throws AiRequestException if there is no complete answer
      */
-    AiAnswer ask(AiRequest request) {
+    @Override
+    public AiAnswer ask(AiRequest request) {
         AiChangeClassifier.requireNoTransaction();
         return answer(send(request, temperature.isPresent() && !temperatureRefused.get()));
     }

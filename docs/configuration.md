@@ -112,6 +112,7 @@ logs one warning that it is ignored. The API key is sent as `Authorization: Bear
 | `RELEASEFLOW_AI_PROVIDER` | (empty: no AI) | `openai`, `anthropic`, or `deepseek` |
 | `RELEASEFLOW_AI_TIMEOUT` | `PT60S` | Bound on each AI request |
 | `RELEASEFLOW_AI_TEMPERATURE` | `0` | Temperature of every classification request to `openai` and `deepseek`: a number from `0` to `2`; `default` sends none, so the model uses its own. Unset or blank means `0`. A model that refuses the temperature is sent none for the rest of the process. For `anthropic` it must be a number from `0` to `1` or `default`, and is never sent |
+| `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS` | `40000` | The largest [term check](release-notes.md#terms-translated-more-than-one-way) an administrator may ask for, as its estimated input tokens, a positive whole number. A larger one is refused before anything is sent |
 | `RELEASEFLOW_OPENAI_API_KEY`, `RELEASEFLOW_OPENAI_MODEL` | (empty) | OpenAI key and model |
 | `RELEASEFLOW_OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI API address |
 | `RELEASEFLOW_ANTHROPIC_API_KEY`, `RELEASEFLOW_ANTHROPIC_MODEL` | (empty) | Anthropic key and model |
@@ -122,7 +123,8 @@ logs one warning that it is ignored. The API key is sent as `Authorization: Bear
 Startup fails when the selected provider lacks its key or model, when the provider name is
 unknown, when a provider's key or model is set while `RELEASEFLOW_AI_PROVIDER` is
 empty, or when `RELEASEFLOW_AI_TEMPERATURE` is neither `default` nor a number in the
-selected provider's range; the message names the variable and the range. See [AI classification and summaries](changes.md#ai-classification-and-summaries).
+selected provider's range; the message names the variable and the range. It also fails, with or
+without a provider, when `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS` isn't a positive whole number. See [AI classification and summaries](changes.md#ai-classification-and-summaries).
 
 ## Translation
 

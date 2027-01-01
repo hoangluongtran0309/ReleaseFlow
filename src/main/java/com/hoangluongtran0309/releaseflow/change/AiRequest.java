@@ -7,5 +7,5 @@ import tools.jackson.databind.node.ObjectNode;
  * schema its answer must match. Everything else a request carries, its model, its temperature, its
  * output limit, and where the schema goes, is the provider's (ADR-0049).
  */
-record AiRequest(String system, String user, String schemaName, ObjectNode schema) {
+public record AiRequest(String system, String user, String schemaName, ObjectNode schema) {
 }
