@@ -1,0 +1,212 @@
+{
+  "organizationName": "dbvault",
+  "projectName": "dbvault",
+  "outputLanguage": "en",
+  "projectContext": "dbvault is a self-hosted service that backs up and restores databases.\n\nThe server is the dbvault application. It runs the backups and restores, keeps the targets (the databases to back up), where backups are stored, and the history of every backup and restore. People use it through its web console; scripts use its HTTP API. A change to the server reaches people when they upgrade the server.\n\ndbvault-cli is a separate command-line client of the server, with its own repository and releases. It runs on the user's machine and calls the server's HTTP API; it keeps no backups of its own. Its settings are in ~/.config/dbvault/cli.properties (server, username); DBVAULT_URL overrides the server, and the password comes from DBVAULT_PASSWORD or a prompt. A change to the CLI does not change the server.\n\nConsole language: the console is in English or Vietnamese. A person chooses the language with the language link in the sidebar or on the sign-in page, or by adding ?lang=en or ?lang=vi to any console page. The choice is kept in a cookie in that browser. The browser's language is only a fallback, used until a choice is made. The language is not a setting of the account.\n\nEnglish by design: the HTTP API, dbvault-cli, logs, and notifications stay in English whatever the console's language, and so does the reason a database client or a dbvault rule gives for refusing something.",
+  "glossary": {
+    "keptTerms": [
+      "CLI",
+      "Console",
+      "PR",
+      "PRs",
+      "Repository secrets",
+      "artifact",
+      "artifacts",
+      "base image",
+      "base images",
+      "console",
+      "container",
+      "container image",
+      "container images",
+      "containers",
+      "dashboard",
+      "digest",
+      "digests",
+      "emulator image",
+      "emulator images",
+      "endpoint",
+      "endpoints",
+      "engine",
+      "engines",
+      "exit code",
+      "exit codes",
+      "flash message",
+      "flash messages",
+      "image",
+      "images",
+      "merge request",
+      "merge requests",
+      "migration",
+      "migrations",
+      "pull request",
+      "pull requests",
+      "release note",
+      "release notes",
+      "repository",
+      "repository secret",
+      "repository secrets",
+      "secret",
+      "secrets",
+      "token",
+      "tokens",
+      "webhook",
+      "webhooks",
+      "workflow",
+      "workflows"
+    ],
+    "translations": [
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "backup target",
+        "targetLanguage": "vi",
+        "targetTerm": "đích sao lưu"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "client",
+        "targetLanguage": "vi",
+        "targetTerm": "máy khách"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "clients",
+        "targetLanguage": "vi",
+        "targetTerm": "máy khách"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "database target",
+        "targetLanguage": "vi",
+        "targetTerm": "đích cơ sở dữ liệu"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "database targets",
+        "targetLanguage": "vi",
+        "targetTerm": "đích cơ sở dữ liệu"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "storage",
+        "targetLanguage": "vi",
+        "targetTerm": "lưu trữ"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "target",
+        "targetLanguage": "vi",
+        "targetTerm": "đích"
+      },
+      {
+        "sourceLanguage": "en",
+        "sourceTerm": "targets",
+        "targetLanguage": "vi",
+        "targetTerm": "đích"
+      }
+    ]
+  },
+  "releaseLanguages": [
+    "en",
+    "vi"
+  ],
+  "categories": [
+    {
+      "code": "DOCUMENTATION",
+      "displayName": "Documentation",
+      "group": "DOCUMENTATION",
+      "active": true
+    },
+    {
+      "code": "FEATURE",
+      "displayName": "Feature",
+      "group": "FEATURE",
+      "active": true
+    },
+    {
+      "code": "FIX",
+      "displayName": "Fix",
+      "group": "FIX",
+      "active": true
+    },
+    {
+      "code": "MAINTENANCE",
+      "displayName": "Maintenance",
+      "group": "MAINTENANCE",
+      "active": true
+    },
+    {
+      "code": "PERFORMANCE",
+      "displayName": "Performance",
+      "group": "PERFORMANCE",
+      "active": true
+    },
+    {
+      "code": "SECURITY",
+      "displayName": "Security",
+      "group": "FIX",
+      "active": true
+    },
+    {
+      "code": "UNKNOWN",
+      "displayName": "Unknown",
+      "group": "OTHER",
+      "active": true
+    }
+  ],
+  "sensitivePathAdditions": [
+    "**/crypto/**",
+    "**/restore/**"
+  ],
+  "audiences": [
+    {
+      "code": "contributor",
+      "preset": true,
+      "addedBeforeIntake": true,
+      "configuration": "reset to its preset"
+    },
+    {
+      "code": "dba",
+      "preset": false,
+      "addedBeforeIntake": true,
+      "configuration": {
+        "displayName": "Database administrators",
+        "communicationIntent": "Write for the DBAs who run dbvault against their databases: what touches stored data, schema, credentials, or restore behaviour, what they must check after upgrading, and how to roll back. Name engines (MySQL, PostgreSQL) and versions where they matter. A change is none for DBAs when it touches no stored data, schema, credentials, or restore behaviour and leaves nothing to check after upgrading, such as a console-only, documentation-only, or CI-only change.",
+        "templates": {
+          "main": "- **{{headline}}** ([{{reference}}]({{pullRequestUrl}})){{#narrative}} — {{.}}{{/narrative}}\n{{#migrationRequired}}\n  - Required step: {{migrationStep}}\n{{/migrationRequired}}\n{{^brief}}\n{{#migrationConditional}}\n  - If it applies to you: {{migrationStep}}\n{{/migrationConditional}}\n{{#migrationRecommended}}\n  - Recommended step: {{migrationStep}}\n{{/migrationRecommended}}\n{{#migrationUnspecified}}\n  - Migration: {{migrationStep}}\n{{/migrationUnspecified}}\n{{#limitations}}\n  - Limitations: {{.}}\n{{/limitations}}\n{{#linkedIssues}}\n  - Tracked in [{{key}}]({{url}}): {{title}}{{#status}} ({{status}}){{/status}}\n{{/linkedIssues}}\n{{/brief}}\n",
+          "vi": "- **{{headline}}** ([{{reference}}]({{pullRequestUrl}})){{#narrative}} — {{.}}{{/narrative}}\n{{#migrationRequired}}\n  - Bước bắt buộc: {{migrationStep}}\n{{/migrationRequired}}\n{{^brief}}\n{{#migrationConditional}}\n  - Nếu áp dụng cho bạn: {{migrationStep}}\n{{/migrationConditional}}\n{{#migrationRecommended}}\n  - Bước khuyến nghị: {{migrationStep}}\n{{/migrationRecommended}}\n{{#migrationUnspecified}}\n  - Cách chuyển đổi: {{migrationStep}}\n{{/migrationUnspecified}}\n{{#limitations}}\n  - Giới hạn: {{.}}\n{{/limitations}}\n{{#linkedIssues}}\n  - Theo dõi tại [{{key}}]({{url}}): {{title}}{{#status}} ({{status}}){{/status}}\n{{/linkedIssues}}\n{{/brief}}\n"
+        }
+      }
+    },
+    {
+      "code": "end_user",
+      "preset": true,
+      "addedBeforeIntake": true,
+      "configuration": "reset to its preset"
+    },
+    {
+      "code": "operator",
+      "preset": true,
+      "addedBeforeIntake": true,
+      "configuration": "reset to its preset"
+    },
+    {
+      "code": "support",
+      "preset": true,
+      "addedBeforeIntake": true,
+      "configuration": "reset to its preset"
+    },
+    {
+      "code": "aut_r4_probe",
+      "preset": false,
+      "addedBeforeIntake": true,
+      "configuration": {
+        "displayName": "Support team",
+        "communicationIntent": "Write for the dbvault support engineers who answer customers: what customers will notice, what they need to do, and what to tell them. Skip implementation detail. A change is none for support when customers cannot notice it: build, CI, dependency, test, and internal changes.",
+        "templates": {
+          "main": "- **{{headline}}** ([{{reference}}]({{pullRequestUrl}})){{#narrative}} — {{.}}{{/narrative}}\n{{#migrationRequired}}\n  - What customers must do: {{migrationStep}}\n{{/migrationRequired}}\n{{^brief}}\n{{#migrationConditional}}\n  - If it applies to the customer: {{migrationStep}}\n{{/migrationConditional}}\n{{#migrationRecommended}}\n  - What to recommend to customers: {{migrationStep}}\n{{/migrationRecommended}}\n{{#migrationUnspecified}}\n  - Migration: {{migrationStep}}\n{{/migrationUnspecified}}\n{{#limitations}}\n  - Limitations: {{.}}\n{{/limitations}}\n{{/brief}}\n",
+          "vi": "- **{{headline}}** ([{{reference}}]({{pullRequestUrl}})){{#narrative}} — {{.}}{{/narrative}}\n{{#migrationRequired}}\n  - Khách hàng cần làm: {{migrationStep}}\n{{/migrationRequired}}\n{{^brief}}\n{{#migrationConditional}}\n  - Nếu áp dụng cho khách hàng: {{migrationStep}}\n{{/migrationConditional}}\n{{#migrationRecommended}}\n  - Nên khuyên khách hàng: {{migrationStep}}\n{{/migrationRecommended}}\n{{#migrationUnspecified}}\n  - Cách chuyển đổi: {{migrationStep}}\n{{/migrationUnspecified}}\n{{#limitations}}\n  - Giới hạn: {{.}}\n{{/limitations}}\n{{/brief}}\n"
+        }
+      }
+    }
+  ]
+}

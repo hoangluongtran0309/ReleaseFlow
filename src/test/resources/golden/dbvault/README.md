@@ -25,6 +25,13 @@ correction run is delivered with. `GoldenCorrectionRunIntegrationTest` pins the 
 with its reason, and delivers a correction run to the public changelog with the run's reason:
 the entry's revision 2 must be revision 3's text byte for byte, with that reason exactly.
 
+`1.6.0-dev-cli-18/` is the fourth, for a brief change with a conditional migration step (#239),
+copied here unchanged: release v1.6.0, whose one change is dbvault-cli !18. `GoldenBriefStepIntegrationTest`
+approves it with AI off and the package's 18 DeepL answers, and compares its 12 notes byte for byte.
+The shipped end-user and operator templates print the step in their brief item. `dba` is the control:
+its template, written by an administrator, keeps the step inside `{{^brief}}`, so its note has none.
+The package's own README describes the rest.
+
 **These files come from the dbvault workspace and are refreshed only from there.** Never
 edit a snapshot, an input, or a recorded DeepL answer by hand, and never update a snapshot
 to make the test pass. When a note changes on purpose, the workspace renders it again and
