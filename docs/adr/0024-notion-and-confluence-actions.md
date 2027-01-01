@@ -141,8 +141,8 @@ so a file name in a published note can lead to a site anybody may register (#238
 
 A trial on a real workspace (2026-12-24) found that `v2` adds them whatever escapes surround the
 name, that one block sent again without the link stays plain and nothing else on the page moves, and
-that a correction brings every such link back. Notion's changelog and its `v2` reference, read again
-on 2026-12-31, offer no way to turn them off.
+that a correction can bring a removed link back. Notion's changelog and its `v2` reference, read
+again on 2026-12-31, offer no way to turn them off.
 
 **Decision: after a Notion delivery or correction has succeeded, the worker removes the links Notion
 added, in a step of its own.** The page is still written as Markdown, in one call.
@@ -206,7 +206,7 @@ stay, and the run names the capability.
 - Pages already in Notion are not touched. A correction of one is cleaned up like any other.
 - An e-mail address. Notion makes it a `mailto:` link, which leads where it says, so it stays.
 
-**A trial of the step on a real workspace, 2026-12-31**, found that:
+**A trial of the step on a real workspace, 2026-12-31 and 2027-01-01**, found that:
 
 - the links are gone in Notion's app, and what is under a repaired item stays;
 - after a person's edit, the step wrote nothing;
@@ -214,7 +214,11 @@ stay, and the run names the capability.
 - an e-mail address becomes a `mailto:` link, which the step leaves alone;
 - code in a repaired block took the colour of plain text, which only the app shows. The step had sent
   `default` back as it read it. The same block sent again without it turned red again, hence the rule
-  above.
+  above, and with that rule the code in another repaired quote stayed red;
+- a correction kept every block whose text was the same. In the first trial the one block that had
+  been repaired got its link back; in this one none of eight did, and the trials don't say why. So the
+  step also reads the page after a correction, and removes what it finds.
 
 **Tests.** They run against a stand-in that keeps a page's blocks, adds links as the first trial saw
-Notion do, and tells a colour that was sent from one that wasn't.
+Notion do, and tells a colour that was sent from one that wasn't. In it, a correction brings every
+link back, which is the harder case.
