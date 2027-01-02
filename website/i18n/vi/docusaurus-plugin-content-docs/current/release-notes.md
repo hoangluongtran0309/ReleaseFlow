@@ -589,6 +589,72 @@ publish, và một bản sửa đổi được dựng lại hay dịch lại gi�
 cho thấy từ đó đã mất chưa trước khi bạn lưu. Để đổi từ đó, hãy sửa note, hoặc cho thuật ngữ nguồn
 của nó một bản dịch cố định trong [bảng thuật ngữ](#glossary) cho release sau.
 
+### Thuật ngữ được dịch theo nhiều cách {#terms-translated-more-than-one-way}
+
+DeepL dịch từng văn bản riêng lẻ, nên một thuật ngữ có thể được dịch khác nhau giữa các văn bản:
+"client" là "máy khách" trong một narrative và "khách hàng" trong narrative tiếp theo. Khi có cấu hình
+nhà cung cấp AI, quản trị viên có thể nhờ AI so các văn bản của một release với bản dịch và liệt kê
+những thuật ngữ như vậy. Việc kiểm tra chỉ chạy khi có người yêu cầu, và chỉ là thông tin cho người
+duyệt tham khảo: nó không thay đổi hay chặn gì
+([ADR-0049](adr/0049-terms-translated-more-than-one-way.md)).
+
+**Yêu cầu kiểm tra.** Trên trang của một release đã duyệt hoặc đã publish, dưới mục **Thuật ngữ được
+dịch theo nhiều cách**, mỗi ngôn ngữ dịch cho biết khi hỏi sẽ gửi gì: bao nhiêu văn bản, tới nhà cung
+cấp nào và khoảng bao nhiêu token đầu vào. Ước lượng là độ dài của request chia cho bốn; số thật tùy
+theo model. Câu trả lời và phần suy luận, nếu có, được tính thêm thành token đầu ra. Mỗi lần hỏi gửi một
+request và không bao giờ tự gửi lại. Mỗi ngôn ngữ chỉ có một lần kiểm tra chạy tại một thời điểm, và
+trang tự tải lại khi có câu trả lời. Một lần kiểm tra được chạy tối đa năm phút, hoặc theo
+[`RELEASEFLOW_AI_TIMEOUT`](configuration.md#ai) nếu giá trị đó dài hơn.
+
+**Những gì được gửi.** Các văn bản mà note của release in ra ở ngôn ngữ đó, mỗi văn bản kèm bản dịch,
+và tên hai ngôn ngữ. Không có gì nêu tên tổ chức, dự án hay release, nhưng chính các văn bản là nội
+dung note của bạn. Trang nêu tên mọi văn bản không được gửi và lý do:
+
+| Lý do | Ý nghĩa |
+| --- | --- |
+| Chưa có bản dịch đã lưu | Một note hiện bản gốc của văn bản, vì nó chưa được dịch |
+| Viết bằng ngôn ngữ khác | Tổ chức đã đổi ngôn ngữ đầu ra nên release có văn bản ở hai ngôn ngữ; lần kiểm tra so các văn bản ở ngôn ngữ mà phần lớn thay đổi được viết |
+| Không note nào được so sánh in nội dung này | Bình thường: chẳng hạn, template chỉ in **Điều gì đã thay đổi** khi thay đổi không có tiêu đề |
+| Không note nào được so sánh có thay đổi này | Bình thường: thay đổi không liên quan đến audience nào được so sánh |
+
+Hai lý do cuối được thu gọn, vì một release lớn có thể có hàng chục văn bản như vậy. Note do một người
+viết hoặc sửa không phải bản dịch nên không được so sánh, và trang nêu tên audience của nó.
+
+**Đọc kết quả.** Mỗi thuật ngữ có các cách nó được dịch, và mỗi cách mở ra các văn bản có cách đó.
+ReleaseFlow chỉ giữ một thuật ngữ khi tìm thấy nó trong từng bản gốc được dẫn, tìm thấy từng cách dịch
+trong bản dịch được dẫn, và còn ít nhất hai cách trong ít nhất hai văn bản. ReleaseFlow không biết được
+một cách có thật sự là bản dịch của thuật ngữ đó hay không. Thuật ngữ đã có trong [bảng thuật ngữ](#glossary) không
+nằm trong danh sách mà được nêu bên dưới, cùng mục đã khiến nó được bỏ qua.
+
+**Một lần kiểm tra không tìm ra hết.** AI chỉ liệt kê một phần các thuật ngữ được dịch khác nhau, và lần
+kiểm tra khác trên cùng văn bản có thể liệt kê những thuật ngữ khác. gpt-6-luna đã được hỏi ba lần về mỗi
+release trong hai release của dbvault, dự án dùng để kiểm thử ReleaseFlow. Với v1.4.0, 5 trong 13 thuật ngữ
+được liệt kê có trong cả ba câu trả lời. Với v0.2.0, một release lớn hơn, con số đó là 3 trong 25, và hai
+trong ba câu trả lời bỏ sót "client", thuật ngữ được dịch theo ba cách ở đó. Vì vậy danh sách trống không
+chứng minh các bản dịch đã thống nhất, và kiểm tra thêm một lần có thể đáng chi phí. Trang giữ danh sách mới
+nhất trong lúc một lần kiểm tra khác đang chạy, và cả khi lần đó thất bại. Khi có câu trả lời, lần kiểm tra
+mới sẽ thay danh sách này.
+
+Để thống nhất một thuật ngữ, hãy cho nó một bản dịch cố định trong [bảng thuật ngữ](#glossary). Cạnh mỗi
+cách dịch, liên kết **Thêm vào bảng thuật ngữ** mở biểu mẫu của chính bảng thuật ngữ, đã điền thuật ngữ và
+cách dịch đó, cho quản trị viên. Không có gì được lưu cho tới khi bạn thêm, nên hãy sửa lại từ ngữ trước
+nếu cần: chúng được ghi đúng như văn bản viết, kể cả chữ hoa. Thuật ngữ hoặc cách dịch dài hơn 100 ký tự
+không có liên kết, vì bảng thuật ngữ không nhận. Release sau sẽ dùng bản dịch đó; với release này, hãy
+[dịch lại một note đã publish](#correcting-a-published-note) hoặc sửa note.
+
+**Khi không hoàn thành.** Trang cho biết vì sao một lần kiểm tra không thành công và số token nhà cung
+cấp báo: câu trả lời bị từ chối hay bị cắt vẫn có thể bị tính phí. Bạn có thể hỏi lại khi muốn. Nếu bản
+dịch thay đổi trước khi bắt đầu kiểm tra, không có gì được gửi. Nếu bản dịch thay đổi sau đó, kết quả
+vẫn còn và ghi rõ là được lập từ bản dịch trước đó.
+
+Bản triển khai giới hạn độ lớn của một lần kiểm tra bằng
+[`RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`](configuration.md#ai). Release vượt giới hạn
+sẽ ghi rõ điều đó và không kiểm tra được.
+
+Mọi thành viên xem được kết quả trên trang release và trong API
+(`GET …/releases/{releaseId}/term-checks`). Kết quả không bao giờ có trên changelog công khai, trong feed
+của changelog đó, hay trong bất cứ thứ gì một Action gửi đi.
+
 ## Release {#releases}
 
 Mở **Release** để chuẩn bị các release của một Project. Trang này tạo release với một phiên bản

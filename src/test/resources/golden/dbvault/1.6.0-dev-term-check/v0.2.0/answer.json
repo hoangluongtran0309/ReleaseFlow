@@ -1,0 +1,35 @@
+{
+  "object": "chat.completion",
+  "created": 1798881542,
+  "model": "gpt-6-luna",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"terms\":[{\"term\":\"target\",\"forms\":[{\"form\":\"mục tiêu\",\"texts\":[\"t5\",\"t6\",\"t7\",\"t8\",\"t30\"]},{\"form\":\"đích\",\"texts\":[\"t13\",\"t14\",\"t15\",\"t16\",\"t32\"]},{\"form\":\"đối tượng\",\"texts\":[\"t55\"]}]},{\"term\":\"sidebar shell\",\"forms\":[{\"form\":\"phần khung bên\",\"texts\":[\"t1\"]},{\"form\":\"khung thanh bên\",\"texts\":[\"t2\"]},{\"form\":\"thanh bên\",\"texts\":[\"t3\"]}]},{\"term\":\"retention\",\"forms\":[{\"form\":\"thời gian lưu giữ\",\"texts\":[\"t42\",\"t43\"]},{\"form\":\"giữ lại dữ liệu\",\"texts\":[\"t45\"]},{\"form\":\"lưu giữ\",\"texts\":[\"t140\"]}]},{\"term\":\"pagination\",\"forms\":[{\"form\":\"Chức năng phân trang\",\"texts\":[\"t17\",\"t19\"]},{\"form\":\"tính năng phân trang\",\"texts\":[\"t18\"]},{\"form\":\"phân trang\",\"texts\":[\"t134\"]}]},{\"term\":\"artifact\",\"forms\":[{\"form\":\"thành phần\",\"texts\":[\"t50\"]},{\"form\":\"tệp tin\",\"texts\":[\"t61\"]},{\"form\":\"tệp sao lưu\",\"texts\":[\"t62\"]},{\"form\":\"thành phần phần mềm\",\"texts\":[\"t132\"]}]},{\"term\":\"inline\",\"forms\":[{\"form\":\"ngay tại chỗ\",\"texts\":[\"t1\"]},{\"form\":\"trực tiếp\",\"texts\":[\"t3\"]},{\"form\":\"ngay trong nội dung\",\"texts\":[\"t130\"]}]},{\"term\":\"database engine\",\"forms\":[{\"form\":\"công cụ cơ sở dữ liệu\",\"texts\":[\"t30\"]},{\"form\":\"hệ thống cơ sở dữ liệu\",\"texts\":[\"t32\"]},{\"form\":\"bộ xử lý\",\"texts\":[\"t33\"]}]},{\"term\":\"console\",\"forms\":[{\"form\":\"bảng điều khiển người dùng\",\"texts\":[\"t4\"]},{\"form\":\"giao diện dòng lệnh\",\"texts\":[\"t106\"]}]},{\"term\":\"credentials\",\"forms\":[{\"form\":\"thông tin đăng nhập\",\"texts\":[\"t93\",\"t95\",\"t97\"]},{\"form\":\"thông tin xác thực\",\"texts\":[\"t69\",\"t145\"]}]},{\"term\":\"restore\",\"forms\":[{\"form\":\"khôi phục\",\"texts\":[\"t13\",\"t14\",\"t15\",\"t16\",\"t133\"]},{\"form\":\"phục hồi\",\"texts\":[\"t82\"]}]},{\"term\":\"schedule\",\"forms\":[{\"form\":\"lịch trình\",\"texts\":[\"t34\",\"t38\"]},{\"form\":\"lịch\",\"texts\":[\"t40\",\"t139\"]}]},{\"term\":\"CLI\",\"forms\":[{\"form\":\"CLI\",\"texts\":[\"t52\",\"t56\",\"t57\",\"t58\"]},{\"form\":\"giao diện dòng lệnh\",\"texts\":[\"t119\",\"t143\"]}]},{\"term\":\"status\",\"forms\":[{\"form\":\"trạng thái\",\"texts\":[\"t2\",\"t3\"]},{\"form\":\"tình trạng\",\"texts\":[\"t130\"]}]},{\"term\":\"destination\",\"forms\":[{\"form\":\"đích đến\",\"texts\":[\"t14\",\"t16\"]},{\"form\":\"đích\",\"texts\":[\"t133\"]}]},{\"term\":\"repository secret\",\"forms\":[{\"form\":\"các bí mật trong kho lưu trữ\",\"texts\":[\"t93\"]},{\"form\":\"các thông tin bí mật của kho lưu trữ\",\"texts\":[\"t94\",\"t98\"]}]},{\"term\":\"bucket\",\"forms\":[{\"form\":\"thùng lưu trữ\",\"texts\":[\"t82\"]},{\"form\":\"bucket\",\"texts\":[\"t85\",\"t86\",\"t87\"]}]},{\"term\":\"database schema\",\"forms\":[{\"form\":\"lược đồ\",\"texts\":[\"t102\",\"t104\",\"t105\"]},{\"form\":\"cấu trúc cơ sở dữ liệu\",\"texts\":[\"t103\"]}]},{\"term\":\"engine adapter\",\"forms\":[{\"form\":\"bộ điều hợp công cụ\",\"texts\":[\"t31\"]},{\"form\":\"bộ điều hợp cơ sở dữ liệu\",\"texts\":[\"t137\"]}]},{\"term\":\"dedicated thread\",\"forms\":[{\"form\":\"luồng xử lý riêng\",\"texts\":[\"t25\"]},{\"form\":\"luồng riêng biệt\",\"texts\":[\"t26\"]}]}]}",
+        "refusal": null,
+        "annotations": []
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 16902,
+    "completion_tokens": 6629,
+    "total_tokens": 23531,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 16899,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 5680,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "service_tier": "default",
+  "system_fingerprint": null
+}

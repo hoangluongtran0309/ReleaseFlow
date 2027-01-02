@@ -154,7 +154,7 @@ bao giờ chạy phiên bản cũ trên cơ sở dữ liệu đã được migra
 Sao lưu, dừng phiên bản cũ, rồi khởi động 1.6.0 theo cách [Nâng cấp lên 1.5.0](#upgrading-to-150) mô
 tả. Nếu bạn nâng cấp từ 1.4.x, mọi điều trong phần đó cũng áp dụng.
 
-1.6.0 thêm hai migration. **`V48`** làm thay đổi những gì release note của bạn in ra. Audience mà một
+1.6.0 thêm ba migration. **`V48`** làm thay đổi những gì release note của bạn in ra. Audience mà một
 thay đổi chỉ cần nêu ngắn gọn (`brief`) giờ cũng đọc được bước chuyển đổi của nó, và audience mẫu
 người dùng cuối in cả bước chỉ áp dụng cho một số người đọc, dưới nhãn **Nếu áp dụng cho bạn**
 ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance)).
@@ -180,14 +180,21 @@ vào một trang ra sao; 1.6.0 gỡ chúng sau khi gửi hoặc sửa trang. Vi�
 **Update content** của integration Notion. Thiếu chúng, trang vẫn được gửi như trước, các liên kết còn
 lại, và lần chạy nói rõ điều đó. Các trang đã có trong Notion không bị đụng tới.
 
+**`V50`** thêm một bảng trống cho các lần
+[kiểm tra thuật ngữ](release-notes.md#terms-translated-more-than-one-way). Khi có cấu hình nhà cung cấp
+AI, trang của một release đã duyệt hoặc đã publish cho quản trị viên yêu cầu một lần kiểm tra, gửi các
+văn bản mà note in ra cùng bản dịch của chúng tới nhà cung cấp đó. Không có gì được gửi cho đến khi có
+người yêu cầu.
+
 **Mọi request phân loại tới AI đều thay đổi.** AI giờ trích một đoạn của thay đổi cho mỗi narrative, được
 dặn xét cờ phá vỡ tương thích và cờ bảo mật theo những gì đã có trước thay đổi, và câu trả lời có giới hạn
 16.000 token. Vì vậy câu trả lời
 dài hơn một chút, và có thể có nhiều thay đổi cần review hơn. Những thay đổi đã phân loại không được hỏi lại
 ([Phân loại và tóm tắt bằng AI](changes.md#ai-classification-and-summaries)).
 
-Không request nào tới DeepL thay đổi, và không có cấu hình mới. Quay lại 1.5.x cần bản sao lưu đã tạo
-trước khi nâng cấp.
+Không request nào tới DeepL thay đổi. Có một cấu hình mới, không bắt buộc:
+`RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`, mặc định `40000`, là lần kiểm tra lớn nhất mà quản trị viên
+được yêu cầu. Quay lại 1.5.x cần bản sao lưu đã tạo trước khi nâng cấp.
 
 ### Nâng cấp lên 1.5.0 {#upgrading-to-150}
 
@@ -268,7 +275,7 @@ một lần nữa nhưng không có temperature, và không gửi temperature tr
 khi khởi động lại ([ADR-0039](adr/0039-ai-temperature-fallback.md)). Log ghi điều này một lần:
 
 ```text
-OpenAI model o4-mini refused the temperature, so classification requests leave it out until ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.
+OpenAI model o4-mini refused the temperature, so requests leave it out until ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.
 ```
 
 Mỗi lần khởi động tốn một request bị từ chối. Để bỏ qua request đó, đặt:

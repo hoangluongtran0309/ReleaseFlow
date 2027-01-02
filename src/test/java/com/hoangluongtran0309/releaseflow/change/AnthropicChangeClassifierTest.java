@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 
+import static com.hoangluongtran0309.releaseflow.change.OpenAiCompatibleClassifierTest.question;
 import static com.hoangluongtran0309.releaseflow.change.OpenAiCompatibleClassifierTest.request;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,6 +28,7 @@ class AnthropicChangeClassifierTest {
 
     private static final String API_KEY = "sk-ant-test-key-that-must-not-leak";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Duration LIMIT = Duration.ofSeconds(5);
     /**
      * A refusal of a temperature, in the error shape Anthropic's errors page documents, as
      * one was reported under API version 2023-06-01. Nothing sends a temperature now, so it
@@ -181,10 +183,73 @@ class AnthropicChangeClassifierTest {
         try {
             assertThatThrownBy(() -> classifier.classify(request(null, null, "en")))
                     .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> classifier.ask(question(), LIMIT)).isInstanceOf(IllegalStateException.class);
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
         assertThat(stub.requests()).isEmpty();
+    }
+
+    // ADR-0049: a request that is not a classification carries what a classification does.
+    @Test
+    void asksAnythingElseInTheSameEnvelope() {
+        stub.respond(200, AnthropicStub.message("{\"terms\":[]}", "end_turn"));
+
+        assertThat(classifier.ask(question(), LIMIT)).isEqualTo(new AiAnswer("{\"terms\":[]}", new AiUsage(10L, 20L)));
+        assertThat(OBJECT_MAPPER.readTree(stub.requests().getFirst().body())).isEqualTo(OBJECT_MAPPER.readTree("""
+                {"model":"claude-test","max_tokens":16000,"system":"Compare.",
+                "messages":[{"role":"user","content":"{\\"texts\\":[]}"}],
+                "output_config":{"format":{"type":"json_schema","schema":{"type":"object"}}}}"""));
+    }
+
+    // ADR-0049, amended 2027-01-02: a term check may take longer than a classification, which keeps its own limit.
+    @Test
+    void theCallerSaysHowLongAnythingElseMayTake() {
+        try (AnthropicChangeClassifier hurried = new AnthropicChangeClassifier(API_KEY, "claude-test", stub.baseUrl(),
+                Duration.ofMillis(300), OBJECT_MAPPER)) {
+            stub.respond(200, AnthropicStub.message("{\"terms\":[]}", "end_turn"), Duration.ofMillis(900));
+
+            assertThat(hurried.ask(question(), Duration.ofSeconds(20)).content()).isEqualTo("{\"terms\":[]}");
+            assertThatThrownBy(() -> hurried.ask(question(), Duration.ofMillis(300)))
+                    .isInstanceOfSatisfying(AiRequestException.class, exception ->
+                            assertThat(exception.reason()).isEqualTo(AiRequestException.Reason.TIMEOUT));
+            assertThatThrownBy(() -> hurried.classify(request(null, null, "en")))
+                    .isInstanceOf(AiClassificationException.class)
+                    .hasMessage("Anthropic did not respond within 300 ms.");
+        }
+    }
+
+    @Test
+    void saysWhyARequestFailedAndWhatItUsed() {
+        stub.respond(200, AnthropicStub.message("{\"terms\":", "max_tokens"));
+        assertAskFails(AiRequestException.Reason.INCOMPLETE, null, new AiUsage(10L, 20L));
+
+        stub.respond(200, AnthropicStub.message("No.", "refusal"));
+        assertAskFails(AiRequestException.Reason.REFUSED, null, new AiUsage(10L, 20L));
+
+        stub.respond(529, "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"secret-body\"}}");
+        assertAskFails(AiRequestException.Reason.HTTP_STATUS, 529, AiUsage.UNKNOWN);
+    }
+
+    // The counts are only recorded, so an answer is never lost over one.
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{}", "{\"input_tokens\":\"many\",\"output_tokens\":-1}"})
+    void anAnswerWithoutReadableUsageIsStillAnAnswer(String usage) {
+        String answer = AnthropicStub.message("{\"terms\":[]}", "end_turn");
+        int counts = answer.indexOf("\"usage\":{") + "\"usage\":".length();
+        stub.respond(200, answer.substring(0, counts) + usage + answer.substring(answer.indexOf('}', counts) + 1));
+
+        assertThat(classifier.ask(question(), LIMIT)).isEqualTo(new AiAnswer("{\"terms\":[]}", AiUsage.UNKNOWN));
+    }
+
+    private void assertAskFails(AiRequestException.Reason reason, Integer status, AiUsage usage) {
+        assertThatThrownBy(() -> classifier.ask(question(), LIMIT))
+                .isInstanceOfSatisfying(AiRequestException.class, exception -> {
+                    assertThat(exception.reason()).isEqualTo(reason);
+                    assertThat(exception.httpStatus()).isEqualTo(status);
+                    assertThat(exception.usage()).isEqualTo(usage);
+                    assertThat(exception.getMessage()).doesNotContain("secret-body", API_KEY);
+                });
     }
 
     private void assertFailure(String message) {

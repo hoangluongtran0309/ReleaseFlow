@@ -1,0 +1,35 @@
+{
+  "object": "chat.completion",
+  "created": 1798881446,
+  "model": "gpt-6-luna",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"terms\":[{\"term\":\"client\",\"forms\":[{\"form\":\"khách hàng\",\"texts\":[\"t16\"]},{\"form\":\"trình khách\",\"texts\":[\"t17\"]},{\"form\":\"máy khách\",\"texts\":[\"t19\"]}]},{\"term\":\"retention policy\",\"forms\":[{\"form\":\"chính sách lưu trữ\",\"texts\":[\"t1\",\"t3\",\"t20\",\"t21\",\"t26\"]},{\"form\":\"chính sách lưu giữ\",\"texts\":[\"t4\",\"t27\",\"t31\",\"t37\",\"t44\"]}]},{\"term\":\"Backups list\",\"forms\":[{\"form\":\"danh sách Sao lưu\",\"texts\":[\"t7\",\"t8\",\"t23\",\"t33\",\"t38\"]},{\"form\":\"danh sách Bản sao lưu\",\"texts\":[\"t44\"]}]},{\"term\":\"job\",\"forms\":[{\"form\":\"công việc\",\"texts\":[\"t16\"]},{\"form\":\"tác vụ\",\"texts\":[\"t7\",\"t9\",\"t17\",\"t18\",\"t23\"]}]},{\"term\":\"endpoint\",\"forms\":[{\"form\":\"endpoint\",\"texts\":[\"t2\",\"t14\",\"t15\"]},{\"form\":\"Điểm cuối\",\"texts\":[\"t11\"]}]},{\"term\":\"retention preview\",\"forms\":[{\"form\":\"xem trước chính sách lưu trữ\",\"texts\":[\"t3\"]},{\"form\":\"xem trước thời gian lưu trữ\",\"texts\":[\"t14\",\"t15\",\"t42\",\"t43\"]}]},{\"term\":\"duration\",\"forms\":[{\"form\":\"Thời gian\",\"texts\":[\"t6\"]},{\"form\":\"thời lượng\",\"texts\":[\"t8\",\"t9\",\"t23\",\"t44\"]}]},{\"term\":\"limit parameter\",\"forms\":[{\"form\":\"tham số limit\",\"texts\":[\"t11\",\"t25\",\"t34\",\"t41\"]},{\"form\":\"tham số giới hạn\",\"texts\":[\"t12\"]}]},{\"term\":\"deletion\",\"forms\":[{\"form\":\"các thao tác xóa\",\"texts\":[\"t2\",\"t36\"]},{\"form\":\"việc xóa dữ liệu\",\"texts\":[\"t30\"]}]},{\"term\":\"settings\",\"forms\":[{\"form\":\"thiết lập\",\"texts\":[\"t21\"]},{\"form\":\"cài đặt\",\"texts\":[\"t31\"]}]}]}",
+        "refusal": null,
+        "annotations": []
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 4036,
+    "completion_tokens": 6807,
+    "total_tokens": 10843,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 4033,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 6267,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "service_tier": "default",
+  "system_fingerprint": null
+}

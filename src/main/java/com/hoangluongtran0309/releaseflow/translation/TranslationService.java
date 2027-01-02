@@ -7,9 +7,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -205,6 +208,69 @@ public class TranslationService {
                 .orElse(GlossaryUse.NONE);
         return new PublishedTranslation(merged, missing, MissingTranslation.find(input, answers, sourceLanguage,
                 targetLanguage, context, version), glossary);
+    }
+
+    /**
+     * The stored translation of each of these texts, by its subject's ID and then its key, read as
+     * {@link #published} reads a published note's (ADR-0049, amended 2027-01-01): under the context
+     * and glossary version of its subject's latest job that succeeded, by {@code completedBy} when
+     * one is given, then under none. Subjects are read together, so a release takes a few queries
+     * however many changes it has. A text with no answer, or already in the target language, is left
+     * out; nothing is written and no provider is called.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Map<String, StoredAnswer>> stored(
+            UUID organizationId,
+            List<TranslatedSubject> subjects,
+            String targetLanguage,
+            Instant completedBy
+    ) {
+        Instant by = completedBy == null ? now() : completedBy;
+        Map<UUID, TranslationJobRepository.Asked> jobs = new HashMap<>();
+        List<UUID> changeIds = subjects.stream().map(TranslatedSubject::changeId).filter(Objects::nonNull).toList();
+        List<UUID> releaseIds = subjects.stream().map(TranslatedSubject::releaseId).filter(Objects::nonNull).toList();
+        // Newest first, so the first of each subject is its latest.
+        if (!changeIds.isEmpty()) {
+            jobRepository.askedForChanges(organizationId, changeIds, targetLanguage, by)
+                    .forEach(job -> jobs.putIfAbsent(job.getSubjectId(), job));
+        }
+        if (!releaseIds.isEmpty()) {
+            jobRepository.askedForReleases(organizationId, releaseIds, targetLanguage, by)
+                    .forEach(job -> jobs.putIfAbsent(job.getSubjectId(), job));
+        }
+        Map<AnswerKey, Set<String>> wanted = new LinkedHashMap<>();
+        Map<UUID, AnswerKey> keys = new HashMap<>();
+        for (TranslatedSubject subject : subjects) {
+            TranslationJobRepository.Asked job = jobs.get(subject.id());
+            if (job == null || TranslationTexts.sameLanguage(subject.sourceLanguage(), targetLanguage)) {
+                continue;
+            }
+            AnswerKey key = new AnswerKey(subject.sourceLanguage(), job.getContext(), job.getGlossaryVersion());
+            keys.put(subject.id(), key);
+            wanted.computeIfAbsent(key, ignored -> new LinkedHashSet<>())
+                    .addAll(TranslationTexts.nonBlank(subject.texts()).values());
+        }
+        Map<AnswerKey, Map<String, String>> answers = new HashMap<>();
+        wanted.forEach((key, texts) -> answers.put(key, cacheRepository.answers(organizationId, key.sourceLanguage(),
+                targetLanguage, texts, key.context(), key.glossaryVersion(), true).texts()));
+        Map<UUID, Map<String, StoredAnswer>> stored = new HashMap<>();
+        for (TranslatedSubject subject : subjects) {
+            Map<String, String> found = answers.getOrDefault(keys.get(subject.id()), Map.of());
+            Map<String, StoredAnswer> bySubject = new HashMap<>();
+            TranslationTexts.nonBlank(subject.texts()).forEach((key, text) -> {
+                String answer = found.get(text);
+                if (answer != null) {
+                    bySubject.put(key, new StoredAnswer(answer, SourceForms.restore(text, answer)));
+                }
+            });
+            stored.put(subject.id(), bySubject);
+        }
+        return stored;
+    }
+
+    /** Whether a text in one language needs no translation into the other, as {@code vi} into {@code vi-VN}. */
+    public static boolean sameLanguage(String first, String second) {
+        return TranslationTexts.sameLanguage(first, second);
     }
 
     /**
@@ -566,6 +632,10 @@ public class TranslationService {
         Map<String, String> merged = new LinkedHashMap<>(texts);
         merged.replaceAll((key, value) -> state.texts().getOrDefault(key, value));
         return TranslationState.ready(merged, state.glossary());
+    }
+
+    // What a cached answer is found by, beside its text.
+    private record AnswerKey(String sourceLanguage, String context, String glossaryVersion) {
     }
 
     // What a job translates: one change's content, or one release's own texts.

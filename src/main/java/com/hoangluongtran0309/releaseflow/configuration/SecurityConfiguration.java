@@ -209,6 +209,10 @@ public class SecurityConfiguration {
                         // Translating a note again spends the Organization's DeepL characters.
                         .requestMatchers(HttpMethod.POST, "/api/projects/*/releases/*/notes/*/translations")
                         .hasRole("ADMIN")
+                        // A term check sends a release's texts to the AI provider, which bills for it (ADR-0049).
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/releases/*/term-checks",
+                                "/projects/*/releases/*/term-checks")
+                        .hasRole("ADMIN")
                         .requestMatchers("/projects/*/releases/*/notes/*/correct")
                         .hasRole("ADMIN")
                         // An automation rule delivers release notes outside ReleaseFlow and holds

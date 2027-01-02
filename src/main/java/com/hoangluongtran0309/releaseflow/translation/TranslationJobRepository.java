@@ -35,6 +35,50 @@ interface TranslationJobRepository extends JpaRepository<TranslationJob, UUID> {
             Instant completedBy
     );
 
+    /** What a job asked with, without its texts. */
+    interface Asked {
+
+        UUID getSubjectId();
+
+        String getContext();
+
+        String getGlossaryVersion();
+    }
+
+    /** The jobs of several changes that succeeded into a language by a moment, newest first (ADR-0049). */
+    @Query("""
+            select job.changeId as subjectId, job.context as context, job.glossaryVersion as glossaryVersion
+            from TranslationJob job
+            where job.organizationId = :organizationId and job.changeId in :changeIds
+              and job.targetLanguage = :targetLanguage
+              and job.status = com.hoangluongtran0309.releaseflow.translation.TranslationJob.Status.SUCCEEDED
+              and job.completedAt <= :completedBy
+            order by job.completedAt desc
+            """)
+    List<Asked> askedForChanges(
+            @Param("organizationId") UUID organizationId,
+            @Param("changeIds") Collection<UUID> changeIds,
+            @Param("targetLanguage") String targetLanguage,
+            @Param("completedBy") Instant completedBy
+    );
+
+    /** {@link #askedForChanges} for releases' own summaries. */
+    @Query("""
+            select job.releaseId as subjectId, job.context as context, job.glossaryVersion as glossaryVersion
+            from TranslationJob job
+            where job.organizationId = :organizationId and job.releaseId in :releaseIds
+              and job.targetLanguage = :targetLanguage
+              and job.status = com.hoangluongtran0309.releaseflow.translation.TranslationJob.Status.SUCCEEDED
+              and job.completedAt <= :completedBy
+            order by job.completedAt desc
+            """)
+    List<Asked> askedForReleases(
+            @Param("organizationId") UUID organizationId,
+            @Param("releaseIds") Collection<UUID> releaseIds,
+            @Param("targetLanguage") String targetLanguage,
+            @Param("completedBy") Instant completedBy
+    );
+
     List<TranslationJob> findAllByOrganizationIdAndChangeIdInAndStatus(
             UUID organizationId,
             Collection<UUID> changeIds,

@@ -172,7 +172,14 @@
         // Checks the release's notes every three seconds while some are still being
         // translated, and reloads the page once none is. The URL comes from the element's
         // data attribute, never from an Alpine expression.
-        Alpine.data('translationPoll', () => ({
+        Alpine.data('translationPoll', () => reloadOnce(
+            (notes) => !notes.some((note) => note.translationStatus === 'PENDING')));
+
+        // The same, until no term check is waiting for its answer.
+        Alpine.data('termCheckPoll', () => reloadOnce(
+            (checks) => !checks.languages.some(({ latest }) => latest && ['PENDING', 'RUNNING'].includes(latest.status))));
+
+        const reloadOnce = (finished) => ({
             timer: null,
             timedOut: false,
             init() {
@@ -187,8 +194,7 @@
                     try {
                         const response = await fetch(url, { headers: { Accept: 'application/json' } });
                         if (!response.ok) return;
-                        const notes = await response.json();
-                        if (!notes.some((note) => note.translationStatus === 'PENDING')) {
+                        if (finished(await response.json())) {
                             this.stop();
                             window.location.reload();
                         }
@@ -203,7 +209,7 @@
             },
             reload() { window.location.reload(); },
             destroy() { this.stop(); },
-        }));
+        });
 
         // Reads the value from the element marked x-ref="source" so server data
         // never has to be interpolated into an Alpine expression.

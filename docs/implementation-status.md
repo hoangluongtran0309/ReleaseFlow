@@ -1051,6 +1051,29 @@ where it first appears; ADRs are linked from the slice they record.
   trial found that code in a repaired block lost its red, so a run's colour is now sent only when it
   isn't `default`.
 
+### Terms translated more than one way (V50)
+
+- [ADR-0049](adr/0049-terms-translated-more-than-one-way.md#amendment-2027-01-01-the-term-check-before-its-code)
+  (#112, its second part) and its
+  [amendment of 2027-01-02](adr/0049-terms-translated-more-than-one-way.md#amendment-2027-01-02-what-the-first-real-answers-showed),
+  with Flyway `V50`:
+  - an administrator asking, on the page of an approved or published release or through the API, for one
+    AI request that compares the texts its notes print in one language with their translations;
+  - what it would send shown first: the texts, the provider, an estimate of the input tokens, and every
+    text left out with its reason; an estimate that grew, or one over
+    `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`, refused before anything is sent;
+  - each term and form of the answer kept only where the cited texts hold them, and a term the glossary
+    holds named apart;
+  - each way a term was translated offered to the glossary: a link that names the check and two places in
+    it, never words, and fills in the glossary's own form, which a person saves;
+  - a failure kept with its reason and its reported tokens, and never asked again on its own;
+  - the newest result kept, on the page and in the API, until a newer check succeeds;
+  - five minutes for a check, or `RELEASEFLOW_AI_TIMEOUT` when that is longer;
+  - nothing of it on a public changelog page, in its feed, or in an Action delivery.
+- Tested against stand-ins, and answered by gpt-6-luna on 2027-01-02: three times each for the Vietnamese
+  notes of dbvault's v1.4.0 and v0.2.0. All six answers were complete and could be read. No other model has
+  answered it. A golden test holds the request and the result to the first answer for each release.
+
 ### An answer without a summary
 
 - The parser half of #245
@@ -1147,6 +1170,13 @@ where it first appears; ADRs are linked from the slice they record.
 - #241 ([ADR-0049's 2026-12-31 amendment](adr/0049-terms-translated-more-than-one-way.md#amendment-2026-12-31-classification-has-the-same-output-limit)):
   every classification request limits its answer to 16,000 tokens, the one sent again without the
   temperature included. An answer cut off there is a failure, as before.
+
+### One AI request for more than classification
+
+- The first slice of #112's second half
+  ([ADR-0049's 2027-01-01 amendment](adr/0049-terms-translated-more-than-one-way.md#amendment-2027-01-01-the-term-check-before-its-code)),
+  with no migration: each AI provider class sends any request the same way, and classification and
+  the term check both use it. No classification request changes.
 
 ### A change's files
 

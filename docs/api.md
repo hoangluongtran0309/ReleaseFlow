@@ -213,6 +213,8 @@ apply to a review's origin are `null`. Other responses that return a change leav
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | member |
 | `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations` | admin |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | member |
+| `GET /api/projects/{projectId}/releases/{releaseId}/term-checks` | member |
+| `POST /api/projects/{projectId}/releases/{releaseId}/term-checks` | admin |
 | `GET /api/projects/{projectId}/release-assignments` | member |
 | `GET /api/audiences`, `POST /api/audiences` | admin |
 | `GET`, `PUT`, `DELETE /api/audiences/{audienceId}` | admin |
@@ -283,6 +285,31 @@ today's Project context and glossary, it reads `?origin=TRANSLATED`, which adds 
 `translation` (`NONE`, `PENDING`, `FAILED`, or `READY`), sends the missing texts with
 `POST …/notes/{noteId}/translations` and `{"characters": n}` (`202`), and saves
 `{"origin": "TRANSLATED", …}`; see [Correcting a published note](release-notes.md#correcting-a-published-note).
+
+`GET …/releases/{releaseId}/term-checks` says what a
+[term check](release-notes.md#terms-translated-more-than-one-way) of an approved or published release
+would send, and sends nothing. It returns `aiProvider` and `aiModel` (`null` without a provider),
+`maxInputTokens`, `maxOutputTokens`, and `languages`, one row per translated language: `ready` (whether
+every note is translated), `textCount`, `estimatedTokens`, `textsByTemplateOnly`, `textsNotSent`,
+`notesNotIncluded`, `latest`, the last check, or `null`, and `result`, the newest check that succeeded, or
+`null`. `result` is `latest` once that succeeded, and stays an earlier one while a new check runs and when
+it fails. Each of `textsNotSent` has its
+`changeId`, `reference`, `title`, `field`, and `reason`: `NOT_IN_A_NOTE`, `NOT_PRINTED`,
+`NOT_TRANSLATED`, or `OTHER_SOURCE_LANGUAGE`; the release's summary has no change.
+`textsByTemplateOnly` counts the texts sent because a note's template prints them although the note
+wasn't found to hold them. It should be `0`, and a check that isn't logs a warning. `POST` with
+`{"language": "vi", "estimatedTokens": n}` asks for a check and answers `202` with the same body. When
+the check now needs more than `estimatedTokens`, it is `409 term_check_estimate_grown`, with the
+current one. A check over the deployment's limit is `409 term_check_too_large`, with `estimatedTokens`
+and `maxInputTokens`.
+
+A check's `status` is `PENDING`, `RUNNING`, `SUCCEEDED`, or `FAILED`. One that succeeded has `terms`,
+each a `term` and its `forms`, and every form names by ID the `texts` it was found in; `texts` holds
+those pairs once, and `leftOut` the terms the glossary already holds, each with its `entry`. One that
+failed has a `failureCode`: `TIMEOUT`, `UNREACHABLE`, `HTTP_STATUS` (with `failureHttpStatus`),
+`REFUSED`, `INCOMPLETE`, `INVALID`, `TEXTS_CHANGED`, or `STALLED`. `inputTokens` and `outputTokens` are
+what the provider reported, `null` when it didn't. `outdated` is `true` when the translations have
+changed since.
 
 ### Automation — [Automation](automation.md)
 
@@ -379,7 +406,9 @@ an earlier revision is `public, max-age=86400, immutable` with `X-Robots-Tag: no
 | Audiences | `409` | `audience_code_taken`, `audience_limit`, `audience_last`, `audience_last_active`, `audience_already_retired`, `audience_not_retired`, `audience_in_use`, `audience_not_preset` |
 | Glossary | `404` | `glossary_term_not_found` |
 | Glossary | `409` | `glossary_term_taken`, `glossary_limit` |
-| Releases | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
+| Releases | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid`, `term_check_language_invalid` |
 | Releases | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable` |
+| Releases | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable`, `term_check_running`, `term_check_nothing_to_check`, `term_check_estimate_grown`, `term_check_too_large` |
+| Releases | `503` | `term_check_unavailable` |
+
 | Automation | `400`, `404`, `409` | See [Automation](automation.md#rest) |

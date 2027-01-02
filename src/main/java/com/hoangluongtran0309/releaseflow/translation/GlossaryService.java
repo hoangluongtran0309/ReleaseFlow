@@ -197,6 +197,15 @@ public class GlossaryService {
         return List.copyOf(terms);
     }
 
+    /**
+     * The pair's glossary as it is now, each source term with what it becomes: a kept term with
+     * itself. Read to compare with, and never sent to the AI (ADR-0049).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, String> entries(UUID organizationId, String sourceLanguage, String targetLanguage) {
+        return dictionary(organizationId, sourceLanguage, targetLanguage).entries();
+    }
+
     private void requireRoom(UUID organizationId, int adding) {
         long entries = keptTermRepository.countByOrganizationId(organizationId)
                 + translationRepository.countByOrganizationId(organizationId);

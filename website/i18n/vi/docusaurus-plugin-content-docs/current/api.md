@@ -211,6 +211,8 @@ phản hồi khác trả về một thay đổi thì không có `reviews`.
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/correction-preview` | thành viên |
 | `POST /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/translations` | quản trị viên |
 | `GET /api/projects/{projectId}/releases/{releaseId}/notes/{noteId}/revisions/{revision}` | thành viên |
+| `GET /api/projects/{projectId}/releases/{releaseId}/term-checks` | thành viên |
+| `POST /api/projects/{projectId}/releases/{releaseId}/term-checks` | quản trị viên |
 | `GET /api/projects/{projectId}/release-assignments` | thành viên |
 | `GET /api/audiences`, `POST /api/audiences` | quản trị viên |
 | `GET`, `PUT`, `DELETE /api/audiences/{audienceId}` | quản trị viên |
@@ -286,6 +288,30 @@ và `translation` (`NONE`, `PENDING`, `FAILED` hoặc `READY`), gửi các đo�
 `POST …/notes/{noteId}/translations` với `{"characters": n}` (`202`), rồi lưu
 `{"origin": "TRANSLATED", …}`; xem
 [Sửa một release note đã publish](release-notes.md#correcting-a-published-note).
+
+`GET …/releases/{releaseId}/term-checks` cho biết một lần
+[kiểm tra thuật ngữ](release-notes.md#terms-translated-more-than-one-way) của một release đã duyệt hoặc
+đã publish sẽ gửi gì, và bản thân nó không gửi gì. Nó trả về `aiProvider` và `aiModel` (`null` khi
+không có nhà cung cấp), `maxInputTokens`, `maxOutputTokens`, và `languages`, mỗi ngôn ngữ dịch một
+mục: `ready` (mọi note đã được dịch hay chưa), `textCount`, `estimatedTokens`, `textsByTemplateOnly`,
+`textsNotSent`, `notesNotIncluded`, `latest`, lần kiểm tra gần nhất, hoặc `null`, và `result`, lần kiểm tra
+thành công mới nhất, hoặc `null`. `result` chính là `latest` khi lần đó thành công, và vẫn là một lần trước
+đó khi một lần kiểm tra mới đang chạy hoặc thất bại. Mỗi mục của
+`textsNotSent` có `changeId`, `reference`, `title`, `field` và `reason`: `NOT_IN_A_NOTE`,
+`NOT_PRINTED`, `NOT_TRANSLATED` hoặc `OTHER_SOURCE_LANGUAGE`; tóm tắt của release không có thay đổi.
+`textsByTemplateOnly` đếm các văn bản được gửi vì template của một note in chúng dù không tìm thấy
+chúng trong note. Nó phải là `0`, và một lần kiểm tra có số khác sẽ ghi một cảnh báo vào log. `POST` với
+`{"language": "vi", "estimatedTokens": n}` yêu cầu một lần kiểm tra và trả `202` với cùng body đó. Khi
+lần kiểm tra giờ cần nhiều hơn `estimatedTokens`, phản hồi là `409 term_check_estimate_grown`, kèm ước
+lượng hiện tại. Lần kiểm tra vượt giới hạn của bản triển khai nhận `409 term_check_too_large`, kèm
+`estimatedTokens` và `maxInputTokens`.
+
+`status` của một lần kiểm tra là `PENDING`, `RUNNING`, `SUCCEEDED` hoặc `FAILED`. Lần thành công có
+`terms`, mỗi mục gồm `term` và `forms`, và mỗi cách dịch nêu theo ID các `texts` có nó; `texts` giữ mỗi
+cặp văn bản một lần, còn `leftOut` là các thuật ngữ bảng thuật ngữ đã có, mỗi mục kèm `entry`. Lần thất
+bại có `failureCode`: `TIMEOUT`, `UNREACHABLE`, `HTTP_STATUS` (kèm `failureHttpStatus`), `REFUSED`,
+`INCOMPLETE`, `INVALID`, `TEXTS_CHANGED` hoặc `STALLED`. `inputTokens` và `outputTokens` là số nhà cung
+cấp báo, `null` khi họ không báo. `outdated` là `true` khi bản dịch đã thay đổi kể từ đó.
 
 ### Automation — [Automation](automation.md) {#automation--automation}
 
@@ -381,7 +407,9 @@ trước là `public, max-age=86400, immutable` với `X-Robots-Tag: noindex`. X
 | Audience | `409` | `audience_code_taken`, `audience_limit`, `audience_last`, `audience_last_active`, `audience_already_retired`, `audience_not_retired`, `audience_in_use`, `audience_not_preset` |
 | Bảng thuật ngữ | `404` | `glossary_term_not_found` |
 | Bảng thuật ngữ | `409` | `glossary_term_taken`, `glossary_limit` |
-| Release | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid` |
+| Release | `400` | `invalid_release_schedule`, `invalid_upgrade_guide_url`, `invalid_previous_release`, `invalid_fold_decision`, `release_note_revision_invalid`, `release_note_correction_origin_invalid`, `term_check_language_invalid` |
 | Release | `404` | `release_not_found`, `release_note_not_found`, `folding_suggestion_not_found`, `linked_issue_not_found` |
-| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable` |
+| Release | `409` | `release_status_conflict`, `release_published`, `release_edit_retranslates`, `release_empty`, `release_review_incomplete`, `change_summary_required`, `release_version_taken`, `classification_changed`, `change_not_releasable`, `change_excluded`, `release_note_render_failed`, `release_notes_missing`, `translations_not_ready`, `linked_issue_status_changed`, `release_note_revision_stale`, `release_note_correction_unchanged`, `release_note_manual`, `audience_retired`, `release_note_preview_changed`, `release_note_render_incomplete`, `release_note_translation_grown`, `release_note_language_not_written`, `release_note_translation_unavailable`, `term_check_running`, `term_check_nothing_to_check`, `term_check_estimate_grown`, `term_check_too_large` |
+| Release | `503` | `term_check_unavailable` |
+
 | Automation | `400`, `404`, `409` | Xem [Automation](automation.md#rest) |

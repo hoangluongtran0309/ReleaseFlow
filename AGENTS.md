@@ -15,8 +15,8 @@ trigger, public changelog, wiki page action, chat and help centre action,
 deployment observability, UI localization, parity UI, licence, release
 automation, quickstart, documentation site, change exclusion, Project
 context, translation glossary, linked context and folding, source lifecycle and
-health, member management, audience retirement, review history, and foreign word slices: one
-Spring Boot application, PostgreSQL/Flyway V1-V49,
+health, member management, audience retirement, review history, foreign word, and term check slices: one
+Spring Boot application, PostgreSQL/Flyway V1-V50,
 administrator
 registration, member
 invitations with administrator and member roles, session
@@ -261,6 +261,18 @@ changing behavior.
   a feed, or in anything an Action sends. It changes, blocks, and retries nothing, calls no
   provider, and is null when not checked: another language, or words a person wrote (ADR-0036,
   amended 2026-12-22).
+- A term check is evidence for reviewers only, in the same places as foreign words. Only an
+  administrator asks for one, on an approved or published release, after reading an estimate; one that
+  grew or is over `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS` is refused before anything is sent. It is
+  one request, never repeated on its own, and sends only the texts the notes print, with their
+  translations. A text is left out only when its note does not hold it and its template would not print
+  it, and every text left out is named with its reason. A term is kept only with two forms in two cited
+  texts that hold them, words stored as the texts write them, and it changes, blocks, and adds to the
+  glossary nothing. Its link to the glossary carries the check's ID and two positions, never words,
+  looked up within the administrator's Organization; only a person's save adds the entry. It may take
+  five minutes, or `RELEASEFLOW_AI_TIMEOUT` when that is longer; classification keeps that setting. The
+  page and the API keep a language's newest result until a newer check succeeds (ADR-0049, amended
+  2027-01-01 and 2027-01-02).
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.

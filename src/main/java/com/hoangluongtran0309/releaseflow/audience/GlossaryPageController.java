@@ -3,6 +3,7 @@ package com.hoangluongtran0309.releaseflow.audience;
 import com.hoangluongtran0309.releaseflow.account.OutputLanguageService;
 import com.hoangluongtran0309.releaseflow.account.ReleaseFlowPrincipal;
 import com.hoangluongtran0309.releaseflow.configuration.UiNotice;
+import com.hoangluongtran0309.releaseflow.release.TermCheckGlossaryOffers;
 import com.hoangluongtran0309.releaseflow.translation.FixedTranslationRequest;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryConflictException;
 import com.hoangluongtran0309.releaseflow.translation.GlossaryService;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Locale;
@@ -34,19 +36,34 @@ public class GlossaryPageController {
     private final GlossaryService glossaryService;
     private final OutputLanguageService outputLanguageService;
     private final ReleaseLanguageService releaseLanguageService;
+    private final TermCheckGlossaryOffers termCheckOffers;
 
     GlossaryPageController(
             GlossaryService glossaryService,
             OutputLanguageService outputLanguageService,
-            ReleaseLanguageService releaseLanguageService
+            ReleaseLanguageService releaseLanguageService,
+            TermCheckGlossaryOffers termCheckOffers
     ) {
         this.glossaryService = glossaryService;
         this.outputLanguageService = outputLanguageService;
         this.releaseLanguageService = releaseLanguageService;
+        this.termCheckOffers = termCheckOffers;
     }
 
+    // A term check's link fills the form from the check's own result (ADR-0049). One that finds
+    // nothing there, whatever it says, leaves the form as it always opens.
     @GetMapping("/glossary")
-    String glossary(@AuthenticationPrincipal ReleaseFlowPrincipal principal, Model model) {
+    String glossary(
+            @AuthenticationPrincipal ReleaseFlowPrincipal principal,
+            @RequestParam(defaultValue = "") String termCheck,
+            @RequestParam(defaultValue = "") String term,
+            @RequestParam(defaultValue = "") String form,
+            Model model
+    ) {
+        termCheckOffers.find(principal, termCheck, term, form).ifPresent(offer -> {
+            model.addAttribute(TRANSLATION_FORM, offer);
+            model.addAttribute("filledFromTermCheck", true);
+        });
         return render(principal, model);
     }
 
