@@ -1,0 +1,436 @@
+{
+  "sourceLanguage": "en",
+  "language": "vi",
+  "status": "SUCCEEDED",
+  "textCount": 153,
+  "estimatedTokens": 18372,
+  "aiProvider": "openai",
+  "aiModel": "gpt-6-luna",
+  "inputTokens": 16902,
+  "outputTokens": 6629,
+  "terms": [
+    {
+      "term": "sidebar shell",
+      "forms": [
+        {
+          "form": "phần khung bên",
+          "texts": [
+            "t1"
+          ]
+        },
+        {
+          "form": "khung thanh bên",
+          "texts": [
+            "t2"
+          ]
+        },
+        {
+          "form": "thanh bên",
+          "texts": [
+            "t3"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "retention",
+      "forms": [
+        {
+          "form": "thời gian lưu giữ",
+          "texts": [
+            "t42",
+            "t43"
+          ]
+        },
+        {
+          "form": "giữ lại dữ liệu",
+          "texts": [
+            "t45"
+          ]
+        },
+        {
+          "form": "lưu giữ",
+          "texts": [
+            "t140"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "Pagination",
+      "forms": [
+        {
+          "form": "Chức năng phân trang",
+          "texts": [
+            "t17"
+          ]
+        },
+        {
+          "form": "tính năng phân trang",
+          "texts": [
+            "t18"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "inline",
+      "forms": [
+        {
+          "form": "ngay tại chỗ",
+          "texts": [
+            "t1"
+          ]
+        },
+        {
+          "form": "trực tiếp",
+          "texts": [
+            "t3"
+          ]
+        },
+        {
+          "form": "ngay trong nội dung",
+          "texts": [
+            "t130"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "database engine",
+      "forms": [
+        {
+          "form": "công cụ cơ sở dữ liệu",
+          "texts": [
+            "t30"
+          ]
+        },
+        {
+          "form": "hệ thống cơ sở dữ liệu",
+          "texts": [
+            "t32"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "credentials",
+      "forms": [
+        {
+          "form": "Thông tin đăng nhập",
+          "texts": [
+            "t93",
+            "t95",
+            "t97"
+          ]
+        },
+        {
+          "form": "thông tin xác thực",
+          "texts": [
+            "t69"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "restore",
+      "forms": [
+        {
+          "form": "khôi phục",
+          "texts": [
+            "t13",
+            "t14",
+            "t16",
+            "t133"
+          ]
+        },
+        {
+          "form": "phục hồi",
+          "texts": [
+            "t82"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "schedules",
+      "forms": [
+        {
+          "form": "lịch trình",
+          "texts": [
+            "t38"
+          ]
+        },
+        {
+          "form": "lịch",
+          "texts": [
+            "t139"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "status",
+      "forms": [
+        {
+          "form": "trạng thái",
+          "texts": [
+            "t2",
+            "t3"
+          ]
+        },
+        {
+          "form": "tình trạng",
+          "texts": [
+            "t130"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "destination",
+      "forms": [
+        {
+          "form": "đích đến",
+          "texts": [
+            "t14",
+            "t16"
+          ]
+        },
+        {
+          "form": "đích",
+          "texts": [
+            "t133"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "bucket",
+      "forms": [
+        {
+          "form": "thùng lưu trữ",
+          "texts": [
+            "t82"
+          ]
+        },
+        {
+          "form": "bucket",
+          "texts": [
+            "t85",
+            "t86",
+            "t87"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "engine adapter",
+      "forms": [
+        {
+          "form": "bộ điều hợp công cụ",
+          "texts": [
+            "t31"
+          ]
+        },
+        {
+          "form": "bộ điều hợp cơ sở dữ liệu",
+          "texts": [
+            "t137"
+          ]
+        }
+      ]
+    },
+    {
+      "term": "dedicated thread",
+      "forms": [
+        {
+          "form": "luồng xử lý riêng",
+          "texts": [
+            "t25"
+          ]
+        },
+        {
+          "form": "luồng riêng biệt",
+          "texts": [
+            "t26"
+          ]
+        }
+      ]
+    }
+  ],
+  "texts": [
+    {
+      "id": "t1",
+      "source": "UI tables and sidebar shell were refactored for clarity and usability, new typeface and theme support were added, and submit component logic now prevents double submissions and surfaces errors inline.",
+      "translation": "Các bảng giao diện người dùng (UI) và phần khung bên (sidebar) đã được tái cấu trúc để tăng tính rõ ràng và dễ sử dụng; hỗ trợ phông chữ và chủ đề mới đã được bổ sung; đồng thời, logic của thành phần gửi dữ liệu hiện ngăn chặn việc gửi dữ liệu trùng lặp và hiển thị lỗi ngay tại chỗ."
+    },
+    {
+      "id": "t2",
+      "source": "Table formatting was updated to ensure status badges are contained in their own cells. A sidebar shell with light/dark themes and a new typeface was introduced. Submit buttons now have progress indicators and are protected from multiple submissions. Errors display within the console interface, and target lists now summarize backup statuses with links to detailed operation status.",
+      "translation": "Định dạng bảng đã được cập nhật để đảm bảo các biểu tượng trạng thái được hiển thị trong các ô riêng biệt. Một khung thanh bên với các chủ đề sáng/tối và phông chữ mới đã được giới thiệu. Các nút Gửi hiện có chỉ báo tiến trình và được bảo vệ khỏi việc gửi nhiều lần. Các lỗi được hiển thị trong giao diện bảng điều khiển, và danh sách mục tiêu hiện tóm tắt trạng thái sao lưu kèm theo các liên kết đến trạng thái hoạt động chi tiết."
+    },
+    {
+      "id": "t3",
+      "source": "Improvements were made to the interface, including clearer history and target tables, new sidebar shell with theme support and custom font, improved status badges, interactive progress on submit buttons, inline error rendering, and expanded detail on backup and restore statuses.",
+      "translation": "Giao diện đã được cải tiến, bao gồm bảng lịch sử và bảng mục tiêu rõ ràng hơn, thanh bên mới hỗ trợ chủ đề và phông chữ tùy chỉnh, biểu tượng trạng thái được cải tiến, hiệu ứng tiến trình tương tác trên các nút gửi, hiển thị lỗi trực tiếp và thông tin chi tiết mở rộng về trạng thái sao lưu và khôi phục."
+    },
+    {
+      "id": "t13",
+      "source": "You can now call the restore operation and specify any registered target, rather than being constrained to the original or default target.",
+      "translation": "Giờ đây, bạn có thể thực hiện thao tác khôi phục và chỉ định bất kỳ đích nào đã được đăng ký, thay vì bị giới hạn ở đích ban đầu hoặc đích mặc định."
+    },
+    {
+      "id": "t14",
+      "source": "The restore process is enhanced to support specifying any registered target as the destination for a backup restore, rather than being limited to a default or original target.",
+      "translation": "Quá trình khôi phục đã được cải tiến để hỗ trợ việc chỉ định bất kỳ đích đã đăng ký nào làm đích đến cho quá trình khôi phục bản sao lưu, thay vì chỉ giới hạn ở đích mặc định hoặc đích ban đầu."
+    },
+    {
+      "id": "t16",
+      "source": "This enables greater flexibility by allowing users to choose the destination for a restore operation.",
+      "translation": "Điều này mang lại sự linh hoạt cao hơn bằng cách cho phép người dùng chọn đích đến cho thao tác khôi phục."
+    },
+    {
+      "id": "t17",
+      "source": "Pagination was implemented for the backup and restore history view, so update any custom queries or UIs that assume full history fetches.",
+      "translation": "Chức năng phân trang đã được triển khai cho giao diện xem lịch sử sao lưu và khôi phục; do đó, vui lòng cập nhật bất kỳ truy vấn tùy chỉnh hoặc giao diện người dùng nào giả định rằng sẽ truy xuất toàn bộ lịch sử."
+    },
+    {
+      "id": "t18",
+      "source": "The history for backup and restore operations now supports pagination, allowing users to view data in chunks rather than loading the entire history at once.",
+      "translation": "Lịch sử các thao tác sao lưu và khôi phục hiện đã hỗ trợ tính năng phân trang, cho phép người dùng xem dữ liệu theo từng phần thay vì phải tải toàn bộ lịch sử cùng một lúc."
+    },
+    {
+      "id": "t25",
+      "source": "The restore workflow now streams gunzip output directly into the MySQL client, avoiding temporary extraction to disk; each pipe has a dedicated thread to avoid thread pool exhaustion on constrained hosts. No code changes are required for custom integrations, but be aware of new threading behavior and resource use.",
+      "translation": "Quy trình khôi phục hiện nay truyền trực tiếp kết quả giải nén từ `gunzip` vào ứng dụng khách MySQL, giúp tránh việc giải nén tạm thời ra đĩa; mỗi ống dẫn (pipe) có một luồng xử lý riêng để tránh tình trạng cạn kiệt nhóm luồng trên các máy chủ có tài nguyên hạn chế. Không cần thay đổi mã nguồn đối với các tích hợp tùy chỉnh, nhưng cần lưu ý đến hành vi xử lý luồng mới và việc sử dụng tài nguyên."
+    },
+    {
+      "id": "t26",
+      "source": "Gunzip is executed in its own dedicated thread which feeds decompressed data to MySQL's stdin, also using dedicated threads for each pipe to prevent thread pool exhaustion. Truncated or failing sources terminate the client process promptly. This approach is elaborated in ADR-016.",
+      "translation": "Gunzip được thực thi trong một luồng riêng biệt, luồng này truyền dữ liệu đã giải nén vào đầu vào tiêu chuẩn (stdin) của MySQL; đồng thời, mỗi ống dẫn (pipe) cũng sử dụng các luồng riêng biệt để ngăn chặn tình trạng cạn kiệt nhóm luồng. Các nguồn dữ liệu bị cắt ngắn hoặc gặp lỗi sẽ ngay lập tức kết thúc quá trình khách hàng. Cách tiếp cận này được trình bày chi tiết trong tài liệu ADR-016."
+    },
+    {
+      "id": "t30",
+      "source": "Connection tests, backups, and restores are now dispatched according to each target's database engine type, with new adapters and integration for PostgreSQL. The restore operation remains locked to the target's registered engine to prevent mismatches. Be aware that engine assignment is immutable post-registration, and ensure your integrations follow the updated routing for engine adapters.",
+      "translation": "Các tác vụ kiểm tra kết nối, sao lưu và khôi phục hiện được phân phối dựa trên loại công cụ cơ sở dữ liệu của từng mục tiêu, kèm theo các bộ điều hợp mới và tính năng tích hợp dành cho PostgreSQL. Thao tác khôi phục vẫn bị khóa với công cụ cơ sở dữ liệu đã đăng ký của mục tiêu để tránh sự không tương thích. Lưu ý rằng việc gán hệ quản trị cơ sở dữ liệu là không thể thay đổi sau khi đăng ký, và hãy đảm bảo các tích hợp của bạn tuân theo quy trình định tuyến đã cập nhật cho các bộ điều hợp hệ quản trị cơ sở dữ liệu."
+    },
+    {
+      "id": "t31",
+      "source": "Routing logic determines the appropriate engine adapter (MySQL or PostgreSQL) for connection tests, backups, and restores. The code backfills existing targets as MySQL, restricts restores to the registered engine, and delivers necessary tests and docs. A registered target's engine cannot be changed post-registration.",
+      "translation": "Logic định tuyến xác định bộ điều hợp công cụ phù hợp (MySQL hoặc PostgreSQL) cho các tác vụ kiểm tra kết nối, sao lưu và khôi phục. Mã nguồn này tự động gán các mục tiêu hiện có thành MySQL, giới hạn việc khôi phục chỉ sử dụng công cụ đã đăng ký, đồng thời cung cấp các bài kiểm tra và tài liệu cần thiết. Công cụ của một mục tiêu đã đăng ký không thể thay đổi sau khi đăng ký."
+    },
+    {
+      "id": "t32",
+      "source": "Database connection tests, backups, and restores are now routed based on the target database engine, with support added for PostgreSQL alongside existing MySQL functionality. PostgreSQL adapters, UI support, runtime handling, migration coverage, integration tests, and updated documentation are included. Restores are limited to the original engine type.",
+      "translation": "Các tác vụ kiểm tra kết nối cơ sở dữ liệu, sao lưu và khôi phục hiện được định tuyến dựa trên hệ thống cơ sở dữ liệu đích, với việc bổ sung hỗ trợ cho PostgreSQL bên cạnh các tính năng hiện có dành cho MySQL. Gói này bao gồm các bộ điều hợp PostgreSQL, hỗ trợ giao diện người dùng, xử lý trong thời gian chạy, phạm vi di chuyển, các bài kiểm tra tích hợp và tài liệu được cập nhật. Quá trình khôi phục chỉ được thực hiện trên cùng loại hệ thống cơ sở dữ liệu ban đầu."
+    },
+    {
+      "id": "t38",
+      "source": "Support has been added to define backup schedules using cron expressions and time zones. Schedules persist across restarts, and if a scheduled run is missed due to downtime, it executes once on startup. Review usage of cron parsing and persistence logic as needed.",
+      "translation": "Hệ thống đã được bổ sung tính năng cho phép định nghĩa lịch trình sao lưu bằng các biểu thức cron và múi giờ. Các lịch trình này được duy trì ngay cả sau khi khởi động lại hệ thống; nếu một lần chạy theo lịch trình bị bỏ lỡ do thời gian ngừng hoạt động, hệ thống sẽ tự động thực thi một lần khi khởi động lại. Vui lòng xem xét cách sử dụng cơ chế phân tích biểu thức cron và logic duy trì dữ liệu khi cần thiết."
+    },
+    {
+      "id": "t42",
+      "source": "Configure the retention setting to specify how many recent backups to keep, if desired. No other special migration needed.",
+      "translation": "Hãy cấu hình cài đặt thời gian lưu giữ để chỉ định số lượng bản sao lưu gần đây cần giữ lại, nếu muốn. Không cần thực hiện bất kỳ thao tác di chuyển đặc biệt nào khác."
+    },
+    {
+      "id": "t43",
+      "source": "A retention setting was introduced to keep only the newest N successful backups per target; failed backups do not count toward N and deletions are logged. If integrating, ensure the retention parameter is set correctly and check logging for deleted artifacts.",
+      "translation": "Cài đặt thời gian lưu giữ đã được đưa vào để chỉ giữ lại N bản sao lưu thành công mới nhất cho mỗi mục tiêu; các bản sao lưu không thành công sẽ không được tính vào số N này và các thao tác xóa sẽ được ghi lại trong nhật ký. Nếu tích hợp, hãy đảm bảo tham số thời gian lưu giữ được thiết lập chính xác và kiểm tra nhật ký để xác định các bản sao lưu đã bị xóa."
+    },
+    {
+      "id": "t45",
+      "source": "A new retention feature was added to keep only the newest N successful backups per target.",
+      "translation": "Một tính năng mới về việc giữ lại dữ liệu đã được bổ sung để chỉ lưu giữ N bản sao lưu thành công mới nhất cho mỗi mục tiêu."
+    },
+    {
+      "id": "t69",
+      "source": "A security review of credential encryption practices was completed, focusing on key management, derivation, and possible data exposure from dumps. No implementation or interface changes were made.",
+      "translation": "Việc rà soát an ninh đối với các quy trình mã hóa thông tin xác thực đã được hoàn tất, tập trung vào quản lý khóa, quá trình dẫn xuất khóa và nguy cơ rò rỉ dữ liệu từ các tệp dump. Không có thay đổi nào được thực hiện đối với việc triển khai hoặc giao diện."
+    },
+    {
+      "id": "t82",
+      "source": "The documentation explains setting up S3-compatible storage profiles (AWS S3 or MinIO), details each configuration field, outlines required bucket policies, describes backup/restore interactions with the staging directory, and clarifies which settings may or may not be changed after backups exist.",
+      "translation": "Tài liệu này giải thích cách thiết lập các cấu hình lưu trữ tương thích với S3 (AWS S3 hoặc MinIO), mô tả chi tiết từng trường cấu hình, nêu rõ các chính sách thùng lưu trữ bắt buộc, mô tả các thao tác sao lưu/phục hồi liên quan đến thư mục trung gian, đồng thời làm rõ những cài đặt nào có thể hoặc không thể thay đổi sau khi các bản sao lưu đã được tạo."
+    },
+    {
+      "id": "t85",
+      "source": "A documentation guide was added explaining supported S3-compatible storage providers and their required bucket permissions. No code changes; no developer action required.",
+      "translation": "Một hướng dẫn tài liệu đã được bổ sung để giải thích về các nhà cung cấp dịch vụ lưu trữ tương thích với S3 được hỗ trợ và các quyền truy cập cần thiết cho các bucket của họ. Không cần thay đổi mã nguồn; không cần nhà phát triển thực hiện bất kỳ thao tác nào."
+    },
+    {
+      "id": "t86",
+      "source": "The new guide covers AWS S3 and MinIO, including an example of a minimal bucket policy required for access. No changes were made to application code or configuration—only documentation was updated.",
+      "translation": "Hướng dẫn mới này đề cập đến AWS S3 và MinIO, bao gồm một ví dụ về chính sách bucket tối thiểu cần thiết để truy cập. Không có thay đổi nào được thực hiện đối với mã ứng dụng hoặc cấu hình — chỉ có tài liệu hướng dẫn được cập nhật."
+    },
+    {
+      "id": "t87",
+      "source": "Added documentation guiding S3-compatible storage usage, detailing supported providers and required bucket permissions for dbvault.",
+      "translation": "Đã bổ sung tài liệu hướng dẫn sử dụng dịch vụ lưu trữ tương thích với S3, trong đó nêu chi tiết các nhà cung cấp được hỗ trợ và các quyền truy cập cần thiết cho bucket của dbvault."
+    },
+    {
+      "id": "t93",
+      "source": "S3 credentials for integration tests are now sourced from repository secrets in CI or generated randomly for local runs, and the test S3 emulator image is pinned using an immutable digest. Update any local test scripts that rely on hard-coded keys.",
+      "translation": "Thông tin đăng nhập S3 cho các bài kiểm thử tích hợp hiện được lấy từ các bí mật trong kho lưu trữ (repository secrets) trong CI hoặc được tạo ngẫu nhiên cho các lần chạy cục bộ, và hình ảnh trình mô phỏng S3 dùng cho kiểm thử được cố định bằng một giá trị băm bất biến. Hãy cập nhật bất kỳ tập lệnh kiểm thử cục bộ nào đang dựa vào các khóa được mã hóa cứng."
+    },
+    {
+      "id": "t95",
+      "source": "S3 integration tests no longer contain hard-coded credentials; test credentials are now injected via repository secrets or generated randomly during local runs, and the S3 emulator image is pinned by digest.",
+      "translation": "Các bài kiểm thử tích hợp S3 không còn chứa thông tin đăng nhập được mã hóa cứng; thông tin đăng nhập cho các bài kiểm thử hiện được chèn thông qua các bí mật trong kho lưu trữ hoặc được tạo ngẫu nhiên trong quá trình chạy cục bộ, và hình ảnh trình mô phỏng S3 được cố định bằng mã băm."
+    },
+    {
+      "id": "t97",
+      "source": "Integration tests no longer include hard-coded S3 credentials; instead, credentials are injected from repository secrets in CI, or generated locally per test run. The S3 emulator image is now referenced by digest, improving both security and reproducibility. No changes are required for production code or API usage.",
+      "translation": "Các bài kiểm thử tích hợp không còn chứa thông tin đăng nhập S3 được mã hóa cứng nữa; thay vào đó, thông tin đăng nhập được lấy từ các bí mật trong kho lưu trữ trong quá trình CI, hoặc được tạo cục bộ cho mỗi lần chạy kiểm thử. Hình ảnh trình mô phỏng S3 hiện được tham chiếu bằng mã băm, giúp cải thiện cả tính bảo mật lẫn khả năng tái tạo. Không cần thực hiện bất kỳ thay đổi nào đối với mã sản xuất hoặc cách sử dụng API."
+    },
+    {
+      "id": "t130",
+      "source": "Expect interface improvements: more readable tables, error messages now render inline, and operational backup/restore statuses are easier to track. No operational changes or migration steps needed.",
+      "translation": "Hãy mong đợi những cải tiến về giao diện: các bảng dữ liệu dễ đọc hơn, thông báo lỗi giờ đây được hiển thị ngay trong nội dung, và tình trạng sao lưu/khôi phục hệ thống dễ theo dõi hơn. Không cần thực hiện bất kỳ thay đổi nào về vận hành hay các bước di chuyển dữ liệu."
+    },
+    {
+      "id": "t133",
+      "source": "With this update, restores can be directed to any registered target; verify target configuration before use and monitor for destination integrity after the operation.",
+      "translation": "Với bản cập nhật này, quá trình khôi phục có thể được định hướng đến bất kỳ đích nào đã được đăng ký; hãy kiểm tra cấu hình đích trước khi sử dụng và theo dõi tính toàn vẹn của đích sau khi thực hiện thao tác."
+    },
+    {
+      "id": "t137",
+      "source": "Backup and restore operations now select the engine adapter (MySQL or PostgreSQL) dynamically based on each target's registration. Restores are only allowed to the same engine as the original, reducing accidental mismatches. Monitor for any backup or restore errors with newly added PostgreSQL support; no rollback step is required unless issues with engine routing arise.",
+      "translation": "Các thao tác sao lưu và khôi phục hiện nay sẽ tự động chọn bộ điều hợp cơ sở dữ liệu (MySQL hoặc PostgreSQL) dựa trên thông tin đăng ký của từng mục tiêu. Việc khôi phục chỉ được phép thực hiện trên cùng loại engine với bản gốc, giúp giảm thiểu các trường hợp không khớp do vô ý. Hãy theo dõi các lỗi sao lưu hoặc khôi phục với tính năng hỗ trợ PostgreSQL mới được thêm vào; không cần thực hiện bước hoàn tác trừ khi xảy ra vấn đề liên quan đến định tuyến engine."
+    },
+    {
+      "id": "t139",
+      "source": "You can configure backup schedules with cron syntax and a specific time zone. Schedules persist across restarts; after downtime, missed backups are executed on server startup. Monitor startup logs for any catch-up backup operations to watch for delays or resource impact.",
+      "translation": "Bạn có thể định cấu hình lịch sao lưu bằng cú pháp cron và múi giờ cụ thể. Lịch sao lưu vẫn được duy trì sau khi khởi động lại hệ thống; sau thời gian ngừng hoạt động, các tác vụ sao lưu bị bỏ lỡ sẽ được thực thi khi máy chủ khởi động. Hãy theo dõi nhật ký khởi động để phát hiện các hoạt động sao lưu bù, nhằm phát hiện sự chậm trễ hoặc tác động đến tài nguyên."
+    },
+    {
+      "id": "t140",
+      "source": "A retention configuration now enforces keeping only the newest N successful backups per target; failed backups are ignored in this count, and deletions of old backups are recorded in logs. After deploying, validate retention settings and monitor backup deletion logs for expected behavior.",
+      "translation": "Cấu hình lưu giữ hiện nay đảm bảo chỉ giữ lại N bản sao lưu thành công mới nhất cho mỗi mục tiêu; các bản sao lưu không thành công sẽ không được tính vào số lượng này, và việc xóa các bản sao lưu cũ sẽ được ghi lại trong nhật ký. Sau khi triển khai, hãy kiểm tra lại các thiết lập lưu giữ và theo dõi nhật ký xóa bản sao lưu để đảm bảo hệ thống hoạt động đúng như mong đợi."
+    }
+  ],
+  "leftOut": [
+    {
+      "term": "target",
+      "entry": "target"
+    },
+    {
+      "term": "artifact",
+      "entry": "artifact"
+    },
+    {
+      "term": "console",
+      "entry": "Console"
+    },
+    {
+      "term": "CLI",
+      "entry": "CLI"
+    },
+    {
+      "term": "repository secrets",
+      "entry": "Repository secrets"
+    }
+  ]
+}

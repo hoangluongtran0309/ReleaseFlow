@@ -32,6 +32,12 @@ The shipped end-user and operator templates print the step in their brief item. 
 its template, written by an administrator, keeps the step inside `{{^brief}}`, so its note has none.
 The package's own README describes the rest.
 
+`1.6.0-dev-term-check/` is the fifth, for the term check (#112, ADR-0049), copied here unchanged: the
+first answer gpt-6-luna gave for v1.4.0 and the first for v0.2.0, each with the request that was sent and
+the result ReleaseFlow made of it, and the glossary of that day. `GoldenTermCheckIntegrationTest` builds
+each request again from its texts and compares its body byte for byte, then reads the answer and compares
+the result. A change to the term check's prompt, schema, or request fails it, and then needs new answers.
+
 **These files come from the dbvault workspace and are refreshed only from there.** Never
 edit a snapshot, an input, or a recorded DeepL answer by hand, and never update a snapshot
 to make the test pass. When a note changes on purpose, the workspace renders it again and

@@ -1072,7 +1072,7 @@ where it first appears; ADRs are linked from the slice they record.
   - nothing of it on a public changelog page, in its feed, or in an Action delivery.
 - Tested against stand-ins, and answered by gpt-6-luna on 2027-01-02: three times each for the Vietnamese
   notes of dbvault's v1.4.0 and v0.2.0. All six answers were complete and could be read. No other model has
-  answered it.
+  answered it. A golden test holds the request and the result to the first answer for each release.
 
 ### An answer without a summary
 
