@@ -119,7 +119,9 @@ async function expectEvidenceScrollsBesideNarratives(page, evidence, narratives,
   await page.keyboard.press('Shift+Tab');
   await expect(evidence).toBeFocused();
   await page.keyboard.press('End');
-  await expect.poll(() => evidence.evaluate((element) => element.scrollTop)).toBeGreaterThan(1000);
+  // The key scrolls smoothly: a position set before the column is at its end drifts on with it.
+  await expect.poll(() => evidence.evaluate(
+    (element) => element.scrollTop + element.clientHeight - element.scrollHeight)).toBeGreaterThanOrEqual(-1);
   expect(await page.evaluate(() => window.scrollY)).toBe(pageTop);
 
   // Only the column scrolls, as a reader's wheel over it would: Playwright's own scroll into view
