@@ -188,8 +188,13 @@ delivers or corrects one. Removing them needs the Notion integration's **Read co
 content** capabilities. Without them a page is delivered as before, its links stay, and the run says
 so. Pages already in Notion aren't touched.
 
-No request to the AI or DeepL changes, and no setting is new. Going back to 1.5.x takes the backup
-from before the upgrade.
+**Every classification request to the AI changes.** The AI now quotes a passage of the change for each
+narrative, judges the breaking and security flags more narrowly, and has an output limit of 16,000
+tokens. So an answer is a little longer, and more changes may need review. Changes already classified
+are not asked about again ([AI classification and summaries](changes.md#ai-classification-and-summaries)).
+
+No DeepL request changes, and no setting is new. Going back to 1.5.x takes the backup from before the
+upgrade.
 
 ### Upgrading to 1.5.0
 

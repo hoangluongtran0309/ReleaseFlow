@@ -1043,7 +1043,8 @@ unknown kind becomes `recommended` and one with no kind `unspecified`, and the a
 so `ChangeAiMerge` adds a `MIGRATION_KIND_MISMATCH` trigger. Before the kind is read,
 `MigrationSteps.stated` empties a step that only says nothing needs doing ("No
 immediate action is required", "No migration required") unless the verdict is
-qualified or another clause still asks something, so its kind becomes `none`. A missing
+qualified or another clause still asks something, so its kind becomes `none`. A step that only
+says no step is given, by the clauses `Limitations` knows, is emptied too. A missing
 `limitations` reads as empty, and `Limitations.stated` drops every sentence of it that
 talks about the input ("not provided", "not specified", "no information", and their kin
 in English and Vietnamese) or only states the change's scope ("does not affect", "has

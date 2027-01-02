@@ -229,8 +229,8 @@ Loại không khớp với bước sẽ được chỉnh lại chứ không bị
 AI một lần: `none` mà có bước thì thành `recommended`, loại khác mà không có bước thì thành
 `none`, còn bước không có loại thì là `UNSPECIFIED`. Thay đổi đó khi ấy có trigger review
 **Đã chỉnh loại bước chuyển đổi**, để một người kiểm lại bước này. Bước do AI viết mà chỉ nói
-rằng không cần làm gì, như "No immediate action is required" hay "No migration required", sẽ
-bị bỏ trước, nên loại là `NONE`; bước vẫn yêu cầu điều gì đó ("No action is required unless you
+rằng không cần làm gì, như "No immediate action is required" hay "No migration required", hoặc chỉ
+nói rằng không có bước nào được nêu, như "No migration step is specified", sẽ bị bỏ trước, nên loại là `NONE`; bước vẫn yêu cầu điều gì đó ("No action is required unless you
 enable verification", "Rename the setting; no further action is required") thì được giữ.
 
 Giới hạn chỉ là những gì chính nội dung của thay đổi nói rằng nó cố ý chưa làm. Câu mà AI viết

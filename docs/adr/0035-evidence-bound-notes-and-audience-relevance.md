@@ -735,6 +735,9 @@ revised.
   with what may be a name in lower case.
 - **A clause that only names the subject goes with it**: "This change describes console behavior; it does
   not describe a deployment or configuration change."
+- **A migration step that only says so is no step.** "No migration step is specified." was read as a step
+  before, so a change whose kind was `none` became `recommended`. A step that says anything more keeps
+  all its words.
 - **The request doesn't change.** The filter reads the answer, so it can be measured on the 303 recorded
   ones. A limitation that repeats a narrative stays, and is decided separately.
 

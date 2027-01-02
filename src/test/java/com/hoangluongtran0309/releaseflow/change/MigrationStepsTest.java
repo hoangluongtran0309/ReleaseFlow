@@ -42,6 +42,35 @@ class MigrationStepsTest {
         assertThat(MigrationSteps.stated(step)).isEqualTo(step);
     }
 
+    // #113: the clauses are those Limitations leaves out elsewhere.
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "No migration step is specified.",
+            "No migration step is described.",
+            "No explicit migration step is described.",
+            "- No migration step is specified.",
+            "The change does not specify a customer setup step.",
+            "No migration step is specified; no customer action is described.",
+            "No migration step is specified. No action is required.",
+            "No action is required, and no migration step is specified.",
+            "Không có bước chuyển đổi nào được nêu."
+    })
+    void dropsAStepThatOnlySaysNoStepIsGiven(String step) {
+        assertThat(MigrationSteps.stated(step)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Write the password files; no rollback step is specified.",
+            "Rename EXPORT_DIR to EXPORT_PATH. No migration step is specified for operators.",
+            "No migration step is specified, but the old key must be removed.",
+            "If no action is specified, set `default_action` first.",
+            "Đổi tên EXPORT_DIR thành EXPORT_PATH; không có bước rollback nào được nêu."
+    })
+    void keepsEveryWordOfAStepThatSaysMoreThanThatNoneIsGiven(String step) {
+        assertThat(MigrationSteps.stated(step)).isEqualTo(step);
+    }
+
     @Test
     void nothingStaysNothing() {
         assertThat(MigrationSteps.stated("")).isEmpty();

@@ -180,8 +180,13 @@ vào một trang ra sao; 1.6.0 gỡ chúng sau khi gửi hoặc sửa trang. Vi�
 **Update content** của integration Notion. Thiếu chúng, trang vẫn được gửi như trước, các liên kết còn
 lại, và lần chạy nói rõ điều đó. Các trang đã có trong Notion không bị đụng tới.
 
-Không request nào tới AI hay DeepL thay đổi, và không có cấu hình mới. Quay lại 1.5.x cần bản sao lưu
-đã tạo trước khi nâng cấp.
+**Mọi request phân loại tới AI đều thay đổi.** AI giờ trích một đoạn của thay đổi cho mỗi narrative, xét
+cờ phá vỡ tương thích và cờ bảo mật chặt hơn, và câu trả lời có giới hạn 16.000 token. Vì vậy câu trả lời
+dài hơn một chút, và có thể có nhiều thay đổi cần review hơn. Những thay đổi đã phân loại không được hỏi lại
+([Phân loại và tóm tắt bằng AI](changes.md#ai-classification-and-summaries)).
+
+Không request nào tới DeepL thay đổi, và không có cấu hình mới. Quay lại 1.5.x cần bản sao lưu đã tạo
+trước khi nâng cấp.
 
 ### Nâng cấp lên 1.5.0 {#upgrading-to-150}
 

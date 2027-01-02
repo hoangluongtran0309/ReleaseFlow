@@ -182,6 +182,14 @@ class AiClassificationParserTest {
     }
 
     @Test
+    void aStepThatOnlySaysNoneIsGivenIsNoStep() {
+        AiClassification answer = parser.parse(core("\"No migration step is specified.\"", "\"none\"", "\"\""), REQUEST);
+
+        assertThat(answer.summary().migrationStep()).isEmpty();
+        assertThat(answer.summary().migrationKind()).isEqualTo(MigrationKind.NONE);
+    }
+
+    @Test
     void leavesOutANarrativeThatSaysNothing() {
         AiClassification answer = parser.parse(withNarratives("""
                 {"operator":{"relevance":"full","headline":" ","body":""},

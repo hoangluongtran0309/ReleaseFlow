@@ -11,7 +11,9 @@ import java.util.regex.Pattern;
  * edited, belongs in limitations, where the AI puts it too. A step keeps its place when
  * the verdict is qualified ("unless", "if", "for most"), comes after something to do ("no
  * further action"), or sits beside a clause that still asks something ("must", "should", "rename").
- * Only an AI answer is filtered: a person's words stay as written.
+ * A step that only says no step is given, such as "No migration step is specified.", is none
+ * either: {@link Limitations} tells which clauses say that, and a step with anything else to say
+ * keeps all its words. Only an AI answer is filtered: a person's words stay as written.
  */
 final class MigrationSteps {
 
@@ -48,8 +50,14 @@ final class MigrationSteps {
     private MigrationSteps() {
     }
 
-    /** The step, or empty when it says, unqualified, that nothing needs doing and asks nothing else. */
+    /** The step, or empty when it only says that nothing needs doing or that no step is given. */
     static String stated(String step) {
+        String rest = Limitations.withoutMissingSteps(step);
+        return rest.isEmpty() || saysNothingNeedsDoing(step) || saysNothingNeedsDoing(rest) ? "" : step;
+    }
+
+    // Unqualified, and with no other clause that asks something.
+    private static boolean saysNothingNeedsDoing(String step) {
         List<String> clauses = Arrays.stream(CLAUSE_END.split(step))
                 .map(clause -> LIST_ITEM.matcher(clause.strip()).replaceFirst(""))
                 .filter(clause -> !clause.isEmpty())
@@ -60,6 +68,6 @@ final class MigrationSteps {
         boolean asksSomething = clauses.stream()
                 .filter(clause -> !verdicts.contains(clause))
                 .anyMatch(clause -> ASKS.matcher(clause).find());
-        return verdicts.isEmpty() || asksSomething ? step : "";
+        return !verdicts.isEmpty() && !asksSomething;
     }
 }

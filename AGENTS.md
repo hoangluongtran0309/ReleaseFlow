@@ -276,7 +276,8 @@ changing behavior.
 - An AI answer is never rejected over its migration kind: a kind that does not
   match its step is corrected and adds `MIGRATION_KIND_MISMATCH`. A step whose
   writer named no kind is `UNSPECIFIED`, and nothing presents it as required. An
-  AI step that only says nothing needs doing is dropped, and its kind is `none`.
+  AI step that only says nothing needs doing, or that no step is given, is dropped, and its kind
+  is `none`; a step that says more than that none is given keeps every word.
 - An AI narrative quotes the passage it rests on: at most 30 words, copied, never translated, and
   looked for in what was sent, ignoring white space, letter case, Markdown marks, and the shape of
   quotation marks, dashes, and ellipses. One that isn't there adds `NARRATIVE_EVIDENCE_MISSING`, which

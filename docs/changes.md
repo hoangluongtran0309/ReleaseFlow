@@ -238,8 +238,8 @@ answer is asked for only once: `none` with a step becomes `recommended`, and any
 other kind without a step becomes `none`, and a step whose kind is missing is
 `UNSPECIFIED`. The change then gets a **Migration kind corrected** review trigger, so a
 person checks the step. A step the AI writes that only says nothing needs doing, such as
-"No immediate action is required" or "No migration required", is dropped first, so the
-kind is `NONE`; one that still asks something ("No action is required unless you enable
+"No immediate action is required" or "No migration required", or only that no step is given, such
+as "No migration step is specified", is dropped first, so the kind is `NONE`; one that still asks something ("No action is required unless you enable
 verification", "Rename the setting; no further action is required") is kept.
 
 Limitations are only what the change's own text says it deliberately does not do yet.

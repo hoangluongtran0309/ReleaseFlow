@@ -113,6 +113,11 @@ final class Limitations {
         return kept(text, Limitations::aboutTheInput);
     }
 
+    /** The text without any clause that only says no step is given; empty when nothing is left. */
+    static String withoutMissingSteps(String text) {
+        return kept(text, sentence -> false);
+    }
+
     /** Whether the text talks about the input rather than the change, such as "not provided". */
     static boolean isRemarkOnTheInput(String text) {
         return aboutTheInput(text) || !withoutMissingStep(text).equals(text);
