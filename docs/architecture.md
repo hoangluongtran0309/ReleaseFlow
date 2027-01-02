@@ -1701,7 +1701,10 @@ ADR-0037 adds a security flag beside breaking and a footer per audience; see
   description, or a label, and records the match as a reason. Security forces review like
   breaking.
 - **AI.** The response schema requires one boolean, `security_change`, and the
-  instructions say what it means; nothing else in the request changed. The parser rejects
+  instructions say what it means: the change alters how something that existed before it is
+  protected, or remediates or introduces a vulnerability. One rule judges this flag and
+  `breaking_change` by what existed before the change, so a new feature's own limits and its
+  own protection set neither (amended 2027-01-02). The parser rejects
   an answer without a boolean there, like `breaking_change`. `ChangeAiMerge` stores the
   rule result OR the AI's, so the AI can add the flag but never clear what a rule found,
   and a security change stays in review. A person's review is never asked of the AI again

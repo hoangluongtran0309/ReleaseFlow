@@ -145,11 +145,27 @@ class AiClassificationPromptTest {
                     + "\"context_sufficiency\",\"narratives\"]");
             assertThat(schema.path("properties").path("security_change").toString()).isEqualTo("{\"type\":\"boolean\"}");
             String system = AiClassificationPrompt.system(request);
-            assertThat(system).contains("- security_change: true when the change changes a security property, or"
-                    + " remediates or introduces a vulnerability, including authentication, authorization, secret or"
-                    + " credential protection, cryptography, request forgery, and transport protection. Use only the"
-                    + " change and project_context as evidence.\n");
-            assertThat(system.split("security_change", -1)).hasSize(2);
+            assertThat(system).contains("- security_change: true only when the change alters how something that existed"
+                    + " before it is protected, or remediates or introduces a vulnerability. Protection means"
+                    + " authentication, authorization, secret or credential protection, cryptography, request forgery"
+                    + " protection, and transport protection. Use only the change and project_context as evidence.\n");
+            // Its meaning, and the rule both flags share.
+            assertThat(system.split("security_change", -1)).hasSize(3);
+        }
+    }
+
+    // ADR-0037, amended 2027-01-02: a feature that only limits or protects itself is neither.
+    @Test
+    void judgesBothFlagsByWhatExistedBeforeTheChange() {
+        for (boolean dependencyUpdate : new boolean[] {false, true}) {
+            assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "", dependencyUpdate)))
+                    .contains("- If you are unsure whether the change is breaking, set breaking_change and"
+                            + " needs_human_review to true.\n"
+                            + "- Judge breaking_change and security_change by what the change does to things that existed"
+                            + " before it. A new feature's own limits, such as what it refuses or what cannot be changed"
+                            + " later, do not make it breaking. The way it protects its own data, such as an encrypted"
+                            + " password or a signed request, does not make it a security change. When a new feature also"
+                            + " changes something older, such as a page that now needs a sign-in, that part decides.\n");
         }
     }
 

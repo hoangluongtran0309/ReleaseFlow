@@ -1125,7 +1125,11 @@ where it first appears; ADRs are linked from the slice they record.
     in a period, and 12 remark that no step is given. 711 of 735 technical names are in code. In 116 of
     417 cases the three answers don't agree on the relevance;
   - a filter leaves that remark out of narratives and limitations, in English and Vietnamese, and keeps
-    the rest of its sentence. It reads only the answer, so no request changes (#113).
+    the rest of its sentence. It reads only the answer, so no request changes (#113);
+  - the round also set the security flag on ordinary features, and called four features breaking for
+    their own limits. The prompt now judges both flags by what existed before the change
+    ([ADR-0037's 2027-01-02 amendment](adr/0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)).
+    No model has answered this newest wording yet.
 - The trigger can't catch a wrong conclusion beside a right quotation, and nothing marks a claim that
   only one narrative makes.
 

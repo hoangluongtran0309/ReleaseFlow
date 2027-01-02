@@ -60,6 +60,11 @@ section into the version's entry, and the GitHub release is written from it.
 - An AI narrative or limitation no longer remarks that no step is given, as in "No migration step is
   specified." When the remark stands beside a fact, the fact stays. This needs no new AI request
   ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
+- The AI is asked to judge the breaking and security flags by what the change does to things that existed
+  before it. A new feature isn't breaking because of its own limits, or a security change because it
+  encrypts a password it stores itself. Labels and CVE identifiers still set the security flag, and
+  a flag still needs review
+  ([ADR-0037](docs/adr/0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)).
 - Classification requests to OpenAI and DeepSeek limit the answer to 16,000 tokens, as those to
   Anthropic already did. An answer cut off there is a failed classification, as before
   ([#241](https://github.com/hoangluongtran0309/ReleaseFlow/issues/241)).

@@ -293,7 +293,9 @@ changing behavior.
   words whose context it did not find insufficient; approval waits otherwise.
 - A dependency update's quoted upstream notes never reach the AI; it is breaking
   only when its own words say so, and the prompt says that only to a dependency
-  update. "If unsure, it is breaking and needs review" is the first breaking rule. An AI limitation about the input itself, or
+  update. "If unsure, it is breaking and needs review" is the first breaking rule. The AI judges
+  both flags by what existed before the change: a new feature's own limits don't make it breaking, nor does
+  its own protection make it a security change (ADR-0037, amended 2027-01-02). An AI limitation about the input itself, or
   one that only states the change's scope, is dropped, and so is a remark in a limitation,
   headline, or body that no step is given, by whole clause, keeping the rest of its sentence;
   these filters read the answer and never change the request. Every OpenAI and DeepSeek classification

@@ -717,6 +717,10 @@ revised.
 - 711 of 735 technical names are in code.
 - In 116 of 417 cases, one audience of one change, the three answers don't agree on the relevance.
 - 12 narratives still remark that no step is given.
+- The security flag is set on ordinary features, and four answers call a new feature breaking because of
+  its own limits.
+  [ADR-0037's amendment](0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)
+  changes the prompt for both. No model has answered that newest wording yet.
 
 **A remark that no step is given is left out** (2027-01-02,
 [#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).

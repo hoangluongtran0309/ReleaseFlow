@@ -246,3 +246,48 @@ These hold as the matching breaking-change invariants do:
 - The glossary, its versions, translation hashes, and caches are unchanged. Per-language
   footer labels come from the audience template itself, while versions and URLs are never
   sent for translation.
+
+## Amendment, 2027-01-02: both flags are judged by what existed before the change
+
+- Status: Accepted
+- Amends: the meaning of `security_change` in the Decision above, and its rule that the breaking rules
+  don't change
+- Refers to: [ADR-0035's amendment](0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on),
+  for the round of answers this rests on
+
+**Why.** The prompt asked whether a change "changes a security property". gpt-6-luna, which answered
+all 101 changes of dbvault three times, reads that as any change that has to do with protection.
+
+- **The security flag was set on ordinary changes.** In the first 91 changes, 13 have it in all three
+  answers and in none of gpt-4.1's. Only two deserve it: #34, which drops the CSRF token, and #30, which
+  takes a key out of the source. Most of the others only protect what they add themselves, such as a
+  password that they store encrypted.
+- **That would empty New Features.** A note lists a security change under 🔒 Security. In dbvault v0.3.0,
+  MongoDB, notifications, and restore verification would all leave New Features.
+- **Four answers call a new feature breaking because of its own limits**, such as "a target's engine
+  cannot change after registration". None of the four names a step.
+
+**Decision.** Two places in the prompt change, and the schema doesn't.
+
+- **The security flag means a change to existing protection.** It is set only when the change alters
+  how something that existed before it is protected, or remediates or introduces a vulnerability.
+  Protection means authentication, authorization, secret or credential protection, cryptography, request
+  forgery protection, and transport protection.
+- **One rule covers both flags**, right after the rule for a doubt about breaking. They are judged by
+  what the change does to things that existed before it. A new feature's own limits don't make it
+  breaking, and the way it protects its own data doesn't make it a security change. When a new feature
+  also changes something older, such as a page that now needs a sign-in, that part decides.
+
+**What stays.**
+
+- "If you are unsure whether the change is breaking" is still the first of the breaking rules.
+- Labels and CVE identifiers set the security flag as before, and the AI still never clears a flag that
+  a rule or a person set. Both flags still need a person's review.
+- ReleaseFlow doesn't correct a flag the AI sets. A person clears it in review.
+
+**Consequences.**
+
+- Every classification request changes for every provider, so the recorded answers no longer match.
+- No model has answered the newest wording yet. Whether it keeps #34 and #30 and drops the others is
+  measured on recorded answers before a model is relied on.
+- A change classified before this keeps its flags.

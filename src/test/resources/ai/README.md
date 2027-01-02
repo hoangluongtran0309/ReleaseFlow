@@ -13,5 +13,5 @@ still match: for OpenAI and DeepSeek, the bodies sent when `RELEASEFLOW_AI_TEMPE
 Source: each provider built by `AiClassifierConfiguration.create` with the API key
 `test-key`, the model `<provider>-test-model`, and a stub's base URL, classifying
 `OpenAiCompatibleClassifierTest.request(null, null, "en")`, as `AiDefaultRequestBodyTest`
-does now. All three were captured on 2027-01-01, with the prompt as revised after the pilot of
-gpt-6-luna (#111, #113). A deliberate change to the request, such as a new instruction, captures them again.
+does now. All three were captured on 2027-01-02, with the prompt as revised after the round of
+gpt-6-luna (ADR-0037, amended 2027-01-02). A deliberate change to the request, such as a new instruction, captures them again.

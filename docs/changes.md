@@ -182,9 +182,9 @@ issues it mentions as untrusted evidence, the code and communication intent of e
 [audience](release-notes.md#audiences), and the [Project context](#project-context).
 It does not send the author, and OpenAI requests set `store: false`. The answer is
 one category code from the catalog (or a proposal for a new category when none
-fits), a breaking flag, a security flag (whether the change alters a security property,
-or fixes or introduces a vulnerability), whether a person should review it, a **neutral
-summary**,
+fits), a breaking flag, a security flag (whether the change alters how something that
+existed before it is protected, or fixes or introduces a vulnerability), whether a person
+should review it, a **neutral summary**,
 and a **narrative** for each audience, all written in the output language. The
 neutral summary is what changed (one sentence), why, technical detail, a migration
 step with its kind, and limitations: what the change deliberately does not do yet.
@@ -194,6 +194,12 @@ unless the change is breaking (see
 [What each audience reads](release-notes.md#what-each-audience-reads)). A missing or
 empty narrative is simply left out. When the change says too little to tell whether an audience is
 concerned, the AI is asked for `brief`, never `none`, so the change isn't lost from its note.
+
+The AI is told to judge both flags by what the change does to things that existed before it.
+A new feature isn't breaking because of its own limits, such as an engine that can't be
+changed later, and it isn't a security change because of the way it protects its own data,
+such as a password it stores encrypted. When it also changes something older, such as a page
+that now needs a sign-in, that part decides. You can still set or clear either flag in review.
 
 A **dependency update**, a change whose author is `dependabot[bot]` or `renovate[bot]`
 or whose head branch starts with `dependabot/` or `renovate/`, reaches the AI without what

@@ -218,7 +218,7 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(found.getClassificationReasons()).contains("CVE identifier \"CVE-2026-1234\"");
         assertThat(OPENAI.requests()).hasSize(2).allSatisfy(request -> assertThat(request.body())
                 .contains("\"security_change\":{\"type\":\"boolean\"}")
-                .contains("- security_change: true when the change changes a security property"));
+                .contains("- security_change: true only when the change alters how something that existed before it is protected"));
     }
 
     @Test

@@ -176,8 +176,8 @@ các issue Jira mà thay đổi nhắc tới dưới dạng bằng chứng khôn
 của từng [audience](release-notes.md#audiences), và [ngữ cảnh Project](#project-context). Nó
 không gửi tác giả, và request tới OpenAI đặt `store: false`. Câu trả lời gồm một mã category trong
 danh mục (hoặc đề xuất một category mới khi không có cái nào phù hợp), một cờ phá vỡ tương thích,
-một cờ bảo mật (thay đổi có làm khác một thuộc tính bảo mật, hay sửa hoặc gây ra một lỗ hổng
-không), việc có nên để người review hay không, một **bản tóm tắt trung lập**, và một **narrative** cho
+một cờ bảo mật (thay đổi có làm khác cách bảo vệ một thứ đã có trước nó, hay sửa hoặc gây ra một lỗ
+hổng không), việc có nên để người review hay không, một **bản tóm tắt trung lập**, và một **narrative** cho
 từng audience, tất cả viết bằng ngôn ngữ đầu ra. Bản tóm tắt trung lập gồm: thay đổi gì (một
 câu), vì sao, chi tiết kỹ thuật, bước chuyển đổi kèm loại của nó, và giới hạn: những gì thay đổi
 cố ý chưa làm. Narrative của mỗi audience có mức liên quan (`none`, `brief` hoặc `full`), một dòng
@@ -186,6 +186,12 @@ thay đổi đó phá vỡ tương thích (xem [Mỗi audience đọc gì](relea
 Narrative nào thiếu hoặc rỗng thì đơn giản là bỏ qua. Khi thay đổi nói quá ít để biết nó có liên quan
 tới một audience hay không, AI được yêu cầu trả lời `brief`, không bao giờ `none`, để thay đổi không
 biến mất khỏi note của audience đó.
+
+AI được dặn xét cả hai cờ theo những gì thay đổi làm với các thứ đã có trước nó. Một tính năng mới không
+phải là phá vỡ tương thích chỉ vì giới hạn của chính nó, như một engine không đổi được về sau, và không
+phải là thay đổi bảo mật chỉ vì cách nó bảo vệ dữ liệu của chính nó, như một mật khẩu mà nó lưu ở dạng mã
+hóa. Khi nó cũng thay đổi một thứ cũ hơn, như một trang giờ cần đăng nhập, thì phần đó quyết định. Bạn vẫn
+có thể đặt hoặc gỡ từng cờ khi review.
 
 Một **dependency update**, tức thay đổi có tác giả là `dependabot[bot]` hoặc `renovate[bot]`,
 hoặc có head branch bắt đầu bằng `dependabot/` hay `renovate/`, được gửi cho AI mà không kèm
