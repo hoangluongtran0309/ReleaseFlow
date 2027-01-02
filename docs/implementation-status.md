@@ -1062,10 +1062,11 @@ where it first appears; ADRs are linked from the slice they record.
     `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`, refused before anything is sent;
   - each term and form of the answer kept only where the cited texts hold them, and a term the glossary
     holds named apart;
+  - each way a term was translated offered to the glossary: a link that names the check and two places in
+    it, never words, and fills in the glossary's own form, which a person saves;
   - a failure kept with its reason and its reported tokens, and never asked again on its own;
   - nothing of it on a public changelog page, in its feed, or in an Action delivery.
-- Tested against stand-ins only. No model has answered the term check yet, and the page doesn't offer a
-  term to the glossary yet.
+- Tested against stand-ins only. No model has answered the term check yet.
 
 ### An answer without a summary
 

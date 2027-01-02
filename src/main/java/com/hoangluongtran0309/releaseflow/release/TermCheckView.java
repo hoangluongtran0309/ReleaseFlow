@@ -1,11 +1,13 @@
 package com.hoangluongtran0309.releaseflow.release;
 
 import com.hoangluongtran0309.releaseflow.change.AiProvider;
+import com.hoangluongtran0309.releaseflow.translation.GlossaryService;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -64,6 +66,16 @@ public record TermCheckView(
                 .map(AiProvider::getLabel)
                 .findFirst()
                 .orElse("");
+    }
+
+    /**
+     * Whether the glossary could hold this form as the term's fixed translation: neither is longer than
+     * it takes, and its languages differ.
+     */
+    public boolean offers(TermCheckTerm term, TermCheckTerm.Form form) {
+        return term.term().length() <= GlossaryService.MAX_TERM_LENGTH
+                && form.form().length() <= GlossaryService.MAX_TERM_LENGTH
+                && !Locale.forLanguageTag(sourceLanguage).getLanguage().equals(Locale.forLanguageTag(language).getLanguage());
     }
 
     /** The cited texts of one form, in the order they were sent. */

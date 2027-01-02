@@ -566,3 +566,11 @@ Writing the check settled what the sections above left open.
   configured later, because the administrator confirmed the provider the page named.
 - **The warning about texts sent on the second test alone** is logged when a check is asked for, not each
   time the page is opened.
+- **The link fills in a fixed translation only.** To keep a term as written instead, a person types it in
+  the glossary's other form, as before.
+- **The filled-in form says so,** and asks for a look at the capital letters: a form is stored as the
+  first cited text writes it, which can be the start of a sentence, and the glossary is exact.
+- **A form is not offered when both languages are the same one,** such as `en` and `en-GB`. The glossary
+  refuses such a pair.
+- **A link that finds nothing says nothing.** The page opens as it always does, whether the check, the
+  position, or the offer isn't there, or the reader is a member.

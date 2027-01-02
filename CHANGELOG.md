@@ -26,7 +26,8 @@ section into the version's entry, and the GitHub release is written from it.
 - On an approved or published release, an administrator can ask the AI which terms the translations
   render in more than one way, such as "client" as both "máy khách" and "khách hàng". The page says
   first how many texts would go to which provider, and about how many tokens they take. The list is
-  evidence for reviewers and changes nothing. It needs an AI provider, and
+  evidence for reviewers and changes nothing. From it, an administrator can open the glossary's form with
+  a term and one of its translations filled in. It needs an AI provider, and
   `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS`, `40000` by default, limits one check. Read
   [Terms translated more than one way](docs/release-notes.md#terms-translated-more-than-one-way)
   ([#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)).

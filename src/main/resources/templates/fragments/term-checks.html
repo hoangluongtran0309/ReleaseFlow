@@ -56,6 +56,11 @@
                                                 <dd class="whitespace-pre-line [overflow-wrap:anywhere]" th:lang="${latest.language}" th:text="${text.translation}">Máy khách kiểm tra kho.</dd>
                                             </dl>
                                         </details>
+                                        <!--/* Names the check and two places in it, never the words (ADR-0049). */-->
+                                        <a class="link mt-1 inline-block text-xs text-indigo-700" th:if="${viewer.admin and latest.offers(term, form)}"
+                                           th:href="@{/glossary#fixed-translations(termCheck=${latest.id},term=${termStat.index},form=${formStat.index})}"
+                                           th:aria-label="#{ui.termCheck.offerLabel(${term.term}, ${form.form})}"
+                                           th:text="#{ui.termCheck.offer}">Add to the glossary</a>
                                     </li>
                                 </ul>
                             </td>

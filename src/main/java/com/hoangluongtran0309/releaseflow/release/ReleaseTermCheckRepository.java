@@ -22,6 +22,8 @@ interface ReleaseTermCheckRepository extends JpaRepository<ReleaseTermCheck, UUI
             """, nativeQuery = true)
     List<ReleaseTermCheck> findLatest(@Param("releaseId") UUID releaseId, @Param("organizationId") UUID organizationId);
 
+    Optional<ReleaseTermCheck> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
     // SKIP LOCKED lets several workers claim different checks.
     @Query(value = """
             SELECT * FROM release_term_checks

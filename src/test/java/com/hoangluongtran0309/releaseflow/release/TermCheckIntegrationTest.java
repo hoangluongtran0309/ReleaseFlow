@@ -22,7 +22,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.util.HtmlUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -38,6 +40,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -219,6 +223,64 @@ class TermCheckIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(content().string(containsString("Uploads: the glossary holds upload")))
                 .andExpect(content().string(not(containsString("Made from earlier translations."))));
         assertThat(DEEPL.requests()).as("a check asks DeepL nothing").hasSize(translations);
+    }
+
+    // ADR-0049: the link names the check and two places in it, and the form is the glossary's own.
+    @Test
+    void aFoundTermFillsTheGlossarysFormAndNothingIsSavedUntilAPersonSavesIt() throws Exception {
+        Scene scene = translated();
+        String tooLong = "nạp lên ".repeat(13).strip();
+        UUID check = succeeded(scene, """
+                [{"term":"Uploads","forms":[{"form":"nạp lên","texts":["t1"]},{"form":"Tải lên","texts":["t2"]}]},
+                 {"term":"upload job","forms":[{"form":"%s","texts":["t1"]},{"form":"tác vụ <tải>","texts":["t2"]}]}]"""
+                .formatted(tooLong));
+
+        String offered = page(scene, "en").andExpect(content().string(containsString("Add to the glossary: Uploads as Tải lên")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<String> links = Pattern.compile("href=\"(/glossary\\?[^\"]*)\"").matcher(offered).results()
+                .map(link -> link.group(1).replace("&amp;", "&")).toList();
+        String link = "/glossary?termCheck=" + check + "&term=%d&form=%d#fixed-translations";
+        // The form of 103 characters is shown and not offered.
+        assertThat(offered).contains(tooLong);
+        assertThat(links).containsExactly(link.formatted(0, 0), link.formatted(0, 1), link.formatted(1, 1));
+        page(scene, "vi").andExpect(content().string(containsString("Thêm vào bảng thuật ngữ: Uploads thành Tải lên")));
+
+        glossary(scene.owner().session(), check.toString(), "0", "1")
+                .andExpect(content().string(containsString("Filled in from a term check, and not saved yet.")))
+                .andExpect(content().string(containsString("value=\"Uploads\"")))
+                .andExpect(result -> assertThat(targetTerm(result)).isEqualTo("Tải lên"));
+        glossary(scene.owner().session(), check.toString(), "1", "1")
+                .andExpect(result -> assertThat(targetTerm(result)).isEqualTo("tác vụ <tải>"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM glossary_translations", Integer.class)).isZero();
+
+        // A check, a place, or an offer that isn't there opens the form as it always opens.
+        for (List<String> place : List.of(List.of(UUID.randomUUID().toString(), "0", "0"), List.of("no-check", "0", "0"),
+                List.of(check.toString(), "2", "0"), List.of(check.toString(), "0", "2"), List.of(check.toString(), "-1", "0"),
+                List.of(check.toString(), "0", "99999999999"), List.of(check.toString(), "Uploads", "tải lên"),
+                List.of(check.toString(), "0", ""), List.of(check.toString(), "1", "0"))) {
+            opensEmpty(glossary(scene.owner().session(), place.get(0), place.get(1), place.get(2)));
+        }
+        // Another Organization's administrator finds no check, and a member has neither the link nor the form.
+        Owner other = registerAndLogin("other@example.com", "Linh Pham");
+        opensEmpty(glossary(other.session(), check.toString(), "0", "1"));
+        MockHttpSession member = member(scene.owner().organizationId(), "member@example.com");
+        mockMvc.perform(get(releasePage(scene)).session(member)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tải lên")))
+                .andExpect(content().string(not(containsString("/glossary?termCheck"))))
+                .andExpect(content().string(not(containsString("Add to the glossary"))));
+        opensEmpty(glossary(member, check.toString(), "0", "1"))
+                .andExpect(content().string(not(containsString("name=\"targetTerm\""))));
+
+        // Saving is the glossary's own, with its own check for a term it holds.
+        saveTranslation(scene).andExpect(status().is3xxRedirection());
+        assertThat(jdbcTemplate.queryForList("SELECT source_term || '=' || target_term FROM glossary_translations", String.class))
+                .containsExactly("Uploads=Tải lên");
+        saveTranslation(scene).andExpect(status().isConflict());
+
+        // A check that found nothing, or hasn't answered, has nothing to offer.
+        jdbcTemplate.update("UPDATE release_term_checks SET status = 'FAILED', failure_code = 'TIMEOUT', terms = NULL, left_out = NULL");
+        opensEmpty(glossary(scene.owner().session(), check.toString(), "0", "1"));
+        assertThat(OPENAI.requests()).isEmpty();
     }
 
     @Test
@@ -506,6 +568,46 @@ class TermCheckIntegrationTest extends AutomationIntegrationTestBase {
         Scene scene = new Scene(owner, projectId, approvedRelease(owner, projectId, "1.4.0"));
         TranslationQueue.drain(context, jdbcTemplate);
         return scene;
+    }
+
+    // A check as its worker would leave it, with two cited texts.
+    private UUID succeeded(Scene scene, String terms) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO release_term_checks (id, organization_id, project_id, release_id, source_language, target_language,
+                    status, input_hash, text_count, estimated_tokens, requested_by, requester_name, requested_at, claimed_at,
+                    completed_at, ai_provider, ai_model, input_tokens, output_tokens, terms, left_out)
+                SELECT ?, r.organization_id, r.project_id, r.id, 'en', 'vi', 'SUCCEEDED', repeat('a', 64), 2, 900, u.id,
+                    u.display_name, now(), now(), now(), 'openai', 'gpt-test', 1200, 80, ?::jsonb, '[]'
+                FROM releases r JOIN app_users u ON u.organization_id = r.organization_id WHERE r.id = ?""", id, """
+                {"texts":[{"id":"t1","source":"Uploads retry.","translation":"Nạp lên thử lại."},
+                          {"id":"t2","source":"Uploads finish.","translation":"Tải lên hoàn tất."}],"terms":%s}""".formatted(terms),
+                scene.releaseId());
+        return id;
+    }
+
+    private ResultActions glossary(MockHttpSession session, String check, String term, String form) throws Exception {
+        return mockMvc.perform(get("/glossary").session(session).header(HttpHeaders.ACCEPT_LANGUAGE, "en")
+                .param("termCheck", check).param("term", term).param("form", form)).andExpect(status().isOk());
+    }
+
+    private static ResultActions opensEmpty(ResultActions page) throws Exception {
+        return page.andExpect(content().string(not(containsString("Filled in from a term check"))))
+                .andExpect(content().string(not(containsString("value=\"Uploads\""))))
+                .andExpect(result -> assertThat(targetTerm(result)).isEmpty());
+    }
+
+    // The filled-in words as a browser reads them, or nothing without a form.
+    private static String targetTerm(MvcResult result) throws Exception {
+        Matcher field = Pattern.compile("<input[^>]* name=\"targetTerm\"[^>]* value=\"([^\"]*)\"")
+                .matcher(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        return field.find() ? HtmlUtils.htmlUnescape(field.group(1)) : "";
+    }
+
+    private ResultActions saveTranslation(Scene scene) throws Exception {
+        return mockMvc.perform(post("/glossary/translations").session(scene.owner().session()).with(csrf())
+                .param("sourceLanguage", "en").param("targetLanguage", "vi")
+                .param("sourceTerm", "Uploads").param("targetTerm", "Tải lên"));
     }
 
     private UUID project(Owner owner) throws Exception {

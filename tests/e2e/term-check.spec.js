@@ -80,6 +80,19 @@ for (const language of ['en', 'vi']) {
     await expect(section.getByRole('button')).toHaveCount(0);
     await expectNoAccessibilityViolations(page, `a term check's result (${language})`);
 
+    // Each way fills in the glossary's own form, and only saving adds it.
+    await section.getByRole('link', { name: en ? 'Add to the glossary: client as Máy khách' : 'Thêm vào bảng thuật ngữ: client thành Máy khách' }).click();
+    await expect(page.locator('#sourceTerm')).toHaveValue('client');
+    await expect(page.locator('#targetTerm')).toHaveValue('Máy khách');
+    await expect(page.locator('#sourceLanguage')).toHaveValue('en');
+    await expect(page.locator('#targetLanguage')).toHaveValue('vi');
+    await expect(page.locator('#filled-from-term-check')).toContainText(en ? 'not saved yet' : 'chưa được lưu');
+    await expect(page.locator('tr[id^="translation-"]')).toHaveCount(0);
+    await expectNoAccessibilityViolations(page, `the glossary's form filled from a term check (${language})`);
+    await page.locator('#targetTerm').fill('máy khách');
+    await page.locator('#fixed-translations form[action$="/glossary/translations"] button[type="submit"]').click();
+    await expect(page.locator('tr[id^="translation-"]')).toContainText('máy khách');
+
     runSql(baseURL, `UPDATE release_term_checks SET status = 'FAILED', failure_code = 'TIMEOUT', terms = NULL,
       left_out = NULL WHERE release_id = '${releaseId}';`);
     await page.goto(releaseUrl);

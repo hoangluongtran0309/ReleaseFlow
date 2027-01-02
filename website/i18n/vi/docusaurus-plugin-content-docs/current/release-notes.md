@@ -626,8 +626,11 @@ một cách có thật sự là bản dịch của thuật ngữ đó hay không
 không chứng minh các bản dịch đã thống nhất. Thuật ngữ đã có trong [bảng thuật ngữ](#glossary) không
 nằm trong danh sách mà được nêu bên dưới, cùng mục đã khiến nó được bỏ qua.
 
-Để thống nhất một thuật ngữ, hãy cho nó một bản dịch cố định trong [bảng thuật ngữ](#glossary). Release
-sau sẽ dùng bản dịch đó; với release này, hãy
+Để thống nhất một thuật ngữ, hãy cho nó một bản dịch cố định trong [bảng thuật ngữ](#glossary). Cạnh mỗi
+cách dịch, liên kết **Thêm vào bảng thuật ngữ** mở biểu mẫu của chính bảng thuật ngữ, đã điền thuật ngữ và
+cách dịch đó, cho quản trị viên. Không có gì được lưu cho tới khi bạn thêm, nên hãy sửa lại từ ngữ trước
+nếu cần: chúng được ghi đúng như văn bản viết, kể cả chữ hoa. Thuật ngữ hoặc cách dịch dài hơn 100 ký tự
+không có liên kết, vì bảng thuật ngữ không nhận. Release sau sẽ dùng bản dịch đó; với release này, hãy
 [dịch lại một note đã publish](#correcting-a-published-note) hoặc sửa note.
 
 **Khi không hoàn thành.** Trang cho biết vì sao một lần kiểm tra không thành công và số token nhà cung

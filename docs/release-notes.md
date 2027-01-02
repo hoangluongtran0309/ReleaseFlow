@@ -641,7 +641,11 @@ really translates the term, and the AI can miss a term, so an empty list doesn't
 translations agree. A term the [glossary](#glossary) already holds is left out of the list and named
 below it, with the entry that left it out.
 
-To settle a term, give it a fixed translation in the [glossary](#glossary). The next release uses it;
+To settle a term, give it a fixed translation in the [glossary](#glossary). Beside each way, **Add to
+the glossary** opens the glossary's own form with the term and that way filled in, for an administrator.
+Nothing is saved until you add it, so correct the words first if you need to: they are written as the
+text writes them, capital letters included. A term or a way longer than 100 characters has no link,
+because the glossary doesn't take it. The next release uses the entry;
 for this one, [translate a published note again](#correcting-a-published-note) or edit it.
 
 **When it doesn't finish.** The page says why a check failed and the tokens the provider reported: an

@@ -1900,8 +1900,8 @@ ADR-0015 writes a note per audience and **release note language**; see
 ### Term checks
 
 An administrator can ask the AI which terms a release's notes in one language translate in more than one
-way (ADR-0049). It is evidence: nothing reads `release_term_checks` but the release page and the
-authenticated API.
+way (ADR-0049). It is evidence: nothing reads `release_term_checks` but the release page, the
+authenticated API, and the glossary's form.
 
 - `TermCheckTextChooser` picks the texts. A text is printed when the note's own words hold it, compared
   on letters, combining marks, and digits alone (`NoteWording`), or when the note's template, rendered
@@ -1920,6 +1920,9 @@ authenticated API.
 - `TermCheckAnswer` keeps a citation only when its ID was sent, the term is in that source, and the form
   is in that translation; a term only with two forms across two texts; and each word as the first cited
   text writes it. A term the glossary holds is set aside with its entry.
+- `TermCheckGlossaryOffers` fills in the glossary's form for `GET /glossary?termCheck=…&term=…&form=…`.
+  The link holds the check's ID and two positions, counted from zero, never words. The check is looked up
+  within the administrator's Organization, and anything that isn't there opens the form as usual.
 
 ## Release Note publication
 

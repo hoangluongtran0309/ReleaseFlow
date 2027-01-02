@@ -140,6 +140,8 @@
             </table>
         </div>
 
+        <p class="mt-5 text-sm" id="filled-from-term-check" th:if="${viewer.admin and filledFromTermCheck != null}"
+           th:text="#{ui.glossary.filledFromTermCheck}">Filled in from a term check, and not saved yet. Check the words and their capital letters before you add them.</p>
         <form class="mt-5 grid gap-4 sm:grid-cols-[minmax(0,7rem)_minmax(0,7rem)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start"
               th:if="${viewer.admin}" method="post" th:action="@{/glossary/translations}" th:object="${translationForm}" novalidate>
             <th:block th:replace="~{fragments/form :: errorSummary(true)}"></th:block>
