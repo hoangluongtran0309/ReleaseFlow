@@ -287,6 +287,16 @@ questions with it, and the sentence was dropped.
 - **More relevances are `full`:** 183 of 246, and 148 before. The dropped sentence may be behind it,
   because "that part decides" doesn't say what it decides. That isn't proven.
 
+**What the final round found.** gpt-6-luna then answered all 101 changes three times without that
+sentence, and the prompt stays as it is.
+
+- **The security flag is narrower.** 29 of 303 answers have it, and 71 had it in the round before. Nine
+  changes have it in all three answers, and #9, which deletes backups, in two. MongoDB, notifications,
+  and restore verification (#31, #32, and #33) don't have it any more.
+- **The breaking flag didn't change:** 35 answers, and 34 before. Three are wrong, all of them #6.
+- **The dropped sentence was at most part of why more relevances are `full`.** In the pilot's changes
+  169 of 246 are, against 183 with the sentence and 148 before the rule. The rest is accepted.
+
 **What stays.**
 
 - "If you are unsure whether the change is breaking" is still the first of the breaking rules.
@@ -294,12 +304,13 @@ questions with it, and the sentence was dropped.
   a rule or a person set. Both flags still need a person's review.
 - ReleaseFlow doesn't correct a flag the AI sets. A person clears it in review. The reason helps with a
   doubtful one: it says "AI marked it breaking, but named no migration step" when the answer has no
-  step. Of gpt-6-luna's breaking flags, 7 of the 8 wrong ones have no step, and all 29 right ones have
-  one.
+  step. Four of gpt-6-luna's 35 breaking answers in the final round have none. Three are #6's wrong
+  ones. The fourth is one of #12's: #12 is breaking, and its other two answers name the step. So a
+  missing step can mean a wrong flag or a lost step.
 
 **Consequences.**
 
 - Every classification request changes for every provider, so the recorded answers no longer match.
-- No model has answered the wording without that sentence yet. It is measured on recorded answers
-  before a model is relied on.
+- gpt-6-luna is the only model that has answered the final wording. Another is measured on recorded
+  answers before it is relied on.
 - A change classified before this keeps its flags.

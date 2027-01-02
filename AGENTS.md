@@ -306,8 +306,8 @@ changing behavior.
   only says nothing needs doing; one that says more, or "manual", "immediate", or "at this
   stage", stays, and nothing is left out of a breaking change, one with a migration step, a
   headline, a limitation, or a person's words. The sentence is kept beside the narrative for
-  reviewers and never sent to the AI or DeepL or published. The rule was measured on gpt-4.1;
-  another model is measured before it is relied on (ADR-0035, amended 2026-12-23).
+  reviewers and never sent to the AI or DeepL or published. The rule was measured on gpt-4.1
+  and gpt-6-luna; any other model is measured before it is relied on (ADR-0035, amended 2026-12-23).
 - Anthropic requests follow the SDK's API version, `2026-10-21`, and carry no
   `temperature`, `top_p`, or `top_k` whatever `RELEASEFLOW_AI_TEMPERATURE` says; the
   setting is still checked at startup, and ReleaseFlow sets no version of its own. A

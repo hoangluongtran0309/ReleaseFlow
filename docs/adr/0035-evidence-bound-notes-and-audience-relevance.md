@@ -462,8 +462,8 @@ and only a closing verdict with nothing else in it is left out.
   operator something "No migration is needed." does not.
 - **What changed is not filler.** "No product behavior has changed." describes the change and
   stays.
-- **Limitations are not filtered.** A limitation that restates the narrative stays; #113
-  keeps that part open.
+- **Limitations are not filtered.** A limitation that restates the narrative stays, as
+  [decided on 2027-01-02](#amendment-2026-12-31-the-passage-a-narrative-rests-on).
 - **Nothing is filtered on a breaking change or one with a migration step** (a migration kind
   other than `none`): there, a sentence about what readers need to do is never left to a
   pattern.
@@ -491,8 +491,9 @@ manual migration is needed." and "No immediate action is required from contribut
 it leaves out 102 distinct sentences from 294 bodies. No sentence was the body's only one,
 and the guard kept one. The Java rule leaves out exactly the same sentences as the scan. A
 model words its verdicts its own way, so the rule needs measuring again on another model
-before that model is relied on; the recording round with a newer model that follows 1.5.0
-does it.
+before that model is relied on. It was measured on gpt-6-luna on 2027-01-02, on three answers
+for each of dbvault's 101 changes: none of their 934 narratives ended in a sentence that only
+says nothing needs doing, so the rule had nothing to leave out.
 
 **Consequences.**
 
@@ -720,7 +721,22 @@ revised.
 - The security flag is set on ordinary features, and four answers call a new feature breaking because of
   its own limits.
   [ADR-0037's amendment](0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)
-  changes the prompt for both. No model has answered that newest wording yet.
+  changes the prompt for both.
+
+**What the final round found.** On 2027-01-02, gpt-6-luna answered all 101 changes three times again,
+with the prompt as 1.6.0 sends it. The prompt stays as it is.
+
+- None of the 303 answers was cut off, late, or unusable.
+- Of 934 narratives, one has no evidence, and no headline ends in a period.
+- 791 of 817 technical names are in code. 24 of the other 26 are numbers, such as `400`.
+- In 115 of 417 cases the three answers don't agree on the relevance, and 116 in the round before. The
+  prompt didn't make the relevance more stable.
+- **More relevances are `full`:** 493 `full`, 441 `brief`, and 317 `none`, against 448, 476, and 327 in
+  the round before. gpt-4.1 had 570, 431, and 250. This is accepted.
+- 61 answers ask for a review, and 84 did before.
+- 11 narratives say that no step is given or needed. The filter below leaves out 8 of those.
+- What it did to both flags is in
+  [ADR-0037's amendment](0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change).
 
 **A remark that no step is given is left out** (2027-01-02,
 [#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
@@ -739,7 +755,11 @@ revised.
   before, so a change whose kind was `none` became `recommended`. A step that says anything more keeps
   all its words.
 - **The request doesn't change.** The filter reads the answer, so it can be measured on the 303 recorded
-  ones. A limitation that repeats a narrative stays, and is decided separately.
+  ones.
+
+**A limitation that a narrative repeats stays** (2027-01-02, #113). The end-user note prints no
+limitations, so its reader finds the limitation only in the narrative. In the other notes, someone who
+skims finds it on its own line. Leaving out either one would take it from one of these readers.
 
 **What it can't do.** The trigger can't catch a wrong conclusion beside a right quotation. Both
 narratives above could quote their change and pass. The passage under the narrative makes that

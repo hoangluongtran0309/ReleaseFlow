@@ -1067,8 +1067,8 @@ where it first appears; ADRs are linked from the slice they record.
   and [ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-a-change-with-too-little-evidence-stays-in-every-note),
   amended 2026-12-31): the AI is asked to restate a bare title, not to call a change breaking only for
   lack of evidence, and to answer `brief`, never `none`, when it can't tell whether an audience is
-  concerned. gpt-6-luna answered it for twelve changes on 2027-01-01, a title of only "fix" among them;
-  the prompt was then revised, and no model has answered the revised one yet.
+  concerned. gpt-6-luna answered the final prompt for all 101 changes of dbvault on 2027-01-02, three
+  times each, a title of only "fix" among them. No answer was unusable.
 
 ### A narrative's closing filler
 
@@ -1084,10 +1084,13 @@ where it first appears; ADRs are linked from the slice they record.
     interface languages and in the changes API, and cleared by Edit summary; it never reaches a
     note, DeepL, or the AI;
   - measured on gpt-4.1's recorded answers: 102 distinct sentences from 294 of 3,410 bodies,
-    the same in the Java rule as in the scan, and to be measured again on another model.
+    the same in the Java rule as in the scan. Measured again on gpt-6-luna's 303 answers of
+    2027-01-02: none of 934 narratives ended in such a sentence, so there was nothing to leave out.
 - #113's code spans are asked for, in the prompt revised on 2027-01-01: a name that the evidence
   writes in code stays in code in the neutral summary, the headline, and the body. ReleaseFlow doesn't check it.
-- #113's limitation that restates a narrative is not done.
+- #113's limitation that restates a narrative stays, by decision: the end-user note prints no
+  limitations, and in the other notes someone who skims finds it on its own line
+  ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)).
 
 ### Narratives beside their evidence
 
@@ -1129,7 +1132,13 @@ where it first appears; ADRs are linked from the slice they record.
   - the round also set the security flag on ordinary features, and called four features breaking for
     their own limits. The prompt now judges both flags by what existed before the change
     ([ADR-0037's 2027-01-02 amendment](adr/0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)).
-    No model has answered this newest wording yet.
+    That wording is final;
+  - the final round, of 2027-01-02: gpt-6-luna answered all 101 changes three times with the prompt as
+    1.6.0 sends it, and no answer was cut off, late, or unusable. The security flag is in 29 answers,
+    71 before, and the breaking flag in 35, 34 before, of which three are wrong and four name no step.
+    61 answers ask for a review, 84 before. Of 934 narratives, one has no evidence, and 791 of 817
+    technical names are in code. Relevances are `full` more often, 493 against 448, and in 115 of 417
+    cases the three answers don't agree on one.
 - The trigger can't catch a wrong conclusion beside a right quotation, and nothing marks a claim that
   only one narrative makes.
 

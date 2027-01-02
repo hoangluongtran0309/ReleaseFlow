@@ -189,8 +189,8 @@ content** capabilities. Without them a page is delivered as before, its links st
 so. Pages already in Notion aren't touched.
 
 **Every classification request to the AI changes.** The AI now quotes a passage of the change for each
-narrative, judges the breaking and security flags more narrowly, and has an output limit of 16,000
-tokens. So an answer is a little longer, and more changes may need review. Changes already classified
+narrative, is asked to judge the breaking and security flags by what existed before the change, and has
+an output limit of 16,000 tokens. So an answer is a little longer, and more changes may need review. Changes already classified
 are not asked about again ([AI classification and summaries](changes.md#ai-classification-and-summaries)).
 
 No DeepL request changes, and no setting is new. Going back to 1.5.x takes the backup from before the
