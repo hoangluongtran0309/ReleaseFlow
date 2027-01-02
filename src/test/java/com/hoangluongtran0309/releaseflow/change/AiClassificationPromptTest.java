@@ -164,8 +164,7 @@ class AiClassificationPromptTest {
                             + "- Judge breaking_change and security_change by what the change does to things that existed"
                             + " before it. A new feature's own limits, such as what it refuses or what cannot be changed"
                             + " later, do not make it breaking. The way it protects its own data, such as an encrypted"
-                            + " password or a signed request, does not make it a security change. When a new feature also"
-                            + " changes something older, such as a page that now needs a sign-in, that part decides.\n");
+                            + " password or a signed request, does not make it a security change.\n");
         }
     }
 

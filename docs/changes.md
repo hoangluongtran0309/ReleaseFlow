@@ -198,8 +198,7 @@ concerned, the AI is asked for `brief`, never `none`, so the change isn't lost f
 The AI is told to judge both flags by what the change does to things that existed before it.
 A new feature isn't breaking because of its own limits, such as an engine that can't be
 changed later, and it isn't a security change because of the way it protects its own data,
-such as a password it stores encrypted. When it also changes something older, such as a page
-that now needs a sign-in, that part decides. You can still set or clear either flag in review.
+such as a password it stores encrypted. You can still set or clear either flag in review.
 
 A **dependency update**, a change whose author is `dependabot[bot]` or `renovate[bot]`
 or whose head branch starts with `dependabot/` or `renovate/`, reaches the AI without what

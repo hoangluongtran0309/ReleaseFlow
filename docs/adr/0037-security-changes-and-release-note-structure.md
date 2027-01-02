@@ -275,8 +275,17 @@ all 101 changes of dbvault three times, reads that as any change that has to do 
   forgery protection, and transport protection.
 - **One rule covers both flags**, right after the rule for a doubt about breaking. They are judged by
   what the change does to things that existed before it. A new feature's own limits don't make it
-  breaking, and the way it protects its own data doesn't make it a security change. When a new feature
-  also changes something older, such as a page that now needs a sign-in, that part decides.
+  breaking, and the way it protects its own data doesn't make it a security change.
+
+**What a pilot changed.** The rule first had one more sentence: "When a new feature also changes
+something older, such as a page that now needs a sign-in, that part decides." gpt-6-luna answered 60
+questions with it, and the sentence was dropped.
+
+- **The security flag is right.** 2 of 33 answers for ordinary changes have it, and 32 of 33 had it
+  before. The changes that deserve it keep it in every answer.
+- **The breaking flag is no better.** #6 has it in all three answers, and #20 in one.
+- **More relevances are `full`:** 183 of 246, and 148 before. The dropped sentence may be behind it,
+  because "that part decides" doesn't say what it decides. That isn't proven.
 
 **What stays.**
 
@@ -288,6 +297,6 @@ all 101 changes of dbvault three times, reads that as any change that has to do 
 **Consequences.**
 
 - Every classification request changes for every provider, so the recorded answers no longer match.
-- No model has answered the newest wording yet. Whether it keeps #34 and #30 and drops the others is
-  measured on recorded answers before a model is relied on.
+- No model has answered the wording without that sentence yet. It is measured on recorded answers
+  before a model is relied on.
 - A change classified before this keeps its flags.

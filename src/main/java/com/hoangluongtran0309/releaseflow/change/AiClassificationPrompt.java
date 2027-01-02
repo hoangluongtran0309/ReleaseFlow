@@ -80,7 +80,7 @@ final class AiClassificationPrompt {
 
             Rules:
             - If you are unsure whether the change is breaking, set breaking_change and needs_human_review to true.
-            - Judge breaking_change and security_change by what the change does to things that existed before it. A new feature's own limits, such as what it refuses or what cannot be changed later, do not make it breaking. The way it protects its own data, such as an encrypted password or a signed request, does not make it a security change. When a new feature also changes something older, such as a page that now needs a sign-in, that part decides.
+            - Judge breaking_change and security_change by what the change does to things that existed before it. A new feature's own limits, such as what it refuses or what cannot be changed later, do not make it breaking. The way it protects its own data, such as an encrypted password or a signed request, does not make it a security change.
             {dependency_rule}- If locked_category is not null, return exactly that category code and no suggestion.
             - Never propose a category whose code or meaning is already listed. A proposal is only a proposal: an administrator decides whether it is added.
             - If the evidence is too thin to classify or describe the change, set needs_human_review to true. When it says nothing at all about what the change does, such as a one-word title with no description, that alone does not make the change breaking: leave breaking_change false.

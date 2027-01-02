@@ -190,8 +190,7 @@ biến mất khỏi note của audience đó.
 AI được dặn xét cả hai cờ theo những gì thay đổi làm với các thứ đã có trước nó. Một tính năng mới không
 phải là phá vỡ tương thích chỉ vì giới hạn của chính nó, như một engine không đổi được về sau, và không
 phải là thay đổi bảo mật chỉ vì cách nó bảo vệ dữ liệu của chính nó, như một mật khẩu mà nó lưu ở dạng mã
-hóa. Khi nó cũng thay đổi một thứ cũ hơn, như một trang giờ cần đăng nhập, thì phần đó quyết định. Bạn vẫn
-có thể đặt hoặc gỡ từng cờ khi review.
+hóa. Bạn vẫn có thể đặt hoặc gỡ từng cờ khi review.
 
 Một **dependency update**, tức thay đổi có tác giả là `dependabot[bot]` hoặc `renovate[bot]`,
 hoặc có head branch bắt đầu bằng `dependabot/` hay `renovate/`, được gửi cho AI mà không kèm
