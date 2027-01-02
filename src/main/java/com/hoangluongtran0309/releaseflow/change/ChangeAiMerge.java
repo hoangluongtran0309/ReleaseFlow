@@ -75,7 +75,9 @@ final class ChangeAiMerge {
         }
         boolean breaking = rules.breaking() || answer.breaking();
         if (answer.breaking() && !rules.breaking()) {
-            reasons.add("AI marked it breaking");
+            // Most breaking flags an AI gets wrong come without a step (ADR-0037, amended 2027-01-02).
+            boolean namesStep = answer.summary() != null && !answer.summary().migrationStep().isBlank();
+            reasons.add(namesStep ? "AI marked it breaking" : "AI marked it breaking, but named no migration step");
         }
         boolean security = rules.security() || answer.security();
         if (answer.security() && !rules.security()) {

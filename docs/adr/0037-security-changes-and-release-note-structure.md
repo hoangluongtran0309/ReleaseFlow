@@ -292,7 +292,10 @@ questions with it, and the sentence was dropped.
 - "If you are unsure whether the change is breaking" is still the first of the breaking rules.
 - Labels and CVE identifiers set the security flag as before, and the AI still never clears a flag that
   a rule or a person set. Both flags still need a person's review.
-- ReleaseFlow doesn't correct a flag the AI sets. A person clears it in review.
+- ReleaseFlow doesn't correct a flag the AI sets. A person clears it in review. The reason helps with a
+  doubtful one: it says "AI marked it breaking, but named no migration step" when the answer has no
+  step. Of gpt-6-luna's breaking flags, 7 of the 8 wrong ones have no step, and all 29 right ones have
+  one.
 
 **Consequences.**
 

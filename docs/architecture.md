@@ -1708,7 +1708,8 @@ ADR-0037 adds a security flag beside breaking and a footer per audience; see
   own protection set neither (amended 2027-01-02). The parser rejects
   an answer without a boolean there, like `breaking_change`. `ChangeAiMerge` stores the
   rule result OR the AI's, so the AI can add the flag but never clear what a rule found,
-  and a security change stays in review. A person's review is never asked of the AI again
+  and a security change stays in review. A breaking flag only the AI set says in its reason when the
+  answer names no migration step. A person's review is never asked of the AI again
   (`isAiEligible`), so the AI never clears what a person set either.
 - **Database.** Flyway `V34` adds `changes.security` (false for every change recorded
   before) and redefines `changes_review_required` so a security change leaves review only

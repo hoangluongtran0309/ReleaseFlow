@@ -390,8 +390,10 @@ làm cho thay đổi trở nên tương thích. Bước chuyển đổi của n�
 Thay đổi phá vỡ tương thích được liệt kê trong mục riêng, có trong note của mọi audience, và luôn
 cần review. Quy tắc chỉ nhận ra nó qua dấu `!`, nhãn hoặc footer, nên hãy tự kiểm tra điều này khi
 review, nhất là khi không dùng AI. Với một dependency update, AI chỉ đánh dấu phá vỡ tương thích
-khi chính bản cập nhật nói vậy, nên hãy kiểm tra cả những thay đổi này. Bạn có thể gỡ cờ khi định
-nghĩa này không khớp. Xem
+khi chính bản cập nhật nói vậy, nên hãy kiểm tra cả những thay đổi này. Khi lý do là "AI marked it
+breaking, but named no migration step" (AI đánh dấu phá vỡ tương thích nhưng không nêu bước chuyển
+đổi), hãy tìm xem thứ gì sẽ ngừng hoạt động: cờ không kèm bước thường là sai, dù cũng có thể chỉ
+thiếu bước. Bạn có thể gỡ cờ khi định nghĩa này không khớp. Xem
 [phần bổ sung của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
 
 ## Loại một thay đổi khỏi release {#excluding-a-change-from-releases}

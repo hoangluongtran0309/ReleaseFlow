@@ -404,8 +404,9 @@ compatible. Its migration step is `CONDITIONAL`, because only those people need 
 A breaking change is listed under breaking changes, is in every audience's note, and always
 needs review. The rules recognize one only by its `!`, label, or footer, so check this yourself
 when you review, above all without AI. The AI marks a dependency update breaking only when the
-update's own words say so, so check those too. You can clear the flag when the definition
-doesn't fit. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
+update's own words say so, so check those too. When the reason is "AI marked it breaking, but named
+no migration step", look for what would stop working: a flag without a step is often wrong, though
+the step may only be missing. You can clear the flag when the definition doesn't fit. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
 
 ## Excluding a change from releases
 
