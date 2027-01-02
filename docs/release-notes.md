@@ -616,9 +616,10 @@ blocks nothing ([ADR-0049](adr/0049-terms-translated-more-than-one-way.md)).
 **Ask for a check.** On the page of an approved or published release, under **Terms translated more
 than one way**, each translated language says what asking would send: how many texts, to which
 provider, and about how many input tokens. The estimate is the request's length divided by four, and
-the real count is usually higher. The answer, and any reasoning, is billed as output on top. Asking
+the real count depends on the model. The answer, and any reasoning, is billed as output on top. Asking
 sends one request and never repeats it on its own. Only one check per language runs at a time, and the
-page reloads when the answer arrives.
+page reloads when the answer arrives. A check may take five minutes, or
+[`RELEASEFLOW_AI_TIMEOUT`](configuration.md#ai) when that is longer.
 
 **What is sent.** The texts that the release's notes in that language print, each with its
 translation, and the two languages. Nothing names the Organization, the Project, or the release, but
@@ -637,9 +638,16 @@ no translation, so it isn't compared, and the page names its audience.
 **Read the result.** Each term has the different ways it was translated, and each way opens the texts
 it was found in. ReleaseFlow keeps a term only when it finds the term in each cited source, each way in
 its cited translation, and at least two ways across at least two texts. It can't tell whether a way
-really translates the term, and the AI can miss a term, so an empty list doesn't prove that the
-translations agree. A term the [glossary](#glossary) already holds is left out of the list and named
+really translates the term. A term the [glossary](#glossary) already holds is left out of the list and named
 below it, with the entry that left it out.
+
+**One check doesn't find everything.** The AI lists some of the terms that vary, and another check of the
+same texts can list others. gpt-6-luna was asked three times about each of two releases of dbvault, the
+project ReleaseFlow is tested against. For v1.4.0, 5 of the 13 terms it listed were in all three answers.
+For v0.2.0, a larger release, 3 of 25 were, and two of the three answers missed "client", which reads
+three ways there. So an empty list doesn't prove that the translations agree, and a second check can be
+worth its cost. The page keeps the newest list while another check runs, and when that check fails. A new
+check replaces the list when its answer arrives.
 
 To settle a term, give it a fixed translation in the [glossary](#glossary). Beside each way, **Add to
 the glossary** opens the glossary's own form with the term and that way filled in, for an administrator.

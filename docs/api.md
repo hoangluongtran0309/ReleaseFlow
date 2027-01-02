@@ -291,7 +291,9 @@ today's Project context and glossary, it reads `?origin=TRANSLATED`, which adds 
 would send, and sends nothing. It returns `aiProvider` and `aiModel` (`null` without a provider),
 `maxInputTokens`, `maxOutputTokens`, and `languages`, one row per translated language: `ready` (whether
 every note is translated), `textCount`, `estimatedTokens`, `textsByTemplateOnly`, `textsNotSent`,
-`notesNotIncluded`, and `latest`, the last check, or `null`. Each of `textsNotSent` has its
+`notesNotIncluded`, `latest`, the last check, or `null`, and `result`, the newest check that succeeded, or
+`null`. `result` is `latest` once that succeeded, and stays an earlier one while a new check runs and when
+it fails. Each of `textsNotSent` has its
 `changeId`, `reference`, `title`, `field`, and `reason`: `NOT_IN_A_NOTE`, `NOT_PRINTED`,
 `NOT_TRANSLATED`, or `OTHER_SOURCE_LANGUAGE`; the release's summary has no change.
 `textsByTemplateOnly` counts the texts sent because a note's template prints them although the note

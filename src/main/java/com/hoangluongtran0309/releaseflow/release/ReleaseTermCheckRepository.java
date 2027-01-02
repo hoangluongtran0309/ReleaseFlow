@@ -22,6 +22,15 @@ interface ReleaseTermCheckRepository extends JpaRepository<ReleaseTermCheck, UUI
             """, nativeQuery = true)
     List<ReleaseTermCheck> findLatest(@Param("releaseId") UUID releaseId, @Param("organizationId") UUID organizationId);
 
+    /** The newest check of each language of a release that succeeded, which a later one that fails leaves standing. */
+    @Query(value = """
+            SELECT DISTINCT ON (target_language) *
+            FROM release_term_checks
+            WHERE release_id = :releaseId AND organization_id = :organizationId AND status = 'SUCCEEDED'
+            ORDER BY target_language, requested_at DESC, id DESC
+            """, nativeQuery = true)
+    List<ReleaseTermCheck> findLatestSucceeded(@Param("releaseId") UUID releaseId, @Param("organizationId") UUID organizationId);
+
     Optional<ReleaseTermCheck> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
     // SKIP LOCKED lets several workers claim different checks.

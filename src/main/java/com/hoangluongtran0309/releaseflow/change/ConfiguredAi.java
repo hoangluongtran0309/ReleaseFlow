@@ -30,7 +30,7 @@ public class ConfiguredAi {
         return classifiers.active().map(active -> new Model(active.provider(), active.model()));
     }
 
-    /** How long one request may take. */
+    /** How long one classification request may take: {@code RELEASEFLOW_AI_TIMEOUT}. */
     public Duration timeout() {
         return timeout;
     }
@@ -38,12 +38,13 @@ public class ConfiguredAi {
     /**
      * Sends one request, never inside a database transaction, and returns its complete answer unread.
      *
+     * @param limit how long the request may take
      * @throws AiRequestException if there is no complete answer
      */
-    public AiAnswer ask(AiRequest request) {
+    public AiAnswer ask(AiRequest request, Duration limit) {
         return classifiers.active()
                 .orElseThrow(() -> new IllegalStateException("No AI provider is configured."))
-                .ask(request);
+                .ask(request, limit);
     }
 
     public record Model(AiProvider provider, String name) {

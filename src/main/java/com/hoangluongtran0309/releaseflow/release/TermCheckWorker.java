@@ -30,7 +30,12 @@ import java.util.function.BiConsumer;
 @Component
 class TermCheckWorker {
 
-    static final Duration STALE_AFTER = Duration.ofMinutes(10);
+    /**
+     * How long a check may take when classification may take less. It reads a whole release, and its
+     * answer, mostly reasoning, is billed whether or not it arrives in time (ADR-0049, amended
+     * 2027-01-02).
+     */
+    static final Duration SHORTEST_LIMIT = Duration.ofMinutes(5);
 
     private static final Logger log = LoggerFactory.getLogger(TermCheckWorker.class);
 
@@ -102,9 +107,8 @@ class TermCheckWorker {
     }
 
     private void closeStalled(Instant now) {
-        // A request may outlive the usual limit only where the deployment allows it longer.
-        Duration twice = ai.timeout().multipliedBy(2).plusMinutes(1);
-        Instant staleBefore = now.minus(twice.compareTo(STALE_AFTER) > 0 ? twice : STALE_AFTER);
+        // Twice, because a request whose temperature is refused is sent a second time (ADR-0039).
+        Instant staleBefore = now.minus(limit(ai.timeout()).multipliedBy(2).plusMinutes(1));
         transactionTemplate.executeWithoutResult(status -> {
             checkRepository.lockStalled(staleBefore).forEach(check -> stalled(check, now));
             if (ai.model().isEmpty()) {
@@ -113,6 +117,11 @@ class TermCheckWorker {
                 checkRepository.lockAllPending().forEach(check -> stalled(check, now));
             }
         });
+    }
+
+    /** Five minutes, or the deployment's own limit for an AI request when that is longer. */
+    static Duration limit(Duration aiTimeout) {
+        return aiTimeout.compareTo(SHORTEST_LIMIT) > 0 ? aiTimeout : SHORTEST_LIMIT;
     }
 
     private static void stalled(ReleaseTermCheck check, Instant now) {
@@ -129,7 +138,7 @@ class TermCheckWorker {
         }
         AiAnswer answer;
         try {
-            answer = ai.ask(prepared.get().request());
+            answer = ai.ask(prepared.get().request(), limit(ai.timeout()));
         } catch (AiRequestException exception) {
             fail(check, claimedAt, failure(exception.reason()), exception.httpStatus(), exception.usage());
             return;
@@ -160,7 +169,7 @@ class TermCheckWorker {
                 .ifPresent(check -> outcome.accept(check, now())));
     }
 
-    private static ReleaseTermCheck.Failure failure(AiRequestException.Reason reason) {
+    static ReleaseTermCheck.Failure failure(AiRequestException.Reason reason) {
         return switch (reason) {
             case HTTP_STATUS -> ReleaseTermCheck.Failure.HTTP_STATUS;
             case TIMEOUT -> ReleaseTermCheck.Failure.TIMEOUT;

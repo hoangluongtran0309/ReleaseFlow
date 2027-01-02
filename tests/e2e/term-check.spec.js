@@ -93,10 +93,16 @@ for (const language of ['en', 'vi']) {
     await page.locator('#fixed-translations form[action$="/glossary/translations"] button[type="submit"]').click();
     await expect(page.locator('tr[id^="translation-"]')).toContainText('máy khách');
 
-    runSql(baseURL, `UPDATE release_term_checks SET status = 'FAILED', failure_code = 'TIMEOUT', terms = NULL,
-      left_out = NULL WHERE release_id = '${releaseId}';`);
+    // A later check that fails leaves the list standing beside what became of it.
+    runSql(baseURL, `INSERT INTO release_term_checks (id, organization_id, project_id, release_id, source_language,
+        target_language, status, input_hash, text_count, estimated_tokens, requested_by, requester_name, requested_at,
+        claimed_at, completed_at, ai_provider, ai_model, failure_code)
+      SELECT gen_random_uuid(), r.organization_id, r.project_id, r.id, 'en', 'vi', 'FAILED', repeat('a', 64), 2, 900,
+        u.id, u.display_name, now(), now(), now(), 'openai', 'gpt-test', 'TIMEOUT'
+      FROM releases r JOIN app_users u ON u.organization_id = r.organization_id WHERE r.id = '${releaseId}';`);
     await page.goto(releaseUrl);
     await expect(section).toContainText(en ? 'OpenAI did not answer in time.' : 'OpenAI không trả lời kịp thời gian.');
+    await expect(section.getByText('client', { exact: true })).toBeVisible();
     await expectNoAccessibilityViolations(page, `a term check that failed (${language})`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });

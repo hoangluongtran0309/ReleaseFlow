@@ -10,7 +10,7 @@
     <h3 class="text-sm font-semibold" id="term-checks-heading" th:text="#{ui.termCheck.heading}">Terms translated more than one way</h3>
     <p class="mt-1 text-sm text-slate-600" th:text="#{ui.termCheck.copy}">The AI compares this release's texts with their translations and lists terms that read differently from text to text. The list is evidence for reviewers: it changes and blocks nothing.</p>
     <div th:each="check : ${checks.languages}" class="mt-4" th:id="|term-check-${check.language}|"
-         th:with="languageName=${check.languageName(#locale)},latest=${check.latest}">
+         th:with="languageName=${check.languageName(#locale)},latest=${check.latest},result=${check.result}">
         <p class="text-sm" th:if="${latest == null}" th:text="#{ui.termCheck.notAsked(${languageName})}">No check has been asked for in Vietnamese.</p>
 
         <th:block th:if="${latest != null}">
@@ -27,38 +27,42 @@
                     <span th:text="#{ui.termCheck.askAgainCopy}">Nothing is asked again on its own. An administrator can ask again.</span>
                 </span>
             </div>
+            <th:block th:unless="${latest.succeeded()}"><p th:replace="~{:: asked(${latest})}"></p></th:block>
+        </th:block>
 
-            <th:block th:if="${latest.succeeded()}">
-                <p class="mb-2 text-sm font-medium" th:if="${latest.outdated}"><span class="badge badge-sm badge-warning h-auto whitespace-normal py-1 text-start"
+        <!--/* The newest result stays while another check runs and when it fails: a later success replaces it. */-->
+        <th:block th:if="${result != null}">
+            <div class="mt-3">
+                <p class="mb-2 text-sm font-medium" th:if="${result.outdated}"><span class="badge badge-sm badge-warning h-auto whitespace-normal py-1 text-start"
                    th:text="#{ui.termCheck.outdated}">Made from earlier translations. The notes have changed since.</span></p>
-                <p class="text-sm" th:if="${#lists.isEmpty(latest.terms)}" th:text="#{ui.termCheck.nothingFound}">The check found no term translated more than one way. It may have missed some.</p>
-                <th:block th:unless="${#lists.isEmpty(latest.terms)}">
+                <p class="text-sm" th:if="${#lists.isEmpty(result.terms)}" th:text="#{ui.termCheck.nothingFound}">The check found no term translated more than one way. It may have missed some.</p>
+                <th:block th:unless="${#lists.isEmpty(result.terms)}">
                     <table class="stacking-table">
                         <thead><tr><th scope="col" th:text="#{ui.termCheck.column.term}">Term</th>
                             <th scope="col" th:text="#{ui.termCheck.column.forms}">Translated as</th></tr></thead>
                         <tbody>
-                        <tr th:each="term : ${latest.terms}">
+                        <tr th:each="term : ${result.terms}">
                             <td class="font-semibold" th:data-heading="#{ui.termCheck.column.term}">
-                                <span class="[overflow-wrap:anywhere]" th:lang="${latest.sourceLanguage}" th:text="${term.term}">client</span>
+                                <span class="[overflow-wrap:anywhere]" th:lang="${result.sourceLanguage}" th:text="${term.term}">client</span>
                             </td>
                             <td th:data-heading="#{ui.termCheck.column.forms}">
                                 <ul class="grid w-full gap-2">
                                     <li th:each="form : ${term.forms}">
                                         <details>
                                             <summary class="cursor-pointer">
-                                                <span class="[overflow-wrap:anywhere]" th:lang="${latest.language}" th:text="${form.form}">máy khách</span>
+                                                <span class="[overflow-wrap:anywhere]" th:lang="${result.language}" th:text="${form.form}">máy khách</span>
                                                 <span class="ms-1 text-xs text-indigo-700" th:text="#{ui.termCheck.showTexts(${#lists.size(form.texts)})}">2 cited texts</span>
                                             </summary>
-                                            <dl class="mt-2 grid gap-1 border-s-2 border-base-300 ps-3 text-xs" th:each="text : ${latest.cited(form)}">
+                                            <dl class="mt-2 grid gap-1 border-s-2 border-base-300 ps-3 text-xs" th:each="text : ${result.cited(form)}">
                                                 <dt class="font-semibold" th:text="#{ui.termCheck.source}">Source</dt>
-                                                <dd class="whitespace-pre-line [overflow-wrap:anywhere]" th:lang="${latest.sourceLanguage}" th:text="${text.source}">The client checks the store.</dd>
+                                                <dd class="whitespace-pre-line [overflow-wrap:anywhere]" th:lang="${result.sourceLanguage}" th:text="${text.source}">The client checks the store.</dd>
                                                 <dt class="font-semibold" th:text="#{ui.termCheck.translation}">Translation</dt>
-                                                <dd class="whitespace-pre-line [overflow-wrap:anywhere]" th:lang="${latest.language}" th:text="${text.translation}">Máy khách kiểm tra kho.</dd>
+                                                <dd class="whitespace-pre-line [overflow-wrap:anywhere]" th:lang="${result.language}" th:text="${text.translation}">Máy khách kiểm tra kho.</dd>
                                             </dl>
                                         </details>
                                         <!--/* Names the check and two places in it, never the words (ADR-0049). */-->
-                                        <a class="link mt-1 inline-block text-xs text-indigo-700" th:if="${viewer.admin and latest.offers(term, form)}"
-                                           th:href="@{/glossary#fixed-translations(termCheck=${latest.id},term=${termStat.index},form=${formStat.index})}"
+                                        <a class="link mt-1 inline-block text-xs text-indigo-700" th:if="${viewer.admin and result.offers(term, form)}"
+                                           th:href="@{/glossary#fixed-translations(termCheck=${result.id},term=${termStat.index},form=${formStat.index})}"
                                            th:aria-label="#{ui.termCheck.offerLabel(${term.term}, ${form.form})}"
                                            th:text="#{ui.termCheck.offer}">Add to the glossary</a>
                                     </li>
@@ -67,21 +71,16 @@
                         </tr>
                         </tbody>
                     </table>
-                    <p class="mt-2 text-xs text-slate-600" th:text="#{ui.termCheck.limits}">ReleaseFlow checked that each term and form occurs in the cited texts, not that the form translates the term.</p>
+                    <p class="mt-2 text-xs text-slate-600" th:text="#{ui.termCheck.limits}">The AI does not find every such term, and another check can find others. ReleaseFlow checked that each term and form occurs in the cited texts, not that the form translates the term.</p>
                 </th:block>
-                <div class="mt-3 text-sm" th:unless="${#lists.isEmpty(latest.leftOut)}">
+                <div class="mt-3 text-sm" th:unless="${#lists.isEmpty(result.leftOut)}">
                     <p class="font-medium" th:text="#{ui.termCheck.leftOutHeading}">Left out because the glossary holds them</p>
                     <ul class="mt-1 list-disc ps-5">
-                        <li class="[overflow-wrap:anywhere]" th:each="held : ${latest.leftOut}" th:text="#{ui.termCheck.leftOut(${held.term}, ${held.entry})}">clients: the glossary holds client</li>
+                        <li class="[overflow-wrap:anywhere]" th:each="held : ${result.leftOut}" th:text="#{ui.termCheck.leftOut(${held.term}, ${held.entry})}">clients: the glossary holds client</li>
                     </ul>
                 </div>
-            </th:block>
-            <p class="mt-2 text-xs text-slate-600">
-                <span th:text="#{ui.termCheck.askedBy(${latest.requesterName}, |${#temporals.format(latest.requestedAt, 'd MMM yyyy, HH:mm', 'UTC')} UTC|)}">Asked by Mai Tran, 1 Jan 2027, 10:02 UTC</span>.
-                <span th:if="${latest.usageReported()}"
-                      th:text="#{ui.termCheck.usage(${latest.providerLabel()}, ${latest.inputTokens}, ${latest.outputTokens}, ${latest.estimatedTokens})}">OpenAI reported 6,200 input and 1,400 output tokens. The estimate was 4,300 input tokens.</span>
-                <span th:if="${latest.succeeded() and !latest.usageReported()}" th:text="#{ui.termCheck.usageUnknown(${latest.providerLabel()})}">OpenAI did not report the tokens it used.</span>
-            </p>
+            </div>
+            <p th:replace="~{:: asked(${result})}"></p>
         </th:block>
 
         <!--/* What asking sends, read before anybody asks. */-->
@@ -93,14 +92,16 @@
             <th:block th:if="${check.textCount > 0 and check.estimatedTokens <= checks.maxInputTokens}">
                 <p class="mt-3 text-sm text-slate-600">
                     <span th:text="#{ui.termCheck.sends(${check.textCount}, ${checks.providerLabel})}">Asking sends 44 texts and their translations to OpenAI, and nothing else.</span>
-                    <span th:text="#{ui.termCheck.estimate(${check.estimatedTokens})}">About 4,300 input tokens. This is an estimate, and the real count is usually higher.</span>
+                    <span th:text="#{ui.termCheck.estimate(${check.estimatedTokens})}">About 4,300 input tokens. This is an estimate, and the real count depends on the model.</span>
                     <span th:text="${checks.reasoningMayExceedLimit()} ? #{ui.termCheck.outputDeepSeek(${checks.maxOutputTokens})} : #{ui.termCheck.outputBounded(${checks.maxOutputTokens})}">The answer and any reasoning are billed as output tokens on top, at most 16,000.</span>
                 </p>
-                <form class="mt-3" method="post" th:if="${viewer.admin}" th:action="${releasePath + '/term-checks'}">
+                <form class="mt-3 flex flex-wrap items-center gap-2" method="post" th:if="${viewer.admin}" th:action="${releasePath + '/term-checks'}">
                     <input type="hidden" name="language" th:value="${check.language}">
                     <input type="hidden" name="estimatedTokens" th:value="${check.estimatedTokens}">
                     <button type="submit" class="btn btn-outline btn-sm"
                             th:text="${latest == null} ? #{ui.termCheck.ask(${check.estimatedTokens})} : #{ui.termCheck.askAgain(${check.estimatedTokens})}">Check terms (about 4,300 tokens)</button>
+                    <span class="text-xs text-slate-600" th:if="${result != null and !#lists.isEmpty(result.terms)}"
+                          th:text="#{ui.termCheck.replaces}">A new check replaces this list when its answer arrives.</span>
                 </form>
                 <p class="mt-2 text-xs text-slate-600" th:unless="${viewer.admin}" th:text="#{ui.termCheck.adminOnly}">Only organization administrators can ask for a check.</p>
             </th:block>
@@ -120,6 +121,14 @@
         </details>
     </div>
 </section>
+
+<!--/* Who asked for a check, and what it used. */-->
+<p th:fragment="asked(asked)" class="mt-2 text-xs text-slate-600">
+    <span th:text="#{ui.termCheck.askedBy(${asked.requesterName}, |${#temporals.format(asked.requestedAt, 'd MMM yyyy, HH:mm', 'UTC')} UTC|)}">Asked by Mai Tran, 1 Jan 2027, 10:02 UTC</span>.
+    <span th:if="${asked.usageReported()}"
+          th:text="#{ui.termCheck.usage(${asked.providerLabel()}, ${asked.inputTokens}, ${asked.outputTokens}, ${asked.estimatedTokens})}">OpenAI reported 6,200 input and 1,400 output tokens. The estimate was 4,300 input tokens.</span>
+    <span th:if="${asked.succeeded() and !asked.usageReported()}" th:text="#{ui.termCheck.usageUnknown(${asked.providerLabel()})}">OpenAI did not report the tokens it used.</span>
+</p>
 
 <ul th:fragment="textsNotSent(texts)" class="mt-1 list-disc ps-5 text-xs">
     <li class="[overflow-wrap:anywhere]" th:each="text : ${texts}">

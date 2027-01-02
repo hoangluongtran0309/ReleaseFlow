@@ -33,6 +33,7 @@ class OpenAiCompatibleClassifierTest {
 
     private static final String API_KEY = "sk-test-key-that-must-not-leak";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Duration LIMIT = Duration.ofSeconds(2);
     private static final OptionalDouble ZERO = OptionalDouble.of(AiClassificationPrompt.TEMPERATURE);
     private static final String WARNING = "refused the temperature, so requests leave it out until "
             + "ReleaseFlow restarts. Set RELEASEFLOW_AI_TEMPERATURE=default to avoid the first refusal.";
@@ -399,7 +400,7 @@ class OpenAiCompatibleClassifierTest {
             assertThatThrownBy(() -> openAi.classify(request(null, null, "en")))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("inside a database transaction");
-            assertThatThrownBy(() -> openAi.ask(question())).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> openAi.ask(question(), LIMIT)).isInstanceOf(IllegalStateException.class);
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
@@ -414,7 +415,7 @@ class OpenAiCompatibleClassifierTest {
         OpenAiCompatibleClassifier classifier = classifier(provider, ZERO);
         stub.respond(200, answer("{\"terms\":[]}", "stop", "{\"prompt_tokens\":4300,\"completion_tokens\":900}"));
 
-        AiAnswer answer = classifier.ask(question());
+        AiAnswer answer = classifier.ask(question(), LIMIT);
 
         assertThat(answer).isEqualTo(new AiAnswer("{\"terms\":[]}", new AiUsage(4300L, 900L)));
         String recorded = stub.requests().getFirst().body();
@@ -441,14 +442,32 @@ class OpenAiCompatibleClassifierTest {
 
         if (classificationFirst) {
             classifier.classify(request(null, null, "en"));
-            classifier.ask(question());
+            classifier.ask(question(), LIMIT);
         } else {
-            classifier.ask(question());
+            classifier.ask(question(), LIMIT);
             classifier.classify(request(null, null, "en"));
         }
 
         assertThat(stub.requests()).extracting(recorded -> OBJECT_MAPPER.readTree(recorded.body()).has("temperature"))
                 .containsExactly(true, false, false);
+    }
+
+    // ADR-0049, amended 2027-01-02: a term check may take longer than a classification, which keeps its own limit.
+    @Test
+    void theCallerSaysHowLongAnythingElseMayTake() {
+        OpenAiCompatibleClassifier hurried = OpenAiCompatibleClassifier.openAi(API_KEY, "test-model", ZERO, stub.baseUrl(),
+                Duration.ofMillis(300), OBJECT_MAPPER);
+        stub.respond(200, answer("{\"terms\":[]}", "stop", "{}"), Duration.ofMillis(900));
+
+        assertThat(hurried.ask(question(), Duration.ofSeconds(20)).content()).isEqualTo("{\"terms\":[]}");
+        assertThatThrownBy(() -> hurried.ask(question(), Duration.ofMillis(300)))
+                .isInstanceOfSatisfying(AiRequestException.class, exception ->
+                        assertThat(exception.reason()).isEqualTo(AiRequestException.Reason.TIMEOUT));
+        assertThatThrownBy(() -> hurried.classify(request(null, null, "en")))
+                .isInstanceOf(AiClassificationException.class)
+                .hasMessage("OpenAI did not respond within 300 ms.");
+        assertThat(stub.requests().get(0).body()).as("the limit changes nothing that is sent")
+                .isEqualTo(stub.requests().get(1).body());
     }
 
     @Test
@@ -478,11 +497,11 @@ class OpenAiCompatibleClassifierTest {
     void anAnswerWithoutReadableUsageIsStillAnAnswer(String usage) {
         stub.respond(200, answer("{\"terms\":[]}", "stop", usage));
 
-        assertThat(openAi.ask(question())).isEqualTo(new AiAnswer("{\"terms\":[]}", AiUsage.UNKNOWN));
+        assertThat(openAi.ask(question(), LIMIT)).isEqualTo(new AiAnswer("{\"terms\":[]}", AiUsage.UNKNOWN));
     }
 
     private void assertAskFails(AiRequestException.Reason reason, Integer status, AiUsage usage) {
-        assertThatThrownBy(() -> openAi.ask(question()))
+        assertThatThrownBy(() -> openAi.ask(question(), LIMIT))
                 .isInstanceOfSatisfying(AiRequestException.class, exception -> {
                     assertThat(exception.reason()).isEqualTo(reason);
                     assertThat(exception.httpStatus()).isEqualTo(status);

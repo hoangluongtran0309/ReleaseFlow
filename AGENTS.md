@@ -269,8 +269,10 @@ changing behavior.
   it, and every text left out is named with its reason. A term is kept only with two forms in two cited
   texts that hold them, words stored as the texts write them, and it changes, blocks, and adds to the
   glossary nothing. Its link to the glossary carries the check's ID and two positions, never words,
-  looked up within the administrator's Organization; only a person's save adds the entry (ADR-0049,
-  amended 2027-01-01).
+  looked up within the administrator's Organization; only a person's save adds the entry. It may take
+  five minutes, or `RELEASEFLOW_AI_TIMEOUT` when that is longer; classification keeps that setting. The
+  page and the API keep a language's newest result until a newer check succeeds (ADR-0049, amended
+  2027-01-01 and 2027-01-02).
 - An answer into Vietnamese or a non-Latin script that comes back in its source
   language is never stored or cached as translated: it is translated once more
   without the glossary, and fails if it comes back so again.

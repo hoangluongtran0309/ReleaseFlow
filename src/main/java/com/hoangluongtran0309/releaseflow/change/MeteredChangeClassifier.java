@@ -1,5 +1,7 @@
 package com.hoangluongtran0309.releaseflow.change;
 
+import java.time.Duration;
+
 /**
  * Counts every request made to the configured provider, exactly once, whatever happens to
  * it. Wrapping the provider rather than instrumenting each one means the three providers
@@ -43,8 +45,8 @@ final class MeteredChangeClassifier implements AiChangeClassifier, AutoCloseable
 
     /** Not a classification, so it is not counted as one (ADR-0049). */
     @Override
-    public AiAnswer ask(AiRequest request) {
-        return delegate.ask(request);
+    public AiAnswer ask(AiRequest request, Duration limit) {
+        return delegate.ask(request, limit);
     }
 
     @Override

@@ -95,13 +95,14 @@ class TermCheckService {
         Optional<ConfiguredAi.Model> model = ai.model();
         List<TermChecksView.Language> languages = new ArrayList<>();
         if (checkable(release)) {
-            Map<String, ReleaseTermCheck> latest = checkRepository.findLatest(releaseId, organizationId).stream()
-                    .collect(Collectors.toMap(ReleaseTermCheck::getTargetLanguage, Function.identity()));
+            Map<String, ReleaseTermCheck> latest = byLanguage(checkRepository.findLatest(releaseId, organizationId));
+            Map<String, ReleaseTermCheck> results = byLanguage(
+                    checkRepository.findLatestSucceeded(releaseId, organizationId));
             // With nobody to ask and nothing to show, there is nothing to read the notes for.
             if (model.isPresent() || !latest.isEmpty()) {
                 Notes notes = notes(release);
                 textChooser.languages(notes.changes(), notes.notes()).forEach(language ->
-                        languages.add(language(notes, language, latest.get(language))));
+                        languages.add(language(notes, language, latest.get(language), results.get(language))));
             }
         }
         return new TermChecksView(
@@ -114,13 +115,19 @@ class TermCheckService {
         );
     }
 
-    private TermChecksView.Language language(Notes notes, String language, ReleaseTermCheck latest) {
+    private static Map<String, ReleaseTermCheck> byLanguage(List<ReleaseTermCheck> checks) {
+        return checks.stream().collect(Collectors.toMap(ReleaseTermCheck::getTargetLanguage, Function.identity()));
+    }
+
+    private TermChecksView.Language language(Notes notes, String language, ReleaseTermCheck latest,
+                                             ReleaseTermCheck result) {
         if (!ready(notes, language)) {
             return new TermChecksView.Language(language, false, 0, 0, 0, List.of(), List.of(),
-                    latest == null ? null : latest.view(true));
+                    view(latest, null), view(result, null));
         }
         TermCheckTexts texts = choose(notes, language);
         AiRequest request = request(texts);
+        String hash = hash(request);
         return new TermChecksView.Language(
                 language,
                 true,
@@ -129,8 +136,14 @@ class TermCheckService {
                 texts.byTemplateOnly(),
                 texts.leftOut(),
                 texts.excludedNotes(),
-                latest == null ? null : latest.view(!latest.getInputHash().equals(hash(request)))
+                view(latest, hash),
+                view(result, hash)
         );
+    }
+
+    /** @param hash of what a check would send now, or null when the notes aren't ready */
+    private static TermCheckView view(ReleaseTermCheck check, String hash) {
+        return check == null ? null : check.view(!check.getInputHash().equals(hash));
     }
 
     /**

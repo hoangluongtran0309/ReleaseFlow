@@ -59,7 +59,10 @@ final class TermCheckPrompt {
                 (ObjectNode) objectMapper.readTree(SCHEMA));
     }
 
-    /** The request's length over four, as ADR-0044 estimates one: an estimate, and usually less than the real count. */
+    /**
+     * The request's length over four, as ADR-0044 estimates one. The real count depends on the model:
+     * gpt-6-luna's was 5 and 8 percent lower for the two releases recorded (ADR-0049, amended 2027-01-02).
+     */
     static int estimatedTokens(AiRequest request) {
         long characters = (long) request.system().length() + request.user().length()
                 + request.schema().toString().length();

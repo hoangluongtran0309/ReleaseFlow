@@ -110,7 +110,7 @@ logs one warning that it is ignored. The API key is sent as `Authorization: Bear
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `RELEASEFLOW_AI_PROVIDER` | (empty: no AI) | `openai`, `anthropic`, or `deepseek` |
-| `RELEASEFLOW_AI_TIMEOUT` | `PT60S` | Bound on each AI request |
+| `RELEASEFLOW_AI_TIMEOUT` | `PT60S` | Bound on each classification request. A [term check](release-notes.md#terms-translated-more-than-one-way) may take five minutes, or this when it is longer |
 | `RELEASEFLOW_AI_TEMPERATURE` | `0` | Temperature of every classification request to `openai` and `deepseek`: a number from `0` to `2`; `default` sends none, so the model uses its own. Unset or blank means `0`. A model that refuses the temperature is sent none for the rest of the process. For `anthropic` it must be a number from `0` to `1` or `default`, and is never sent |
 | `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS` | `40000` | The largest [term check](release-notes.md#terms-translated-more-than-one-way) an administrator may ask for, as its estimated input tokens, a positive whole number. A larger one is refused before anything is sent |
 | `RELEASEFLOW_OPENAI_API_KEY`, `RELEASEFLOW_OPENAI_MODEL` | (empty) | OpenAI key and model |

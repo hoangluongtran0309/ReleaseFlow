@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /**
  * A release's term checks: what asking would send, and the latest check of each language its notes
- * are translated into (ADR-0049). {@code aiProvider} and {@code aiModel} are null when no provider
+ * are translated into, and the newest result (ADR-0049). {@code aiProvider} and {@code aiModel} are null when no provider
  * is configured, and then nothing can be asked. A release that is not approved or published has no
  * language here.
  */
@@ -20,7 +20,7 @@ public record TermChecksView(
         List<Language> languages
 ) {
 
-    /** What asking in one language would send now, and the latest check. */
+    /** What asking in one language would send now, the latest check, and the newest result. */
     public record Language(
             String language,
             // Whether every note in the language is ready; until then nothing is estimated.
@@ -32,7 +32,9 @@ public record TermChecksView(
             List<TermCheckTexts.LeftOut> textsNotSent,
             // The audiences whose note a person wrote or edited, so it is no translation.
             List<String> notesNotIncluded,
-            TermCheckView latest
+            TermCheckView latest,
+            // The newest check that succeeded: the latest one, or an earlier one while that runs or once it failed.
+            TermCheckView result
     ) {
 
         /** The language's name as a sentence in the reader's language writes it: Vietnamese, or tiếng Việt. */

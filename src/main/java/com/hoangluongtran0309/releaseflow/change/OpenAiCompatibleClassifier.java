@@ -38,6 +38,7 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
     // Set once the model refused the temperature; nothing clears it but a restart.
     private final AtomicBoolean temperatureRefused = new AtomicBoolean();
     private final Duration timeout;
+    private final HttpClient httpClient;
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final AiClassificationParser parser;
@@ -57,15 +58,18 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
         this.timeout = timeout;
         this.objectMapper = objectMapper;
         this.parser = new AiClassificationParser(objectMapper);
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(timeout).build()
-        );
-        requestFactory.setReadTimeout(timeout);
+        this.httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(requestFactory)
+                .requestFactory(requestFactory(timeout))
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .build();
+    }
+
+    private JdkClientHttpRequestFactory requestFactory(Duration limit) {
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(limit);
+        return requestFactory;
     }
 
     static OpenAiCompatibleClassifier openAi(
@@ -110,7 +114,7 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
                     AiClassificationPrompt.userMessage(request, objectMapper),
                     AiClassificationPrompt.SCHEMA_NAME,
                     AiClassificationPrompt.responseSchema(request, objectMapper)
-            ));
+            ), timeout);
             return parser.parse(answer.content(), request);
         } catch (AiRequestException exception) {
             throw failure(request, AiChangeClassifier.message(provider, timeout, exception));
@@ -127,14 +131,17 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
      * @throws AiRequestException if there is no complete answer
      */
     @Override
-    public AiAnswer ask(AiRequest request) {
+    public AiAnswer ask(AiRequest request, Duration limit) {
         AiChangeClassifier.requireNoTransaction();
-        return answer(send(request, temperature.isPresent() && !temperatureRefused.get()));
+        RestClient client = limit.equals(timeout)
+                ? restClient
+                : restClient.mutate().requestFactory(requestFactory(limit)).build();
+        return answer(send(client, request, temperature.isPresent() && !temperatureRefused.get()));
     }
 
-    private String send(AiRequest request, boolean withTemperature) {
+    private String send(RestClient client, AiRequest request, boolean withTemperature) {
         try {
-            return restClient.post()
+            return client.post()
                     .uri("/chat/completions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(requestBody(request, withTemperature))
@@ -143,7 +150,7 @@ final class OpenAiCompatibleClassifier implements AiChangeClassifier {
         } catch (RestClientResponseException exception) {
             if (withTemperature && refusesTemperature(exception)) {
                 temperatureRefused();
-                return send(request, false);
+                return send(client, request, false);
             }
             throw AiRequestException.httpStatus(exception.getStatusCode().value());
         } catch (ResourceAccessException exception) {

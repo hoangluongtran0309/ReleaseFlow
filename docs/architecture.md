@@ -1009,10 +1009,10 @@ AI is optional. `AiClassifierConfiguration` builds exactly one
 Each has one `ask`, which sends an `AiRequest` (system prompt, user message, and a named schema) and
 returns the complete answer unread, with the tokens the provider reported, or throws an
 `AiRequestException` that says why there is none. The model, temperature, output limit, and stop rule
-are decided there, so every kind of request gets the same. `classify` builds a classification's
-request, asks, parses the answer, and turns a failure into the change's fixed message. Nothing else
-asks yet; the term check of ADR-0049 will. The token counts are read leniently, and nothing stores them
-yet.
+are decided there, so every kind of request gets the same. Only how long it may take is the caller's.
+`classify` builds a classification's request, asks within `RELEASEFLOW_AI_TIMEOUT`, parses the answer,
+and turns a failure into the change's fixed message. The term check (ADR-0049) asks through
+`ConfiguredAi`. The token counts are read leniently, and only a term check stores them.
 
 All three share `AiClassificationPrompt` (instructions, response schema, and
 the user JSON) and `AiClassificationParser`, which rejects an incomplete or
@@ -1914,9 +1914,11 @@ authenticated API, and the glossary's form.
   release and language.
 - `TermCheckWorker` claims a check, builds the request again, and fails it with `TEXTS_CHANGED` when its
   hash differs. It calls the provider between two short transactions through `ConfiguredAi`, which sends
-  a request as classification does, outside the classification metrics. Nothing is asked twice: a claim
-  older than ten minutes, or than twice `RELEASEFLOW_AI_TIMEOUT` and a minute when that is longer, ends
-  as `STALLED`, as does a pending check once no provider is configured.
+  a request as classification does, outside the classification metrics, and gives it five minutes, or
+  `RELEASEFLOW_AI_TIMEOUT` when that is longer. Nothing is asked twice: a claim older than twice that
+  limit and a minute ends as `STALLED`, as does a pending check once no provider is configured.
+- `TermChecksView` carries each language's latest check and its newest result, which are two checks while
+  a new one runs and after it fails.
 - `TermCheckAnswer` keeps a citation only when its ID was sent, the term is in that source, and the form
   is in that translation; a term only with two forms across two texts; and each word as the first cited
   text writes it. A term the glossary holds is set aside with its entry.

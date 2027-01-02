@@ -28,6 +28,7 @@ class AnthropicChangeClassifierTest {
 
     private static final String API_KEY = "sk-ant-test-key-that-must-not-leak";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Duration LIMIT = Duration.ofSeconds(5);
     /**
      * A refusal of a temperature, in the error shape Anthropic's errors page documents, as
      * one was reported under API version 2023-06-01. Nothing sends a temperature now, so it
@@ -182,7 +183,7 @@ class AnthropicChangeClassifierTest {
         try {
             assertThatThrownBy(() -> classifier.classify(request(null, null, "en")))
                     .isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> classifier.ask(question())).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> classifier.ask(question(), LIMIT)).isInstanceOf(IllegalStateException.class);
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
@@ -194,11 +195,28 @@ class AnthropicChangeClassifierTest {
     void asksAnythingElseInTheSameEnvelope() {
         stub.respond(200, AnthropicStub.message("{\"terms\":[]}", "end_turn"));
 
-        assertThat(classifier.ask(question())).isEqualTo(new AiAnswer("{\"terms\":[]}", new AiUsage(10L, 20L)));
+        assertThat(classifier.ask(question(), LIMIT)).isEqualTo(new AiAnswer("{\"terms\":[]}", new AiUsage(10L, 20L)));
         assertThat(OBJECT_MAPPER.readTree(stub.requests().getFirst().body())).isEqualTo(OBJECT_MAPPER.readTree("""
                 {"model":"claude-test","max_tokens":16000,"system":"Compare.",
                 "messages":[{"role":"user","content":"{\\"texts\\":[]}"}],
                 "output_config":{"format":{"type":"json_schema","schema":{"type":"object"}}}}"""));
+    }
+
+    // ADR-0049, amended 2027-01-02: a term check may take longer than a classification, which keeps its own limit.
+    @Test
+    void theCallerSaysHowLongAnythingElseMayTake() {
+        try (AnthropicChangeClassifier hurried = new AnthropicChangeClassifier(API_KEY, "claude-test", stub.baseUrl(),
+                Duration.ofMillis(300), OBJECT_MAPPER)) {
+            stub.respond(200, AnthropicStub.message("{\"terms\":[]}", "end_turn"), Duration.ofMillis(900));
+
+            assertThat(hurried.ask(question(), Duration.ofSeconds(20)).content()).isEqualTo("{\"terms\":[]}");
+            assertThatThrownBy(() -> hurried.ask(question(), Duration.ofMillis(300)))
+                    .isInstanceOfSatisfying(AiRequestException.class, exception ->
+                            assertThat(exception.reason()).isEqualTo(AiRequestException.Reason.TIMEOUT));
+            assertThatThrownBy(() -> hurried.classify(request(null, null, "en")))
+                    .isInstanceOf(AiClassificationException.class)
+                    .hasMessage("Anthropic did not respond within 300 ms.");
+        }
     }
 
     @Test
@@ -221,11 +239,11 @@ class AnthropicChangeClassifierTest {
         int counts = answer.indexOf("\"usage\":{") + "\"usage\":".length();
         stub.respond(200, answer.substring(0, counts) + usage + answer.substring(answer.indexOf('}', counts) + 1));
 
-        assertThat(classifier.ask(question())).isEqualTo(new AiAnswer("{\"terms\":[]}", AiUsage.UNKNOWN));
+        assertThat(classifier.ask(question(), LIMIT)).isEqualTo(new AiAnswer("{\"terms\":[]}", AiUsage.UNKNOWN));
     }
 
     private void assertAskFails(AiRequestException.Reason reason, Integer status, AiUsage usage) {
-        assertThatThrownBy(() -> classifier.ask(question()))
+        assertThatThrownBy(() -> classifier.ask(question(), LIMIT))
                 .isInstanceOfSatisfying(AiRequestException.class, exception -> {
                     assertThat(exception.reason()).isEqualTo(reason);
                     assertThat(exception.httpStatus()).isEqualTo(status);

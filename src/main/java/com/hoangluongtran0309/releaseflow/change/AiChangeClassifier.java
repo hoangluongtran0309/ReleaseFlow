@@ -20,9 +20,10 @@ interface AiChangeClassifier {
     /**
      * Sends any other request the same way and returns its complete answer unread (ADR-0049).
      *
+     * @param limit how long the request may take; it changes nothing that is sent
      * @throws AiRequestException if there is no complete answer
      */
-    AiAnswer ask(AiRequest request);
+    AiAnswer ask(AiRequest request, Duration limit);
 
     static void requireNoTransaction() {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {

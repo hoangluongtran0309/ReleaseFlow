@@ -1,6 +1,7 @@
 package com.hoangluongtran0309.releaseflow.release;
 
 import com.hoangluongtran0309.releaseflow.automation.AutomationIntegrationTestBase;
+import com.hoangluongtran0309.releaseflow.change.AiRequestException;
 import com.hoangluongtran0309.releaseflow.support.DeepLStub;
 import com.hoangluongtran0309.releaseflow.support.OpenAiStub;
 import com.hoangluongtran0309.releaseflow.support.SessionPrincipal;
@@ -124,10 +125,11 @@ class TermCheckIntegrationTest extends AutomationIntegrationTestBase {
                 .andExpect(jsonPath("$.languages[0].ready").value(true))
                 .andExpect(jsonPath("$.languages[0].textsByTemplateOnly").value(0))
                 .andExpect(jsonPath("$.languages[0].notesNotIncluded").isEmpty())
-                .andExpect(jsonPath("$.languages[0].latest").isEmpty());
+                .andExpect(jsonPath("$.languages[0].latest").isEmpty())
+                .andExpect(jsonPath("$.languages[0].result").isEmpty());
         page(scene, "en").andExpect(content().string(containsString("No check has been asked for in Vietnamese.")))
                 .andExpect(content().string(containsString("Check terms (about " + estimate + " tokens)")))
-                .andExpect(content().string(containsString("and the real count is usually higher")))
+                .andExpect(content().string(containsString("and the real count depends on the model")))
                 .andExpect(content().string(containsString("at most 16,000")));
         page(scene, "vi").andExpect(content().string(containsString("Chưa có lần kiểm tra nào cho tiếng Việt.")))
                 .andExpect(content().string(containsString("Kiểm tra thuật ngữ (khoảng " + estimate + " token)")));
@@ -455,6 +457,64 @@ class TermCheckIntegrationTest extends AutomationIntegrationTestBase {
     }
 
     @Test
+    void aCheckMayTakeFiveMinutesOrTheDeploymentsLongerLimit() {
+        assertThat(TermCheckWorker.limit(Duration.ofSeconds(60))).isEqualTo(Duration.ofMinutes(5));
+        assertThat(TermCheckWorker.limit(Duration.ofMinutes(8))).isEqualTo(Duration.ofMinutes(8));
+    }
+
+    // ADR-0049, amended 2027-01-02: answers differ, so people ask again, and must not lose the list by it.
+    @Test
+    void theNewestResultStaysUntilANewerCheckSucceeds() throws Exception {
+        Scene scene = translated();
+        int estimate = estimate(scene);
+        UUID first = succeeded(scene, """
+                [{"term":"Uploads","forms":[{"form":"Nạp lên","texts":["t1"]},{"form":"Tải lên","texts":["t2"]}]}]""");
+        page(scene, "en").andExpect(content().string(containsString(">Nạp lên<")))
+                .andExpect(content().string(containsString("The AI does not find every such term, and another check can find others.")))
+                .andExpect(content().string(containsString("A new check replaces this list when its answer arrives.")));
+        page(scene, "vi").andExpect(content().string(containsString("AI không tìm ra hết các thuật ngữ như vậy")))
+                .andExpect(content().string(containsString("Khi có câu trả lời, lần kiểm tra mới sẽ thay danh sách này.")));
+        mockMvc.perform(get(releasePage(scene)).session(member(scene.owner().organizationId(), "member@example.com")))
+                .andExpect(content().string(containsString(">Nạp lên<")))
+                .andExpect(content().string(not(containsString("A new check replaces this list"))));
+
+        // While another check is under way.
+        ask(scene, estimate).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.languages[0].latest.status").value("PENDING"))
+                .andExpect(jsonPath("$.languages[0].result.id").value(first.toString()))
+                .andExpect(jsonPath("$.languages[0].result.terms", hasSize(1)));
+        page(scene, "en").andExpect(content().string(containsString("Checking terms in Vietnamese.")))
+                .andExpect(content().string(containsString(">Nạp lên<")));
+
+        // And when it fails: the page says so beside the list, whose links still fill in the glossary's form.
+        OPENAI.respond(503, "{}");
+        worker.processOne();
+        view(scene.owner().session(), scene)
+                .andExpect(jsonPath("$.languages[0].latest.failureCode").value("HTTP_STATUS"))
+                .andExpect(jsonPath("$.languages[0].result.id").value(first.toString()));
+        page(scene, "en").andExpect(content().string(containsString("OpenAI returned HTTP 503.")))
+                .andExpect(content().string(containsString(">Nạp lên<")))
+                .andExpect(content().string(containsString("termCheck=" + first)))
+                .andExpect(content().string(containsString("A new check replaces this list when its answer arrives.")));
+
+        // A newer success replaces it, even one that found nothing.
+        OPENAI.respond(200, completion("{\"terms\":[]}", 10, 2));
+        ask(scene, estimate).andExpect(status().isAccepted());
+        worker.processOne();
+        view(scene.owner().session(), scene)
+                .andExpect(jsonPath("$.languages[0].latest.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.languages[0].result.terms").isEmpty())
+                .andExpect(result -> {
+                    String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+                    assertThat(JsonPath.<String>read(body, "$.languages[0].result.id"))
+                            .isEqualTo(JsonPath.<String>read(body, "$.languages[0].latest.id"));
+                });
+        page(scene, "en").andExpect(content().string(containsString("It may have missed some.")))
+                .andExpect(content().string(not(containsString(">Nạp lên<"))))
+                .andExpect(content().string(not(containsString("A new check replaces this list"))));
+    }
+
+    @Test
     void aFailureIsKeptWithItsTokensAndNeverAskedAgain() throws Exception {
         Scene scene = translated();
         int estimate = estimate(scene);
@@ -476,8 +536,12 @@ class TermCheckIntegrationTest extends AutomationIntegrationTestBase {
         OPENAI.respond(200, JSON.writeValueAsString(cut));
         failed(scene, estimate, "INCOMPLETE").andExpect(jsonPath("$.languages[0].latest.outputTokens").value(16_000));
 
+        // Slower than a classification may be, and still read: a check has a limit of its own.
         OPENAI.respond(200, completion("{\"terms\":[]}", 1, 1), Duration.ofSeconds(3));
-        failed(scene, estimate, "TIMEOUT").andExpect(jsonPath("$.languages[0].latest.inputTokens").isEmpty());
+        ask(scene, estimate).andExpect(status().isAccepted());
+        worker.processOne();
+        view(scene.owner().session(), scene).andExpect(jsonPath("$.languages[0].latest.status").value("SUCCEEDED"));
+        assertThat(TermCheckWorker.failure(AiRequestException.Reason.TIMEOUT)).isEqualTo(ReleaseTermCheck.Failure.TIMEOUT);
         assertThat(OPENAI.requests()).hasSize(4);
 
         // The translations changed between the ask and the claim: nothing is sent.
@@ -499,8 +563,12 @@ class TermCheckIntegrationTest extends AutomationIntegrationTestBase {
             while (OPENAI.requests().isEmpty()) {
                 Thread.sleep(20);
             }
+            // Two requests of five minutes each may be under way, when the temperature was refused.
+            jdbcTemplate.update("UPDATE release_term_checks SET claimed_at = claimed_at - interval '10 minutes'");
+            assertThat(worker.processOne()).isFalse();
+            view(scene.owner().session(), scene).andExpect(jsonPath("$.languages[0].latest.status").value("RUNNING"));
             // Another instance finds the claim too old while the answer is on its way.
-            jdbcTemplate.update("UPDATE release_term_checks SET claimed_at = claimed_at - interval '11 minutes'");
+            jdbcTemplate.update("UPDATE release_term_checks SET claimed_at = claimed_at - interval '2 minutes'");
             assertThat(worker.processOne()).isFalse();
             view(scene.owner().session(), scene).andExpect(jsonPath("$.languages[0].latest.failureCode").value("STALLED"));
             assertThat(working.get()).isTrue();

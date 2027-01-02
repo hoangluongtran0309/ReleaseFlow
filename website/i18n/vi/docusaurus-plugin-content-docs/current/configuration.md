@@ -110,7 +110,7 @@ dao động nhiều hơn giữa các lần chạy. Giá trị vẫn được ki�
 | Biến | Mặc định | Tác dụng |
 | --- | --- | --- |
 | `RELEASEFLOW_AI_PROVIDER` | (trống: không dùng AI) | `openai`, `anthropic` hoặc `deepseek` |
-| `RELEASEFLOW_AI_TIMEOUT` | `PT60S` | Thời gian tối đa cho mỗi request tới AI |
+| `RELEASEFLOW_AI_TIMEOUT` | `PT60S` | Thời gian tối đa cho mỗi request phân loại. Một lần [kiểm tra thuật ngữ](release-notes.md#terms-translated-more-than-one-way) được chạy tối đa năm phút, hoặc theo giá trị này nếu nó dài hơn |
 | `RELEASEFLOW_AI_TEMPERATURE` | `0` | Temperature của mọi request phân loại tới `openai` và `deepseek`: một số từ `0` đến `2`; `default` không gửi temperature, để model dùng giá trị của chính nó. Không đặt hoặc để trống nghĩa là `0`. Model từ chối temperature sẽ không được gửi temperature cho đến hết tiến trình. Với `anthropic`, giá trị phải là một số từ `0` đến `1` hoặc `default`, và không bao giờ được gửi |
 | `RELEASEFLOW_TERM_CHECK_MAX_INPUT_TOKENS` | `40000` | Lần [kiểm tra thuật ngữ](release-notes.md#terms-translated-more-than-one-way) lớn nhất mà quản trị viên được yêu cầu, tính bằng số token đầu vào ước lượng, là một số nguyên dương. Lần lớn hơn bị từ chối trước khi gửi bất cứ thứ gì |
 | `RELEASEFLOW_OPENAI_API_KEY`, `RELEASEFLOW_OPENAI_MODEL` | (trống) | Key và model của OpenAI |

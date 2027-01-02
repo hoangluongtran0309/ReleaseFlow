@@ -600,10 +600,11 @@ duyệt tham khảo: nó không thay đổi hay chặn gì
 
 **Yêu cầu kiểm tra.** Trên trang của một release đã duyệt hoặc đã publish, dưới mục **Thuật ngữ được
 dịch theo nhiều cách**, mỗi ngôn ngữ dịch cho biết khi hỏi sẽ gửi gì: bao nhiêu văn bản, tới nhà cung
-cấp nào và khoảng bao nhiêu token đầu vào. Ước lượng là độ dài của request chia cho bốn; số thật thường
-cao hơn. Câu trả lời và phần suy luận, nếu có, được tính thêm thành token đầu ra. Mỗi lần hỏi gửi một
+cấp nào và khoảng bao nhiêu token đầu vào. Ước lượng là độ dài của request chia cho bốn; số thật tùy
+theo model. Câu trả lời và phần suy luận, nếu có, được tính thêm thành token đầu ra. Mỗi lần hỏi gửi một
 request và không bao giờ tự gửi lại. Mỗi ngôn ngữ chỉ có một lần kiểm tra chạy tại một thời điểm, và
-trang tự tải lại khi có câu trả lời.
+trang tự tải lại khi có câu trả lời. Một lần kiểm tra được chạy tối đa năm phút, hoặc theo
+[`RELEASEFLOW_AI_TIMEOUT`](configuration.md#ai) nếu giá trị đó dài hơn.
 
 **Những gì được gửi.** Các văn bản mà note của release in ra ở ngôn ngữ đó, mỗi văn bản kèm bản dịch,
 và tên hai ngôn ngữ. Không có gì nêu tên tổ chức, dự án hay release, nhưng chính các văn bản là nội
@@ -622,9 +623,17 @@ viết hoặc sửa không phải bản dịch nên không được so sánh, v�
 **Đọc kết quả.** Mỗi thuật ngữ có các cách nó được dịch, và mỗi cách mở ra các văn bản có cách đó.
 ReleaseFlow chỉ giữ một thuật ngữ khi tìm thấy nó trong từng bản gốc được dẫn, tìm thấy từng cách dịch
 trong bản dịch được dẫn, và còn ít nhất hai cách trong ít nhất hai văn bản. ReleaseFlow không biết được
-một cách có thật sự là bản dịch của thuật ngữ đó hay không, và AI có thể bỏ sót, nên danh sách trống
-không chứng minh các bản dịch đã thống nhất. Thuật ngữ đã có trong [bảng thuật ngữ](#glossary) không
+một cách có thật sự là bản dịch của thuật ngữ đó hay không. Thuật ngữ đã có trong [bảng thuật ngữ](#glossary) không
 nằm trong danh sách mà được nêu bên dưới, cùng mục đã khiến nó được bỏ qua.
+
+**Một lần kiểm tra không tìm ra hết.** AI chỉ liệt kê một phần các thuật ngữ được dịch khác nhau, và lần
+kiểm tra khác trên cùng văn bản có thể liệt kê những thuật ngữ khác. gpt-6-luna đã được hỏi ba lần về mỗi
+release trong hai release của dbvault, dự án dùng để kiểm thử ReleaseFlow. Với v1.4.0, 5 trong 13 thuật ngữ
+được liệt kê có trong cả ba câu trả lời. Với v0.2.0, một release lớn hơn, con số đó là 3 trong 25, và hai
+trong ba câu trả lời bỏ sót "client", thuật ngữ được dịch theo ba cách ở đó. Vì vậy danh sách trống không
+chứng minh các bản dịch đã thống nhất, và kiểm tra thêm một lần có thể đáng chi phí. Trang giữ danh sách mới
+nhất trong lúc một lần kiểm tra khác đang chạy, và cả khi lần đó thất bại. Khi có câu trả lời, lần kiểm tra
+mới sẽ thay danh sách này.
 
 Để thống nhất một thuật ngữ, hãy cho nó một bản dịch cố định trong [bảng thuật ngữ](#glossary). Cạnh mỗi
 cách dịch, liên kết **Thêm vào bảng thuật ngữ** mở biểu mẫu của chính bảng thuật ngữ, đã điền thuật ngữ và

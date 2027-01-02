@@ -1054,7 +1054,9 @@ where it first appears; ADRs are linked from the slice they record.
 ### Terms translated more than one way (V50)
 
 - [ADR-0049](adr/0049-terms-translated-more-than-one-way.md#amendment-2027-01-01-the-term-check-before-its-code)
-  (#112, its second part), with Flyway `V50`:
+  (#112, its second part) and its
+  [amendment of 2027-01-02](adr/0049-terms-translated-more-than-one-way.md#amendment-2027-01-02-what-the-first-real-answers-showed),
+  with Flyway `V50`:
   - an administrator asking, on the page of an approved or published release or through the API, for one
     AI request that compares the texts its notes print in one language with their translations;
   - what it would send shown first: the texts, the provider, an estimate of the input tokens, and every
@@ -1065,8 +1067,12 @@ where it first appears; ADRs are linked from the slice they record.
   - each way a term was translated offered to the glossary: a link that names the check and two places in
     it, never words, and fills in the glossary's own form, which a person saves;
   - a failure kept with its reason and its reported tokens, and never asked again on its own;
+  - the newest result kept, on the page and in the API, until a newer check succeeds;
+  - five minutes for a check, or `RELEASEFLOW_AI_TIMEOUT` when that is longer;
   - nothing of it on a public changelog page, in its feed, or in an Action delivery.
-- Tested against stand-ins only. No model has answered the term check yet.
+- Tested against stand-ins, and answered by gpt-6-luna on 2027-01-02: three times each for the Vietnamese
+  notes of dbvault's v1.4.0 and v0.2.0. All six answers were complete and could be read. No other model has
+  answered it.
 
 ### An answer without a summary
 

@@ -6,6 +6,8 @@
   [the amendment](#amendment-2026-12-31-classification-has-the-same-output-limit)
 - Amended: 2027-01-01, before the term check is written: what it sends, compares, stores, and offers;
   see [the amendment](#amendment-2027-01-01-the-term-check-before-its-code)
+- Amended: 2027-01-02, once a model had answered it: how long a check may take, which result stays, and
+  what one check finds; see [the amendment](#amendment-2027-01-02-what-the-first-real-answers-showed)
 - Refers to: [ADR-0009](0009-automatic-ai-classification.md) (the configured AI),
   [ADR-0015](0015-multilingual-release-notes.md) (translation jobs and the cache),
   [ADR-0036](0036-translation-glossary.md) and its
@@ -574,3 +576,69 @@ Writing the check settled what the sections above left open.
   refuses such a pair.
 - **A link that finds nothing says nothing.** The page opens as it always does, whether the check, the
   position, or the offer isn't there, or the reader is a member.
+
+## Amendment, 2027-01-02: what the first real answers showed
+
+- Status: Accepted
+- Tracked by: [#112](https://github.com/hoangluongtran0309/ReleaseFlow/issues/112)
+
+gpt-6-luna answered the term check six times on 2027-01-02: three times for the Vietnamese notes of
+dbvault's v1.4.0, and three times for those of v0.2.0. The requests were the ones the code builds. All
+six answers were complete, and each request was sent once. Neither the prompt, the schema, nor anything
+else that is sent changes with this amendment.
+
+| Release | Estimated input | Real input | Output | Seconds | Terms listed |
+|---|---|---|---|---|---|
+| v1.4.0 | 4,254 | 4,036 | 6,807, 3,756, 4,090 | 40.4, 22.8, 26.2 | 9, 8, 9 |
+| v0.2.0 | 18,372 | 16,902 | 6,629, 4,824, 4,448 | 41.7, 30.6, 26.4 | 13, 11, 11 |
+
+Reasoning was 86 percent of the output. Of the 388 citations in the answers, the texts did not bear out
+31, and ReleaseFlow dropped those.
+
+### A check may take five minutes
+
+The 2027-01-01 amendment left the limit to these answers. The model wrote about 160 tokens a second. At
+half that speed, 60 seconds end an answer at about 4,800 tokens, so three of the six would have been lost
+after they were billed.
+
+- **A term check may take five minutes, or `RELEASEFLOW_AI_TIMEOUT` when that is longer.** At half the
+  measured speed, an answer that uses all 16,000 tokens takes about 200 seconds.
+- **Classification keeps `RELEASEFLOW_AI_TIMEOUT`.** There is no new setting.
+- **A claim counts as stopped after twice the limit and a minute,** since a request whose temperature is
+  refused is sent a second time (ADR-0039).
+
+### The newest result stays
+
+The answers differ, so people will ask again. The page showed only the latest check, so a list went away
+while another check ran, and for good when that one failed. **The page and the API now keep a language's
+newest result until a newer check succeeds.** The page shows the check under way, or the failure, above the
+list. The API has both: `latest`, and `result`, the newest check that succeeded. A newer success replaces
+the list even when it found nothing. The results of several checks are not joined.
+
+### The estimate can be too high
+
+The estimate was 5 and 9 percent above the real count. The page no longer says that the real count is
+usually higher, only that it depends on the model. How the estimate is made, and the cap on it, stay.
+
+### One check is a sample
+
+| | v1.4.0 | v0.2.0 |
+|---|---|---|
+| Different terms in the three lists | 13 | 25 |
+| In all three | 5 | 3 |
+| In two | 3 | 4 |
+| In one | 5 | 18 |
+
+"client" was in all three lists for v1.4.0, and in only one for v0.2.0, where it reads three ways. So the
+page says above its other limits that the AI doesn't find every such term and that another check can find
+others, and says beside the button that a new check replaces the list. The guide gives these numbers.
+
+### Two sentences corrected
+
+- **The real input isn't above the estimate on every provider.** The sections above say that the estimate
+  undercounts translated text, and [Corrected sizes](#corrected-sizes) that it counts less than the real
+  input. For gpt-6-luna it counts more. Other models have not been measured.
+- **Retention is listed in phrases, never alone.** The record expects the replay of v1.4.0 to list
+  retention with its forms. All three answers list "retention policy" with both, "chính sách lưu trữ" and
+  "chính sách lưu giữ", and none lists "retention" on its own. A phrase with the term and its forms is the
+  finding this check is for.

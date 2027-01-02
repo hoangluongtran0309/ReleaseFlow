@@ -294,7 +294,9 @@ và `translation` (`NONE`, `PENDING`, `FAILED` hoặc `READY`), gửi các đo�
 đã publish sẽ gửi gì, và bản thân nó không gửi gì. Nó trả về `aiProvider` và `aiModel` (`null` khi
 không có nhà cung cấp), `maxInputTokens`, `maxOutputTokens`, và `languages`, mỗi ngôn ngữ dịch một
 mục: `ready` (mọi note đã được dịch hay chưa), `textCount`, `estimatedTokens`, `textsByTemplateOnly`,
-`textsNotSent`, `notesNotIncluded`, và `latest`, lần kiểm tra gần nhất, hoặc `null`. Mỗi mục của
+`textsNotSent`, `notesNotIncluded`, `latest`, lần kiểm tra gần nhất, hoặc `null`, và `result`, lần kiểm tra
+thành công mới nhất, hoặc `null`. `result` chính là `latest` khi lần đó thành công, và vẫn là một lần trước
+đó khi một lần kiểm tra mới đang chạy hoặc thất bại. Mỗi mục của
 `textsNotSent` có `changeId`, `reference`, `title`, `field` và `reason`: `NOT_IN_A_NOTE`,
 `NOT_PRINTED`, `NOT_TRANSLATED` hoặc `OTHER_SOURCE_LANGUAGE`; tóm tắt của release không có thay đổi.
 `textsByTemplateOnly` đếm các văn bản được gửi vì template của một note in chúng dù không tìm thấy

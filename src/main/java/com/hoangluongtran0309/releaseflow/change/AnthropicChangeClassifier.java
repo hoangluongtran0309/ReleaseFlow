@@ -3,6 +3,7 @@ package com.hoangluongtran0309.releaseflow.change;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
+import com.anthropic.core.RequestOptions;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
@@ -78,7 +79,7 @@ final class AnthropicChangeClassifier implements AiChangeClassifier, AutoCloseab
                     AiClassificationPrompt.userMessage(request, objectMapper),
                     AiClassificationPrompt.SCHEMA_NAME,
                     AiClassificationPrompt.responseSchema(request, objectMapper)
-            ));
+            ), timeout);
             return parser.parse(answer.content(), request);
         } catch (AiRequestException exception) {
             throw failure(request, AiChangeClassifier.message(provider(), timeout, exception));
@@ -95,9 +96,9 @@ final class AnthropicChangeClassifier implements AiChangeClassifier, AutoCloseab
      * @throws AiRequestException if there is no complete answer
      */
     @Override
-    public AiAnswer ask(AiRequest request) {
+    public AiAnswer ask(AiRequest request, Duration limit) {
         AiChangeClassifier.requireNoTransaction();
-        Message response = send(request);
+        Message response = send(request, limit);
         AiUsage usage = usage(response);
 
         // Check why generation stopped before reading any content.
@@ -116,9 +117,9 @@ final class AnthropicChangeClassifier implements AiChangeClassifier, AutoCloseab
                 .orElseThrow(() -> AiRequestException.of(Reason.UNREADABLE, usage));
     }
 
-    private Message send(AiRequest request) {
+    private Message send(AiRequest request, Duration limit) {
         try {
-            return client.messages().create(params(request));
+            return client.messages().create(params(request), RequestOptions.builder().timeout(limit).build());
         } catch (AnthropicServiceException exception) {
             throw AiRequestException.httpStatus(exception.statusCode());
         } catch (AnthropicIoException exception) {
