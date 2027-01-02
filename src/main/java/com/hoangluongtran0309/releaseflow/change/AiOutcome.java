@@ -37,6 +37,11 @@ record AiOutcome(
         return new AiOutcome(classifier.provider(), classifier.model(), null, null, failure);
     }
 
+    /** The same outcome without its narratives, for a change whose words a person wrote. */
+    AiOutcome withoutNarratives() {
+        return succeeded() ? new AiOutcome(provider, model, classification.withoutNarratives(), language, null) : this;
+    }
+
     boolean succeeded() {
         return classification != null;
     }

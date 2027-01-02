@@ -43,6 +43,30 @@ class ChangeAiMergeTest {
                 .isEqualTo("ui.reviewTrigger.MIGRATION_KIND_MISMATCH.detailed");
     }
 
+    // #111: the AI had to quote what its narrative rests on; only a person can judge one without it.
+    @Test
+    void aNarrativeWithoutItsPassageAddsOneTriggerNamingItsAudiences() {
+        AudienceNarrative quoted = AudienceNarrative.of("Watch the queue.").withEvidence("exports queue");
+        AudienceNarrative unquoted = AudienceNarrative.of("Backups load faster.").withEvidence("");
+        ChangeClassification rules = rules(TestCategories.FIX, false, List.of());
+
+        ChangeAiMerge.ClassifiedChange merged = merge(rules, answer(new AiClassification(TestCategories.FIX, false, false, false,
+                SUMMARY, Map.of("support", unquoted, "operator", quoted, "end_user", unquoted), null, 90, List.of(), null)));
+        ChangeAiMerge.ClassifiedChange allQuoted = merge(rules, answer(new AiClassification(TestCategories.FIX, false, false,
+                false, SUMMARY, Map.of("operator", quoted, "end_user", AudienceNarrative.of("Recorded before.")), null, 90,
+                List.of(), null)));
+
+        assertThat(merged.classification().triggers())
+                .containsExactly(new ReviewTrigger(ReviewTriggerType.NARRATIVE_EVIDENCE_MISSING, "end_user, support"));
+        assertThat(merged.classification().needsReview()).isTrue();
+        assertThat(merged.classification().category()).isEqualTo(TestCategories.FIX);
+        assertThat(merged.classification().breaking()).isFalse();
+        assertThat(merged.classification().reasons())
+                .contains("AI named no passage of the change behind its narrative for end_user, support");
+        assertThat(allQuoted.classification().triggers()).isEmpty();
+        assertThat(allQuoted.classification().needsReview()).isFalse();
+    }
+
     @Test
     void aProposedCategoryKeepsTheChangeUnknownAndAddsATrigger() {
         CategorySuggestionDraft draft = new CategorySuggestionDraft("SECURITY", "Security", CategoryGroup.FIX, "None fits.");
@@ -183,7 +207,19 @@ class ChangeAiMergeTest {
         );
         assertThat(aiBreaking.classification().breaking()).isTrue();
         assertThat(aiBreaking.classification().needsReview()).isTrue();
-        assertThat(aiBreaking.classification().reasons()).contains("AI marked it breaking");
+        assertThat(aiBreaking.classification().reasons()).contains("AI marked it breaking, but named no migration step");
+
+        NeutralSummary withStep = new NeutralSummary("Drops the old API.", "", "", "Move to /v2.");
+        ChangeAiMerge.ClassifiedChange aiBreakingWithStep = merge(
+                rules(TestCategories.FEATURE, false, List.of()),
+                answer(new AiClassification(
+                        TestCategories.FEATURE, true, false, false, withStep, Map.of(), null, 90, List.of(), null))
+        );
+        assertThat(aiBreakingWithStep.classification().breaking()).isTrue();
+        assertThat(aiBreakingWithStep.classification().needsReview()).isTrue();
+        assertThat(aiBreakingWithStep.classification().reasons())
+                .contains("AI marked it breaking")
+                .doesNotContain("AI marked it breaking, but named no migration step");
 
         ChangeAiMerge.ClassifiedChange rulesBreaking = merge(
                 rules(TestCategories.FEATURE, true, List.of()),

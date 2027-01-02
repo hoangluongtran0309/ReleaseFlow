@@ -13,8 +13,12 @@
   [the amendment](#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking),
   2026-12-25, for a migration step printed whatever the relevance; see
   [the amendment](#amendment-2026-12-25-a-step-is-printed-whatever-the-relevance),
-  and 2026-12-25, for a change the AI could not summarize; see
-  [the amendment](#amendment-2026-12-25-a-change-the-ai-could-not-summarize)
+  2026-12-25, for a change the AI could not summarize; see
+  [the amendment](#amendment-2026-12-25-a-change-the-ai-could-not-summarize),
+  2026-12-31, for the passage a narrative rests on; see
+  [the amendment](#amendment-2026-12-31-the-passage-a-narrative-rests-on),
+  and 2026-12-31, for a change with too little evidence; see
+  [the amendment](#amendment-2026-12-31-a-change-with-too-little-evidence-stays-in-every-note)
 
 ## Context
 
@@ -458,8 +462,8 @@ and only a closing verdict with nothing else in it is left out.
   operator something "No migration is needed." does not.
 - **What changed is not filler.** "No product behavior has changed." describes the change and
   stays.
-- **Limitations are not filtered.** A limitation that restates the narrative stays; #113
-  keeps that part open.
+- **Limitations are not filtered.** A limitation that restates the narrative stays, as
+  [decided on 2027-01-02](#amendment-2026-12-31-the-passage-a-narrative-rests-on).
 - **Nothing is filtered on a breaking change or one with a migration step** (a migration kind
   other than `none`): there, a sentence about what readers need to do is never left to a
   pattern.
@@ -487,8 +491,9 @@ manual migration is needed." and "No immediate action is required from contribut
 it leaves out 102 distinct sentences from 294 bodies. No sentence was the body's only one,
 and the guard kept one. The Java rule leaves out exactly the same sentences as the scan. A
 model words its verdicts its own way, so the rule needs measuring again on another model
-before that model is relied on; the recording round with a newer model that follows 1.5.0
-does it.
+before that model is relied on. It was measured on gpt-6-luna on 2027-01-02, on three answers
+for each of dbvault's 101 changes: none of their 934 narratives ended in a sentence that only
+says nothing needs doing, so the rule had nothing to leave out.
 
 **Consequences.**
 
@@ -631,3 +636,170 @@ takes only its context score and reasons.
   of fewer than three words still waits for a person's summary before approval.
 - **The prompt and the response schema don't change.** `what_changed` stays a required field that
   may be an empty string.
+
+## Amendment, 2026-12-31: the passage a narrative rests on
+
+- Status: Accepted
+- Tracked by: [#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)
+
+**What was found.** In dbvault v1.4.0, a narrative said that recent backups load faster in the
+console, though the change only added a parameter to the API. Another said that a label makes it
+clear a job ran successfully, though a failed job shows the same label. Nothing pointed at either.
+
+**Decision.** The AI quotes, for each narrative, the passage of the change it rests on.
+
+- **The one passage, of at most 30 words, that best supports the headline**, copied character by
+  character from the change, its linked issues, or the Project's context, in the language of its source. The rule about the output
+  language says so too, so that it is never translated. It is empty when the relevance is `none`.
+  The response schema requires the field, `evidence`, for every audience, before the headline and
+  the body, so the AI quotes before it writes.
+- **ReleaseFlow looks for the passage in what was sent**: the title, labels, target branch, and
+  description of the change, the fields of its linked issues, and the Project's context, each on its
+  own and cut where the request cut it. A dependency update is searched without what it quotes from
+  upstream, which was not sent.
+- **A true quotation is found whatever its marks.** White space, letter case, Markdown marks, a
+  link's address, the shape of quotation marks, dashes, and ellipses, and punctuation at either end
+  make no difference. Any other difference does, and a passage starts and ends with whole words.
+- **A longer passage that is there still counts.** Only its first 30 words are kept. One of more than
+  4,000 characters, the most a description is sent with, is refused without being looked for.
+- **A narrative with words and no valid passage adds one trigger**, `NARRATIVE_EVIDENCE_MISSING`,
+  whose detail lists the audience codes, in the order of their codes. Like every trigger, it only
+  adds a need for review: the narrative, the category, and the flags stay as they were. A `none`,
+  or a narrative with no words left, needs no passage.
+- **The passage belongs to the AI's words.** It is stored beside the narrative, as `leftOut` is,
+  with no migration: absent when there is nothing to say, empty when the AI quoted nothing that is
+  there. **Edit summary** keeps it only beside a narrative whose relevance, headline, and body the
+  person left as they were. What a person writes never has one, and a request that sends one is
+  ignored.
+- **A narrative recorded before this has none.** Nothing is said about it, and it adds no trigger.
+  Neither do the narratives of an answer whose words aren't kept because a person wrote the summary.
+- **Reviewers see it, and nobody else.** The change page and the Review tab show it under the
+  narrative, and the changes API gives it as `audienceNarrativeDetails.<code>.evidence`. It never
+  reaches a note, a revision, DeepL, a later AI request, a public page, or an Action.
+
+**What the pilot found.** On 2027-01-01, gpt-6-luna answered the first wording of this prompt for
+twelve changes of dbvault, three times each. A person read all 36 answers.
+
+- No answer was cut off, refused, or without its evidence, and no fact was one its source doesn't
+  support. Luna says far less often than gpt-4.1 that nothing needs doing. So the design above stands.
+- **The relevance was not stable.** In 16 of 52 cases, one audience of one change, the three answers
+  disagree, and 3 of them jump between `full` and `none`. dbvault #27 changes only documentation, which
+  the operators' intent calls `none`. Two answers said `full`.
+- **A passage could be true and support little**: "Only `true` counts." under the headline "Remote HTTP
+  CLI settings need HTTPS or an explicit opt-out".
+- **10 of 120 headlines ended in a period.**
+- **Some narratives remarked on the change instead of describing it**: "No migration step is
+  specified.", "No action is described.", "Review the change before release."
+- **A name that the change writes in code was written in code in 50 of 93 places.** gpt-4.1 did so in
+  none.
+
+**Five changes to the prompt**, before the other changes are recorded:
+
+- **The relevance is decided in an order.** First `none`, when the audience's intent says that a change
+  like this is none, or the reader would neither notice nor need it. Then `full`, when the reader has to
+  act or needs detail the headline can't hold. `brief` is every other case.
+- **The passage is the one that best supports the headline**, as the decision above now says.
+- **A headline has no final period**, and still no link.
+- **A narrative never says that nothing needs to be done, that no step is given, or that somebody
+  should review the change**, unless the change's own text says so. No filter was added for these
+  sentences at first: what the new wording leaves was counted, as below.
+- **A name that the evidence writes in code stays in code** in the neutral summary, the headline, and the
+  body ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)). The prompt asks for it and
+  ReleaseFlow doesn't check it. DeepL's answer already gets its source's code spans back
+  ([ADR-0040](0040-translation-placeholders.md)).
+
+The pilot's answers belong to the first wording, so its twelve changes were asked again with the others.
+
+**What the round found.** gpt-6-luna then answered all 101 changes three times with the prompt as
+revised.
+
+- None of the 303 answers was cut off, late, or unusable.
+- Of 924 narratives, one has no evidence, and no headline ends in a period.
+- 711 of 735 technical names are in code.
+- In 116 of 417 cases, one audience of one change, the three answers don't agree on the relevance.
+- 12 narratives still remark that no step is given.
+- The security flag is set on ordinary features, and four answers call a new feature breaking because of
+  its own limits.
+  [ADR-0037's amendment](0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)
+  changes the prompt for both.
+
+**What the final round found.** On 2027-01-02, gpt-6-luna answered all 101 changes three times again,
+with the prompt as 1.6.0 sends it. The prompt stays as it is.
+
+- None of the 303 answers was cut off, late, or unusable.
+- Of 934 narratives, one has no evidence, and no headline ends in a period.
+- 791 of 817 technical names are in code. 24 of the other 26 are numbers, such as `400`.
+- In 115 of 417 cases the three answers don't agree on the relevance, and 116 in the round before. The
+  prompt didn't make the relevance more stable.
+- **More relevances are `full`:** 493 `full`, 441 `brief`, and 317 `none`, against 448, 476, and 327 in
+  the round before. gpt-4.1 had 570, 431, and 250. This is accepted.
+- 61 answers ask for a review, and 84 did before.
+- 11 narratives say that no step is given or needed. The filter below leaves out 8 of those.
+- What it did to both flags is in
+  [ADR-0037's amendment](0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change).
+
+**A remark that no step is given is left out** (2027-01-02,
+[#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
+
+- **It is a remark about the input**, like "Rollback steps are not provided.", and is treated as one: in
+  limitations, headlines, and bodies, in English and Vietnamese, and never in a person's words.
+- **Only the remark goes.** "Deleting old artifacts is logged, and no migration step is specified."
+  becomes "Deleting old artifacts is logged." A sentence is read clause by clause, split at a semicolon
+  or at a comma before "and" or "but".
+- **The whole clause has to be the remark.** "It makes no changes to backups." and "If no backups would
+  be deleted, the command says so in one line." stay. So does a sentence whose remaining words start
+  with what may be a name in lower case.
+- **A clause that only names the subject goes with it**: "This change describes console behavior; it does
+  not describe a deployment or configuration change."
+- **A migration step that only says so is no step.** "No migration step is specified." was read as a step
+  before, so a change whose kind was `none` became `recommended`. A step that says anything more keeps
+  all its words.
+- **The request doesn't change.** The filter reads the answer, so it can be measured on the 303 recorded
+  ones.
+
+**A limitation that a narrative repeats stays** (2027-01-02, #113). The end-user note prints no
+limitations, so its reader finds the limitation only in the narrative. In the other notes, someone who
+skims finds it on its own line. Leaving out either one would take it from one of these readers.
+
+**What it can't do.** The trigger can't catch a wrong conclusion beside a right quotation. Both
+narratives above could quote their change and pass. The passage under the narrative makes that
+visible to a reviewer, who still decides. No rule of ReleaseFlow judges whether a claim follows from
+its passage.
+
+**Consequences.**
+
+- Every classification request changes, for every provider, and so every recorded answer is recorded
+  again. That happens once, with the amendment below,
+  [ADR-0013's](0013-context-sufficiency-and-duplicates.md#amendment-2026-12-31-the-ai-is-told-what-to-answer-without-evidence),
+  and
+  [ADR-0049's](0049-terms-translated-more-than-one-way.md#amendment-2026-12-31-classification-has-the-same-output-limit).
+- An answer is longer by one passage per audience.
+- A model that rewords what it quotes sends more changes to review. How often is measured on the
+  recorded answers before a model is relied on.
+
+## Amendment, 2026-12-31: a change with too little evidence stays in every note
+
+- Status: Accepted
+- Tracked by: [#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)
+
+[ADR-0013's amendment of the same day](0013-context-sufficiency-and-duplicates.md#amendment-2026-12-31-the-ai-is-told-what-to-answer-without-evidence)
+has the AI restate the title of a change that says nothing more. Its answer is then kept whole,
+relevances included. gpt-6-luna answered `none` for every audience for such a change, which would
+leave it out of every note.
+
+**Decision.**
+
+- **`none` needs evidence.** The prompt asks for `none` when the evidence shows that an audience is
+  not concerned. When it is too thin to tell, it asks for `brief`, with a headline that restates the
+  change, and never `none`. The order the amendment above gives the three relevances doesn't change this.
+- **Too little evidence is not a breaking change.** When a change says nothing at all about what it
+  does, that alone leaves `breaking_change` false, and the change needs review. "If you are unsure
+  whether the change is breaking" stays the first of the breaking rules, for every other doubt.
+- **ReleaseFlow doesn't correct a relevance.** A `none` the AI still answers is kept, as before.
+
+**Consequences.**
+
+- **More changes may reach more notes.** A small maintenance change that was `none` may become
+  `brief`. The recording round counts each audience that goes from `none` to `brief` against the
+  recorded gpt-4.1 answers and lists those changes, before the new answers are adopted.
+- A title of fewer than three words still waits for a person's summary before approval.

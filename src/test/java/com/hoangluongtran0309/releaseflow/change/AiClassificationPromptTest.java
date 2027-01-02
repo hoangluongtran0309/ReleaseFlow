@@ -73,7 +73,7 @@ class AiClassificationPromptTest {
     }
 
     @Test
-    void asksEachAudienceOfTheRequestForARelevanceAHeadlineAndABody() {
+    void asksEachAudienceOfTheRequestForARelevanceItsEvidenceAHeadlineAndABody() {
         AiClassificationRequest request = request(SourceType.GITHUB, "");
         JsonNode narratives = AiClassificationPrompt.responseSchema(request, OBJECT_MAPPER)
                 .path("properties").path("narratives");
@@ -81,12 +81,40 @@ class AiClassificationPromptTest {
         assertThat(narratives.path("required")).isEqualTo(OBJECT_MAPPER.valueToTree(request.audienceCodes()));
         for (String code : request.audienceCodes()) {
             assertThat(narratives.path("properties").path(code).path("required").toString())
-                    .isEqualTo("[\"relevance\",\"headline\",\"body\"]");
+                    .isEqualTo("[\"relevance\",\"evidence\",\"headline\",\"body\"]");
         }
         assertThat(AiClassificationPrompt.system(request))
-                .contains("relevance (none when this reader would neither notice nor need the change")
-                .contains("one line of at most 20 words, without links")
-                .contains("return relevance none with an empty headline and body");
+                .contains("relevance (decide in this order: none when the audience's intent says that a change like this is none,"
+                        + " or when this reader would neither notice nor need the change; full when the reader has to act, or"
+                        + " needs detail that the headline cannot hold; brief in every other case)")
+                .contains("one line of at most 20 words, without links or a final period)")
+                .contains("return relevance none with an empty headline, body, and evidence");
+    }
+
+    // #111 and #245: a quotation nobody translated, and a thin change that no note leaves out.
+    @Test
+    void asksForAQuotationInItsOwnLanguageAndNeverForNothingWhenTheChangeIsThin() {
+        assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "")))
+                .contains("evidence (the one passage, of at most " + NarrativeEvidence.WORDS + " words, that best supports the"
+                        + " headline, copied character by character from the change, its linked issues, or project_context, in the"
+                        + " language of its source; an empty string when relevance is none)")
+                .contains("category values are identifiers; never translate them. A narrative's evidence is a quotation:"
+                        + " copy it as it is written, and never translate it into output_language.")
+                .contains("what_changed is never empty: when the change says nothing more than its title, restate the title")
+                .contains("Leave the field empty instead; what_changed restates the title.")
+                .contains("that alone does not make the change breaking: leave breaking_change false.")
+                .contains("return relevance brief with a headline that restates the change, never none.");
+    }
+
+    // What the pilot of 2027-01-01 found: a note that says no step is given, and names written as plain words.
+    @Test
+    void asksForNoRemarkThatNothingIsToBeDoneAndForNamesInCode() {
+        assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "")))
+                .contains("Never write that nothing needs to be done, that no step is given, or that somebody should review"
+                        + " the change, unless the change's own text says so.")
+                .endsWith("\n- A name that the evidence writes in code, between backticks, such as a file, path, command,"
+                        + " option, setting, field, or value, is written in code in every neutral_core value, headline, and"
+                        + " body too, exactly as it is there.\n");
     }
 
     // #245: what the parser needs to judge an answer without a summary is never sent.
@@ -117,11 +145,26 @@ class AiClassificationPromptTest {
                     + "\"context_sufficiency\",\"narratives\"]");
             assertThat(schema.path("properties").path("security_change").toString()).isEqualTo("{\"type\":\"boolean\"}");
             String system = AiClassificationPrompt.system(request);
-            assertThat(system).contains("- security_change: true when the change changes a security property, or"
-                    + " remediates or introduces a vulnerability, including authentication, authorization, secret or"
-                    + " credential protection, cryptography, request forgery, and transport protection. Use only the"
-                    + " change and project_context as evidence.\n");
-            assertThat(system.split("security_change", -1)).hasSize(2);
+            assertThat(system).contains("- security_change: true only when the change alters how something that existed"
+                    + " before it is protected, or remediates or introduces a vulnerability. Protection means"
+                    + " authentication, authorization, secret or credential protection, cryptography, request forgery"
+                    + " protection, and transport protection. Use only the change and project_context as evidence.\n");
+            // Its meaning, and the rule both flags share.
+            assertThat(system.split("security_change", -1)).hasSize(3);
+        }
+    }
+
+    // ADR-0037, amended 2027-01-02: a feature that only limits or protects itself is neither.
+    @Test
+    void judgesBothFlagsByWhatExistedBeforeTheChange() {
+        for (boolean dependencyUpdate : new boolean[] {false, true}) {
+            assertThat(AiClassificationPrompt.system(request(SourceType.GITHUB, "", dependencyUpdate)))
+                    .contains("- If you are unsure whether the change is breaking, set breaking_change and"
+                            + " needs_human_review to true.\n"
+                            + "- Judge breaking_change and security_change by what the change does to things that existed"
+                            + " before it. A new feature's own limits, such as what it refuses or what cannot be changed"
+                            + " later, do not make it breaking. The way it protects its own data, such as an encrypted"
+                            + " password or a signed request, does not make it a security change.\n");
         }
     }
 

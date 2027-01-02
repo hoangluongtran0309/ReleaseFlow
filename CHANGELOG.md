@@ -33,7 +33,7 @@ section into the version's entry, and the GitHub release is written from it.
   ([#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)).
 - The review guide says [what counts as breaking](docs/changes.md#what-counts-as-breaking): a
   supported setup that worked stops working after the upgrade until someone acts, even if
-  setting one documented option fixes it. Classification requests don't change
+  setting one documented option fixes it
   ([#246](https://github.com/hoangluongtran0309/ReleaseFlow/issues/246)).
 - The Change Inbox lists at most 100 changed files of a change, says how many there are, and links to
   a new page with every one. The API still returns the whole list
@@ -42,6 +42,35 @@ section into the version's entry, and the GitHub release is written from it.
   "Narratives (4 of 6)". The changed files, and now the change's description, stand beside the
   narratives, and on a wide screen they stay in view and scroll on their own
   ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+- The AI now quotes the passage of the change that each narrative rests on. The Change Inbox and the
+  Review tab show it under the narrative, and the API gives it as `evidence`. A narrative whose
+  passage isn't in what the AI was sent says so, and its change needs review: more changes may ask for
+  one ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+- For a change that says almost nothing, the AI is asked to restate the title instead of leaving the
+  summary empty, not to call it breaking for that alone, and to keep it as `brief` in a note when it
+  can't tell whether the audience is concerned. Small changes may appear in more notes
+  ([#245](https://github.com/hoangluongtran0309/ReleaseFlow/issues/245)).
+- The AI is asked to keep a name in code when the change writes it in code, such as `cli.properties`, in
+  the summary, the headline, and the narrative
+  ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)). It is also told in which order to
+  decide how much a change concerns an audience, to end no headline with a period, and not to write
+  that nothing needs doing or no step is given unless the change says so
+  ([#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)).
+- An AI narrative or limitation no longer remarks that no step is given, as in "No migration step is
+  specified." When the remark stands beside a fact, the fact stays. A migration step that says only
+  that is no step, and no longer printed as a recommended one. This needs no new AI request
+  ([#113](https://github.com/hoangluongtran0309/ReleaseFlow/issues/113)).
+- The AI is asked to judge the breaking and security flags by what the change does to things that existed
+  before it. A new feature isn't breaking because of its own limits, or a security change because it
+  encrypts a password it stores itself. Labels and CVE identifiers still set the security flag, and
+  a flag still needs review
+  ([ADR-0037](docs/adr/0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)).
+- When the AI marks a change breaking but names no migration step, the reason says so. Such a flag is
+  often wrong, so check it against
+  [what counts as breaking](docs/changes.md#what-counts-as-breaking). The change still needs review.
+- Classification requests to OpenAI and DeepSeek limit the answer to 16,000 tokens, as those to
+  Anthropic already did. An answer cut off there is a failed classification, as before
+  ([#241](https://github.com/hoangluongtran0309/ReleaseFlow/issues/241)).
 
 ### Fixed
 

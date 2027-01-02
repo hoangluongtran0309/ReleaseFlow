@@ -925,6 +925,7 @@ network I/O itself.
 | Sensitive word | The source has no files at all, and the title or description contains `breaking change`, `migration`, `security`, `auth`, `credential`, `password`, or `encryption` | One `SENSITIVE_KEYWORD` review trigger per match |
 | Linked issues | Commits could not be read, or Jira would not show a mentioned issue | `LINKED_CONTEXT_UNAVAILABLE` review trigger |
 | Migration kind | The AI's migration kind did not match its step, and the parser corrected it | `MIGRATION_KIND_MISMATCH` review trigger, added by `ChangeAiMerge` |
+| Narrative evidence | A narrative named no passage that is in what the AI was sent | One `NARRATIVE_EVIDENCE_MISSING` review trigger with the audience codes, added by `ChangeAiMerge` |
 
 A source that cannot report files at all is not a source whose files failed to
 arrive. `ChangedFileStatus.NOT_SUPPORTED` says so, and the keyword scan stands in
@@ -997,8 +998,8 @@ the user JSON) and `AiClassificationParser`, which rejects an incomplete or
 mistyped answer as a whole. The request names the Organization's audiences
 (code and communication intent, from `AudienceService.briefs`), and the
 response schema is built for each request with one required narrative object
-per audience code (`relevance` of `none`, `brief`, or `full`, a `headline`, and a
-`body`; ADR-0035), which OpenAI strict mode and Anthropic Structured Outputs
+per audience code (`relevance` of `none`, `brief`, or `full`, the `evidence` it rests on, a
+`headline`, and a `body`; ADR-0035), which OpenAI strict mode and Anthropic Structured Outputs
 enforce. The parser reads only the requested codes; a missing or mistyped
 narrative is left out without failing the answer, an unknown relevance reads as
 `full`, a headline over 20 words or several lines is dropped, `Limitations`
@@ -1011,7 +1012,16 @@ this stage" or the change is breaking or has a migration kind other than `none`;
 stored beside the narrative as `leftOut` (in the same JSONB, omitted when null), shown on the
 change page and in the API, and never read by `ReleaseNoteWriter`, DeepL, or the AI. `Change`
 applies it when the AI classifies a change and when it adds missing narratives (ADR-0035, amended
-2026-12-23). Every provider refuses to run inside a transaction
+2026-12-23). `NarrativeEvidence` looks for each narrative's passage in the texts of the
+`AiClassificationRequest`, one by one and as the request cut them, ignoring white space, letter case,
+Markdown marks, and the shape of quotation marks, dashes, and ellipses, and stores it beside the
+narrative as `evidence`: empty when it is not there, absent for `none`, for a person's words, and for
+narratives recorded before it (ADR-0035, amended 2026-12-31). `ChangeSummaryService` keeps it only
+beside a narrative the edit left as it was. `Change.addMissingNarratives` stores it and adds no
+trigger, and like `leftOut` it is never read by `ReleaseNoteWriter`, DeepL, or the AI.
+Each request limits its answer to `AiClassificationPrompt.MAX_OUTPUT_TOKENS`, 16,000, as
+`max_completion_tokens` for OpenAI and `max_tokens` for the other two (ADR-0049, amended
+2026-12-31). Every provider refuses to run inside a transaction
 and turns timeouts, HTTP errors, refusals, truncation, and invalid JSON into a
 fixed message that never contains a key or a response body. See
 [ADR-0009](adr/0009-automatic-ai-classification.md), which supersedes
@@ -1025,18 +1035,23 @@ it through `ProjectService.context` before the call, outside any transaction.
 The instructions forbid, in every field, consequences, product locations, and
 tracker-issue files the evidence does not state, a dependency's quoted
 changelog presented as this project's change, and remarks about missing
-evidence. `neutral_core` gains `migration_kind` and `limitations`. The parser
+evidence, that nothing needs doing, or that no step is given. They ask for a name the evidence
+writes in code to stay in code (amended 2026-12-31). `neutral_core` gains `migration_kind` and `limitations`. The parser
 never rejects an answer over the kind: `none` with a step becomes `recommended`,
 any other kind (or none at all) without a step becomes `none`, a step with an
 unknown kind becomes `recommended` and one with no kind `unspecified`, and the answer records what the AI returned
 so `ChangeAiMerge` adds a `MIGRATION_KIND_MISMATCH` trigger. Before the kind is read,
 `MigrationSteps.stated` empties a step that only says nothing needs doing ("No
 immediate action is required", "No migration required") unless the verdict is
-qualified or another clause still asks something, so its kind becomes `none`. A missing
+qualified or another clause still asks something, so its kind becomes `none`. A step that only
+says no step is given, by the clauses `Limitations` knows, is emptied too. A missing
 `limitations` reads as empty, and `Limitations.stated` drops every sentence of it that
 talks about the input ("not provided", "not specified", "no information", and their kin
 in English and Vietnamese) or only states the change's scope ("does not affect", "has
-no impact on", "only affects") rather than what the change does not do yet. Both read
+no impact on", "only affects") rather than what the change does not do yet. In limitations,
+headlines, and bodies, `Limitations` also leaves out a remark that no step is given ("no migration
+step is specified", #113). It goes by clause, split at a semicolon or at a comma before "and" or
+"but", and only when the whole clause is the remark, so a fact beside it stays. Both read
 only the answer, so the request, and replays recorded from it, are unchanged. `NeutralSummary` stores both;
 a summary stored before them reads its step as `UNSPECIFIED` (`MigrationKind`),
 which no template or label treats as required.
@@ -1242,8 +1257,8 @@ write's answer leaves `reviews` out.
 The Review tab shows each change's narratives beside its evidence (#111, part a) from the
 `ChangeView` the page already holds: `ReleaseView.narrativeRows` gives one
 `ReleaseNarrativeRow` per active audience, with the relevance and inclusion that
-`ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query and
-no API field, and every value is escaped text. `DescriptionExcerpt` cuts the description at 4,000
+`ReleaseNoteDigest.relevance` and `concerns`, the note's own rule, give it. It adds no query, and every value is escaped text. Under each narrative it shows the passage the AI
+quoted, or that it quoted none that is there (part b). `DescriptionExcerpt` cuts the description at 4,000
 characters. From 1024 px the evidence is a sticky region no taller than the space below the page
 header, which scrolls on its own and has a tab stop and a name.
 
@@ -1687,10 +1702,14 @@ ADR-0037 adds a security flag beside breaking and a footer per audience; see
   description, or a label, and records the match as a reason. Security forces review like
   breaking.
 - **AI.** The response schema requires one boolean, `security_change`, and the
-  instructions say what it means; nothing else in the request changed. The parser rejects
+  instructions say what it means: the change alters how something that existed before it is
+  protected, or remediates or introduces a vulnerability. One rule judges this flag and
+  `breaking_change` by what existed before the change, so a new feature's own limits and its
+  own protection set neither (amended 2027-01-02). The parser rejects
   an answer without a boolean there, like `breaking_change`. `ChangeAiMerge` stores the
   rule result OR the AI's, so the AI can add the flag but never clear what a rule found,
-  and a security change stays in review. A person's review is never asked of the AI again
+  and a security change stays in review. A breaking flag only the AI set says in its reason when the
+  answer names no migration step. A person's review is never asked of the AI again
   (`isAiEligible`), so the AI never clears what a person set either.
 - **Database.** Flyway `V34` adds `changes.security` (false for every change recorded
   before) and redefines `changes_review_required` so a security change leaves review only

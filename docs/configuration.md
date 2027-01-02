@@ -91,6 +91,11 @@ the log
 `RELEASEFLOW_AI_TEMPERATURE=default` leaves the temperature out from the first request, so
 the refusal never happens.
 
+Every request, to any provider, limits its answer to 16,000 tokens, reasoning included as the
+provider counts it. An answer cut off there is a failed classification, which a person can send
+again. The limit is not a setting
+([ADR-0049's amendment](adr/0049-terms-translated-more-than-one-way.md#amendment-2026-12-31-classification-has-the-same-output-limit)).
+
 If OpenAI is retiring your model, see
 [Moving to another OpenAI model](operations.md#moving-to-another-openai-model).
 

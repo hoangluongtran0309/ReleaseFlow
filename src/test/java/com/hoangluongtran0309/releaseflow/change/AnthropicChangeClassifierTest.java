@@ -73,7 +73,7 @@ class AnthropicChangeClassifierTest {
 
         JsonNode body = OBJECT_MAPPER.readTree(recorded.body());
         assertThat(body.path("model").stringValue()).isEqualTo("claude-test");
-        assertThat(body.path("max_tokens").longValue()).isEqualTo(AnthropicChangeClassifier.MAX_TOKENS);
+        assertThat(body.path("max_tokens").intValue()).isEqualTo(16_000);
         assertThat(body.has("temperature")).isFalse();
         assertThat(body.has("top_p")).isFalse();
         assertThat(body.has("top_k")).isFalse();

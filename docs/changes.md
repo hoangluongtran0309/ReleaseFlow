@@ -69,6 +69,7 @@ a review trigger:
 | Possible duplicate of an earlier change | The change looks like an earlier one (see [Review signals](#review-signals)) |
 | AI proposed a new category | No category of the catalog fits (see [Categories](#categories)) |
 | Migration kind corrected | The AI's migration kind did not match its migration step, so ReleaseFlow corrected it (see [AI classification](#ai-classification-and-summaries)) |
+| The AI quoted no passage of the change for its narrative | A narrative's quotation is missing, or isn't in what the AI was sent; the audience codes follow (see [What a narrative rests on](#what-a-narrative-rests-on)) |
 
 ![An Unknown change: its labels bug and enhancement conflict and it touches sensitive files, so it waits for a person to choose a category](assets/changes/c-6-unknown.webp)
 
@@ -181,9 +182,9 @@ issues it mentions as untrusted evidence, the code and communication intent of e
 [audience](release-notes.md#audiences), and the [Project context](#project-context).
 It does not send the author, and OpenAI requests set `store: false`. The answer is
 one category code from the catalog (or a proposal for a new category when none
-fits), a breaking flag, a security flag (whether the change alters a security property,
-or fixes or introduces a vulnerability), whether a person should review it, a **neutral
-summary**,
+fits), a breaking flag, a security flag (whether the change alters how something that
+existed before it is protected, or fixes or introduces a vulnerability), whether a person
+should review it, a **neutral summary**,
 and a **narrative** for each audience, all written in the output language. The
 neutral summary is what changed (one sentence), why, technical detail, a migration
 step with its kind, and limitations: what the change deliberately does not do yet.
@@ -191,7 +192,13 @@ Each audience's narrative has a relevance (`none`, `brief`, or `full`), a one-li
 headline, and a body; a release note leaves out a change that is `none` for its audience
 unless the change is breaking (see
 [What each audience reads](release-notes.md#what-each-audience-reads)). A missing or
-empty narrative is simply left out.
+empty narrative is simply left out. When the change says too little to tell whether an audience is
+concerned, the AI is asked for `brief`, never `none`, so the change isn't lost from its note.
+
+The AI is told to judge both flags by what the change does to things that existed before it.
+A new feature isn't breaking because of its own limits, such as an engine that can't be
+changed later, and it isn't a security change because of the way it protects its own data,
+such as a password it stores encrypted. You can still set or clear either flag in review.
 
 A **dependency update**, a change whose author is `dependabot[bot]` or `renovate[bot]`
 or whose head branch starts with `dependabot/` or `renovate/`, reaches the AI without what
@@ -207,7 +214,13 @@ consequence the change does not describe (a crash, an outage, a blocked startup)
 no place in the product the change or the Project context does not name, nothing
 from a dependency's quoted changelog presented as this project's own change, no
 files or code for a tracker issue whose text names none, and no remarks about what
-the evidence lacks, where an empty field belongs.
+the evidence lacks, where an empty field belongs. It is also told not to say that nothing
+needs to be done, that no step is given, or that somebody should review the change, unless
+the change says so, and to keep a name in code, such as `cli.properties`, when the evidence
+writes it in code. ReleaseFlow leaves out a remark that no step is given, such as "No migration
+step is specified.", from a narrative and from the limitations. When it stands beside a fact, as in
+"Deleting old artifacts is logged, and no migration step is specified.", the fact stays. It doesn't
+check the rest, apart from a narrative's [closing sentence](release-notes.md#what-each-audience-reads).
 
 A migration step has a kind:
 
@@ -224,8 +237,8 @@ answer is asked for only once: `none` with a step becomes `recommended`, and any
 other kind without a step becomes `none`, and a step whose kind is missing is
 `UNSPECIFIED`. The change then gets a **Migration kind corrected** review trigger, so a
 person checks the step. A step the AI writes that only says nothing needs doing, such as
-"No immediate action is required" or "No migration required", is dropped first, so the
-kind is `NONE`; one that still asks something ("No action is required unless you enable
+"No immediate action is required" or "No migration required", or only that no step is given, such
+as "No migration step is specified", is dropped first, so the kind is `NONE`; one that still asks something ("No action is required unless you enable
 verification", "Rename the setting; no further action is required") is kept.
 
 Limitations are only what the change's own text says it deliberately does not do yet.
@@ -244,10 +257,33 @@ The Change Inbox shows the summary and narratives under each change, each narrat
 with its relevance and headline, and the changes API returns them as `neutralSummary`,
 `audienceNarratives` (each audience's narrative text, keyed by audience code), and
 `audienceNarrativeDetails` (an object per audience code with `relevance`, `headline`, and
-`body`), with `contentLanguage` and `aiProvider`. A summary written by a person on a
+`body`, and `leftOut` and `evidence` when there is something to say), with `contentLanguage` and `aiProvider`. A summary written by a person on a
 release page is never replaced by a later AI answer.
 
 ![A change's neutral summary with its limitations and a migration step labelled by its kind, followed by each audience's relevance, headline, and narrative](assets/changes/c-5-summary.webp)
+
+### What a narrative rests on
+
+For each narrative, the AI quotes the one passage that best supports its headline: at most 30 words,
+copied from the change, its linked issues, or the Project context, in their own language. ReleaseFlow looks for the passage
+in what it sent. White space, letter case, Markdown marks, and the shape of quotation marks, dashes,
+and ellipses make no difference.
+
+The Change Inbox and the [Review tab](release-notes.md#releases) show it under the narrative:
+
+- **Quoted by the AI:** and the passage, when it is there;
+- a line saying that the AI quoted no passage that is in what it was sent, when it isn't. The change
+  then needs review.
+
+A passage shows where the AI looked, not that the narrative is right: a wrong conclusion can stand
+beside a right quotation. Read both.
+
+The passage belongs to the AI's words. **Edit summary** removes it from a narrative you change, and
+keeps it beside one you leave alone. Narratives recorded before 1.6.0 have none, and nothing is said
+about them. Narratives [asked for later](release-notes.md#retiring-an-audience) show the same
+lines but never send a change back to review. The passage is for reviewers only: it is never in a
+note, a translation, or anything an Action sends. The changes API gives it as `evidence`, empty when
+the AI quoted nothing that is there. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on).
 
 ### Project context
 
@@ -290,8 +326,9 @@ session and a CSRF token. The failure trigger stays, so a person still reviews t
 An Unknown change that was classified while no provider was configured, and that nobody
 has reviewed, can be sent the same way once one is.
 
-Sometimes the AI answers that it can't tell what changed, as for a pull request titled only "fix"
-with no description. When the change's [context](#review-signals) is insufficient, that is an
+A pull request titled only "fix", with no description, says nothing about what it does. The AI is
+asked to restate the title, to ask for review, and not to call it breaking for that alone. Some models
+still answer that they can't tell what changed. When the change's [context](#review-signals) is insufficient, that is an
 answer, not a failure: `aiStatus` is `SUCCEEDED` with no `neutralSummary`. ReleaseFlow keeps its
 context score and reasons and takes nothing else from it, neither a category nor a flag, so what
 the rules set stays and a person reviews the change. The reason `NO_AI_SUMMARY` marks it. The AI
@@ -367,8 +404,9 @@ compatible. Its migration step is `CONDITIONAL`, because only those people need 
 A breaking change is listed under breaking changes, is in every audience's note, and always
 needs review. The rules recognize one only by its `!`, label, or footer, so check this yourself
 when you review, above all without AI. The AI marks a dependency update breaking only when the
-update's own words say so, so check those too. You can clear the flag when the definition
-doesn't fit. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
+update's own words say so, so check those too. When the reason is "AI marked it breaking, but named
+no migration step", look for what would stop working: a flag without a step is often wrong, though
+the step may only be missing. You can clear the flag when the definition doesn't fit. See [ADR-0035's amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
 
 ## Excluding a change from releases
 

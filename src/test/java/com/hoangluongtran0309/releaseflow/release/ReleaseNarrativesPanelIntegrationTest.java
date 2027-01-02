@@ -144,6 +144,38 @@ class ReleaseNarrativesPanelIntegrationTest extends PostgreSqlIntegrationTest {
                 .contains("Đã bỏ khỏi note:");
     }
 
+    // Part (b): the passage each narrative rests on, or that the AI named none that is there.
+    @Test
+    void thePassageStandsUnderItsNarrativeAsPlainText() throws Exception {
+        Owner owner = registerAndLogin();
+        UUID projectId = createProject(owner);
+        UUID change = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 74,
+                "feat: add a limit to the backups endpoint", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, change, "The backups endpoint takes ?limit=N.", """
+                {"operator":{"relevance":"FULL","headline":"","body":"Set ?limit=N.","evidence":"adds <b>`?limit=N`</b>"},
+                 "end_user":{"relevance":"FULL","headline":"","body":"Backups load faster in the console.","evidence":""},
+                 "contributor":{"relevance":"FULL","headline":"","body":"The endpoint takes ?limit=N."}}""");
+        UUID before = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 75,
+                "feat: add table export", "FEATURE", false, false, null);
+        TestChanges.summarize(jdbcTemplate, before, "Tables export as CSV.", "{\"operator\":\"Watch the export queue.\"}");
+        UUID releaseId = inReview(owner, projectId);
+
+        String page = page(owner, projectId, releaseId, "en");
+        String panel = panel(page, change);
+        assertThat(panel).contains("A passage the AI quoted shows where it looked, not that the narrative is right.");
+        assertThat(row(panel, change, "operator")).contains("Quoted by the AI:")
+                .contains("<q lang=\"\">adds &lt;b&gt;`?limit=N`&lt;/b&gt;</q>").doesNotContain("narrative-evidence-missing");
+        assertThat(row(panel, change, "end_user"))
+                .contains("The AI quoted no passage that is in what it was sent. Check this narrative against the change.")
+                .doesNotContain("Quoted by the AI:");
+        assertThat(row(panel, change, "contributor")).doesNotContain("narrative-evidence");
+        assertThat(panel(page, before)).doesNotContain("narrative-evidence").doesNotContain("A passage the AI quoted");
+
+        assertThat(panel(page(owner, projectId, releaseId, "vi"), change)).contains("AI trích dẫn:")
+                .contains("AI không trích được đoạn nào có trong dữ liệu đã nhận. Hãy đối chiếu narrative này với thay đổi.")
+                .contains("Đoạn AI trích cho thấy AI đã dựa vào đâu, không có nghĩa là narrative đúng.");
+    }
+
     @Test
     void evidenceAndNarrativesAreShownAsPlainText() throws Exception {
         Owner owner = registerAndLogin();

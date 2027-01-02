@@ -31,7 +31,6 @@ import java.util.Optional;
  */
 final class AnthropicChangeClassifier implements AiChangeClassifier, AutoCloseable {
 
-    static final long MAX_TOKENS = 16000L;
     static final String INVALID = "Anthropic returned an invalid classification.";
 
     private static final Logger log = LoggerFactory.getLogger(AnthropicChangeClassifier.class);
@@ -113,7 +112,7 @@ final class AnthropicChangeClassifier implements AiChangeClassifier, AutoCloseab
     private MessageCreateParams params(AiClassificationRequest request) {
         return MessageCreateParams.builder()
                 .model(model)
-                .maxTokens(MAX_TOKENS)
+                .maxTokens(AiClassificationPrompt.MAX_OUTPUT_TOKENS)
                 .system(AiClassificationPrompt.system(request))
                 .addUserMessage(AiClassificationPrompt.userMessage(request, objectMapper))
                 .outputConfig(OutputConfig.builder()

@@ -38,6 +38,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -216,7 +218,7 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(found.getClassificationReasons()).contains("CVE identifier \"CVE-2026-1234\"");
         assertThat(OPENAI.requests()).hasSize(2).allSatisfy(request -> assertThat(request.body())
                 .contains("\"security_change\":{\"type\":\"boolean\"}")
-                .contains("- security_change: true when the change changes a security property"));
+                .contains("- security_change: true only when the change alters how something that existed before it is protected"));
     }
 
     @Test
@@ -352,8 +354,8 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
 
         Change change = onlyChange();
         assertThat(change.getAudienceNarratives()).containsOnly(
-                Map.entry("leadership", AudienceNarrative.of("Customers asked for exports most.")),
-                Map.entry("operator", AudienceNarrative.of("Watch the export queue."))
+                Map.entry("leadership", AudienceNarrative.of("Customers asked for exports most.").withEvidence("feat: add CSV export")),
+                Map.entry("operator", AudienceNarrative.of("Watch the export queue.").withEvidence("feat: add CSV export"))
         );
         mockMvc.perform(get("/changes").param("project", repository.projectId().toString()).session(repository.session()))
                 .andExpect(content().string(containsString("For Leadership")))
@@ -385,13 +387,17 @@ class ChangeAiProcessingIntegrationTest extends PostgreSqlIntegrationTest {
                         .content("{\"whatChanged\":\"Written by a person.\",\"narratives\":{\"operator\":\"By hand.\"}}"))
                 .andExpect(status().isOk());
 
-        OPENAI.respondWithNarratives("feature", "Written by the AI.", Map.of("operator", "By the AI."));
+        // Its narrative quotes nothing, but it isn't kept, so it adds no trigger either (#111).
+        OPENAI.respond(200, OpenAiStub.completionWithContent(OpenAiStub.classification("feature", false, false,
+                "Written by the AI.", Map.of("operator", "By the AI.")).replace(OpenAiStub.TITLE, "Not in the change.")));
         retry(repository, changeId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aiStatus").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.neutralSummary.whatChanged").value("Written by a person."))
                 .andExpect(jsonPath("$.audienceNarratives.operator").value("By hand."))
                 .andExpect(jsonPath("$.audienceNarrativeDetails.operator.body").value("By hand."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.evidence").doesNotExist())
+                .andExpect(jsonPath("$.reviewTriggers[*].type", not(hasItem("NARRATIVE_EVIDENCE_MISSING"))))
                 .andExpect(jsonPath("$.summaryEditorName").value("Owner"));
     }
 

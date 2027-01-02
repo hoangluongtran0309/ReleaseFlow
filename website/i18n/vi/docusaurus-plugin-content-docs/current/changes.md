@@ -68,6 +68,7 @@ Thay đổi phá vỡ tương thích, thay đổi bảo mật và thay đổi Un
 | Có thể trùng với một thay đổi trước đó | Thay đổi trông giống một thay đổi trước đó (xem [Tín hiệu review](#review-signals)) |
 | AI đề xuất một category mới | Không có category nào trong danh mục phù hợp (xem [Category](#categories)) |
 | Đã chỉnh loại bước chuyển đổi | Loại bước chuyển đổi AI trả về không khớp với bước đó, nên ReleaseFlow đã chỉnh lại (xem [Phân loại bằng AI](#ai-classification-and-summaries)) |
+| AI không trích được đoạn nào của thay đổi cho narrative | Narrative thiếu đoạn trích, hoặc đoạn trích không có trong dữ liệu đã gửi cho AI; theo sau là các mã audience (xem [Narrative dựa vào đâu](#what-a-narrative-rests-on)) |
 
 ![Một thay đổi Unknown: hai label bug và enhancement mâu thuẫn và nó chạm vào file nhạy cảm, nên nó chờ một người chọn category](assets/changes/c-6-unknown.webp)
 
@@ -175,14 +176,21 @@ các issue Jira mà thay đổi nhắc tới dưới dạng bằng chứng khôn
 của từng [audience](release-notes.md#audiences), và [ngữ cảnh Project](#project-context). Nó
 không gửi tác giả, và request tới OpenAI đặt `store: false`. Câu trả lời gồm một mã category trong
 danh mục (hoặc đề xuất một category mới khi không có cái nào phù hợp), một cờ phá vỡ tương thích,
-một cờ bảo mật (thay đổi có làm khác một thuộc tính bảo mật, hay sửa hoặc gây ra một lỗ hổng
-không), việc có nên để người review hay không, một **bản tóm tắt trung lập**, và một **narrative** cho
+một cờ bảo mật (thay đổi có làm khác cách bảo vệ một thứ đã có trước nó, hay sửa hoặc gây ra một lỗ
+hổng không), việc có nên để người review hay không, một **bản tóm tắt trung lập**, và một **narrative** cho
 từng audience, tất cả viết bằng ngôn ngữ đầu ra. Bản tóm tắt trung lập gồm: thay đổi gì (một
 câu), vì sao, chi tiết kỹ thuật, bước chuyển đổi kèm loại của nó, và giới hạn: những gì thay đổi
 cố ý chưa làm. Narrative của mỗi audience có mức liên quan (`none`, `brief` hoặc `full`), một dòng
 tiêu đề và phần nội dung; release note bỏ qua thay đổi có mức `none` với audience của nó, trừ khi
 thay đổi đó phá vỡ tương thích (xem [Mỗi audience đọc gì](release-notes.md#what-each-audience-reads)).
-Narrative nào thiếu hoặc rỗng thì đơn giản là bỏ qua.
+Narrative nào thiếu hoặc rỗng thì đơn giản là bỏ qua. Khi thay đổi nói quá ít để biết nó có liên quan
+tới một audience hay không, AI được yêu cầu trả lời `brief`, không bao giờ `none`, để thay đổi không
+biến mất khỏi note của audience đó.
+
+AI được dặn xét cả hai cờ theo những gì thay đổi làm với các thứ đã có trước nó. Một tính năng mới không
+phải là phá vỡ tương thích chỉ vì giới hạn của chính nó, như một engine không đổi được về sau, và không
+phải là thay đổi bảo mật chỉ vì cách nó bảo vệ dữ liệu của chính nó, như một mật khẩu mà nó lưu ở dạng mã
+hóa. Bạn vẫn có thể đặt hoặc gỡ từng cờ khi review.
 
 Một **dependency update**, tức thay đổi có tác giả là `dependabot[bot]` hoặc `renovate[bot]`,
 hoặc có head branch bắt đầu bằng `dependabot/` hay `renovate/`, được gửi cho AI mà không kèm
@@ -198,6 +206,13 @@ không mô tả (crash, ngừng dịch vụ, không khởi động được), kh
 thay đổi hay ngữ cảnh Project không nhắc tới, không lấy changelog của một dependency được trích
 lại để nói như thay đổi của chính dự án này, không nêu tệp hay code cho một tracker issue mà nội
 dung của nó không nhắc tới, và không bình luận về những gì bằng chứng còn thiếu, chỗ đó để trống.
+AI cũng được dặn không viết rằng không cần làm gì, rằng không có bước nào được nêu, hay rằng ai đó nên
+review thay đổi, trừ khi chính thay đổi nói vậy, và giữ một cái tên ở dạng code, như `cli.properties`,
+khi bằng chứng viết nó ở dạng code. ReleaseFlow bỏ câu nhận xét rằng không có bước nào được nêu, như
+"No migration step is specified.", khỏi narrative và khỏi phần giới hạn. Khi nhận xét đó đứng cạnh một
+thông tin, như trong "Deleting old artifacts is logged, and no migration step is specified.", thông tin
+được giữ lại. ReleaseFlow không kiểm tra những điều còn lại, trừ
+[câu cuối](release-notes.md#what-each-audience-reads) của một narrative.
 
 Một bước chuyển đổi có loại:
 
@@ -213,8 +228,8 @@ Loại không khớp với bước sẽ được chỉnh lại chứ không bị
 AI một lần: `none` mà có bước thì thành `recommended`, loại khác mà không có bước thì thành
 `none`, còn bước không có loại thì là `UNSPECIFIED`. Thay đổi đó khi ấy có trigger review
 **Đã chỉnh loại bước chuyển đổi**, để một người kiểm lại bước này. Bước do AI viết mà chỉ nói
-rằng không cần làm gì, như "No immediate action is required" hay "No migration required", sẽ
-bị bỏ trước, nên loại là `NONE`; bước vẫn yêu cầu điều gì đó ("No action is required unless you
+rằng không cần làm gì, như "No immediate action is required" hay "No migration required", hoặc chỉ
+nói rằng không có bước nào được nêu, như "No migration step is specified", sẽ bị bỏ trước, nên loại là `NONE`; bước vẫn yêu cầu điều gì đó ("No action is required unless you
 enable verification", "Rename the setting; no further action is required") thì được giữ.
 
 Giới hạn chỉ là những gì chính nội dung của thay đổi nói rằng nó cố ý chưa làm. Câu mà AI viết
@@ -231,11 +246,34 @@ trước, câu trả lời dao động nhiều hơn giữa các lần chạy (xe
 Hộp thay đổi hiển thị bản tóm tắt và các narrative dưới mỗi thay đổi, mỗi narrative kèm mức liên
 quan và dòng tiêu đề, và API thay đổi trả về chúng dưới dạng `neutralSummary`,
 `audienceNarratives` (nội dung narrative của từng audience, theo mã audience) và
-`audienceNarrativeDetails` (mỗi mã audience một object có `relevance`, `headline` và `body`),
+`audienceNarrativeDetails` (mỗi mã audience một object có `relevance`, `headline` và `body`, thêm `leftOut` và `evidence` khi có),
 kèm `contentLanguage` và `aiProvider`. Một bản tóm tắt do người viết trên trang release không bao
 giờ bị câu trả lời AI sau đó thay thế.
 
 ![Tóm tắt trung lập của một thay đổi, với giới hạn và một bước chuyển đổi ghi theo loại của nó, tiếp theo là mức liên quan, dòng tiêu đề và diễn giải của từng audience](assets/changes/c-5-summary.webp)
+
+### Narrative dựa vào đâu {#what-a-narrative-rests-on}
+
+Với mỗi narrative, AI trích một đoạn làm chỗ dựa tốt nhất cho dòng tiêu đề: tối đa 30 từ, chép từ thay đổi, các issue liên kết của
+nó, hoặc ngữ cảnh Project, giữ nguyên ngôn ngữ của nguồn. ReleaseFlow tìm đoạn đó trong dữ liệu đã
+gửi. Khoảng trắng, chữ hoa hay thường, ký hiệu Markdown, và kiểu dấu ngoặc kép, dấu gạch hay dấu ba
+chấm không làm kết quả khác đi.
+
+Hộp thay đổi và [tab Review](release-notes.md#releases) hiển thị nó dưới narrative:
+
+- **AI trích dẫn:** kèm đoạn đó, khi tìm thấy;
+- một dòng cho biết AI không trích được đoạn nào có trong dữ liệu đã nhận, khi không tìm thấy. Khi ấy
+  thay đổi cần review.
+
+Đoạn trích cho thấy AI đã dựa vào đâu, không có nghĩa là narrative đúng: một kết luận sai vẫn có thể
+đứng cạnh một đoạn trích đúng. Hãy đọc cả hai.
+
+Đoạn trích thuộc về lời của AI. **Sửa tóm tắt** xoá nó khỏi narrative mà bạn sửa, và giữ nó bên cạnh
+narrative mà bạn để nguyên. Narrative ghi trước 1.6.0 không có đoạn trích, và không có dòng nào nói về
+điều đó. Narrative [được hỏi sau](release-notes.md#retiring-an-audience) cũng có các dòng này
+nhưng không bao giờ đưa thay đổi trở lại review. Đoạn trích chỉ dành cho người review: nó không bao
+giờ có trong note, bản dịch, hay bất cứ thứ gì một Action gửi đi. API thay đổi trả nó là `evidence`,
+rỗng khi AI không trích được đoạn nào có thật. Xem [bản sửa đổi của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on).
 
 ### Ngữ cảnh Project {#project-context}
 
@@ -276,8 +314,9 @@ CSRF token. Trigger thất bại vẫn được giữ, nên vẫn có người r
 Unknown được phân loại khi chưa cấu hình nhà cung cấp nào, và chưa ai review, cũng gửi được theo
 cách đó khi đã có nhà cung cấp.
 
-Đôi khi AI trả lời rằng nó không biết điều gì đã thay đổi, chẳng hạn với một pull request chỉ có
-tiêu đề "fix" và không có mô tả. Khi [ngữ cảnh](#review-signals) của thay đổi không đủ, đó là một câu
+Một pull request chỉ có tiêu đề "fix" và không có mô tả không cho biết nó làm gì. AI được yêu cầu nhắc
+lại tiêu đề, yêu cầu review, và không coi nó là phá vỡ tương thích chỉ vì lý do đó. Một số model vẫn
+trả lời rằng nó không biết điều gì đã thay đổi. Khi [ngữ cảnh](#review-signals) của thay đổi không đủ, đó là một câu
 trả lời chứ không phải thất bại: `aiStatus` là `SUCCEEDED` và không có `neutralSummary`. ReleaseFlow
 giữ điểm ngữ cảnh cùng các lý do và không lấy gì khác từ câu trả lời đó, dù là category hay cờ, nên
 những gì quy tắc đã đặt vẫn giữ nguyên và một người sẽ review thay đổi. Lý do `NO_AI_SUMMARY` đánh dấu
@@ -351,8 +390,10 @@ làm cho thay đổi trở nên tương thích. Bước chuyển đổi của n�
 Thay đổi phá vỡ tương thích được liệt kê trong mục riêng, có trong note của mọi audience, và luôn
 cần review. Quy tắc chỉ nhận ra nó qua dấu `!`, nhãn hoặc footer, nên hãy tự kiểm tra điều này khi
 review, nhất là khi không dùng AI. Với một dependency update, AI chỉ đánh dấu phá vỡ tương thích
-khi chính bản cập nhật nói vậy, nên hãy kiểm tra cả những thay đổi này. Bạn có thể gỡ cờ khi định
-nghĩa này không khớp. Xem
+khi chính bản cập nhật nói vậy, nên hãy kiểm tra cả những thay đổi này. Khi lý do là "AI marked it
+breaking, but named no migration step" (AI đánh dấu phá vỡ tương thích nhưng không nêu bước chuyển
+đổi), hãy tìm xem thứ gì sẽ ngừng hoạt động: cờ không kèm bước thường là sai, dù cũng có thể chỉ
+thiếu bước. Bạn có thể gỡ cờ khi định nghĩa này không khớp. Xem
 [phần bổ sung của ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-25-a-change-that-stops-a-working-setup-until-someone-acts-is-breaking).
 
 ## Loại một thay đổi khỏi release {#excluding-a-change-from-releases}

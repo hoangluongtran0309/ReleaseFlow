@@ -11,9 +11,11 @@
   [ADR-0036](0036-translation-glossary.md) (translation), and
   [ADR-0020](0020-automation-rules-and-runs.md) (actions)
 - Amended: 2026-11-19, for a second reason to skip an action; see
-  [the amendment](#amendment-2026-11-19-a-second-reason-to-skip), and 2026-12-25, for a change the
+  [the amendment](#amendment-2026-11-19-a-second-reason-to-skip), 2026-12-25, for a change the
   AI is never asked about again; see
-  [the amendment](#amendment-2026-12-25-a-change-the-ai-is-never-asked-about-again)
+  [the amendment](#amendment-2026-12-25-a-change-the-ai-is-never-asked-about-again), and 2026-12-31,
+  for a narrative asked for later that quotes nothing of the change; see
+  [the amendment](#amendment-2026-12-31-a-later-narrative-without-its-passage)
 
 ## Context
 
@@ -296,3 +298,16 @@ adds changes the AI classified and could not summarize, which lack a narrative f
 - **An answer to a request for missing narratives must say what changed.** One that doesn't is
   refused and stores nothing, even with insufficient context: the request keeps only narratives,
   and an AI that can't say what changed has none worth keeping.
+
+## Amendment, 2026-12-31: a later narrative without its passage
+
+- Status: Accepted
+- Tracked by: [#111](https://github.com/hoangluongtran0309/ReleaseFlow/issues/111)
+
+[ADR-0035's amendment of the same day](0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)
+has each AI narrative quote the passage it rests on, and one without a valid passage sends its change
+to review. A request for missing narratives gets the same prompt, and its answer the same check.
+
+**Decision.** Narratives asked for later never touch the change's triggers or its review. They may be
+added to a change a person has already reviewed, and only that person's judgement was asked for. A
+narrative without a valid passage is added like any other, and the page and the API say so beside it.

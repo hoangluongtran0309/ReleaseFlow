@@ -120,8 +120,10 @@ class ChangeAiClassificationService {
             Change current = find(organizationId, projectId, changeId);
             // A concurrent request or review may have settled the change meanwhile; its result is kept.
             if (current.isAiEligible()) {
-                ChangeAiMerge.ClassifiedChange merged = ChangeAiMerge.merge(
-                        snapshot.rules(), recorded, snapshot.pullRequest(), settings.contextThreshold());
+                // The AI never replaces a person's words, so its narratives aren't kept or judged either.
+                ChangeAiMerge.ClassifiedChange merged = ChangeAiMerge.merge(snapshot.rules(),
+                        current.getSummaryEditedAt() == null ? recorded : recorded.withoutNarratives(),
+                        snapshot.pullRequest(), settings.contextThreshold());
                 current.applyAiRetry(merged, clock.instant());
                 if (merged.suggestion() != null) {
                     suggestionService.propose(organizationId, projectId, changeId, merged.suggestion());
@@ -141,7 +143,8 @@ class ChangeAiClassificationService {
      * Only a change the AI classified is asked; the request is the same evidence it was
      * classified from, listing only those audiences, and only their narratives are kept:
      * never the category, the flags, the summary, or a narrative that exists, so it never
-     * undoes a recorded review or a person's words. Made only when a person asks, and never
+     * undoes a recorded review or a person's words. One that names no passage of the change says so
+     * beside itself, and adds no trigger. Made only when a person asks, and never
      * for a change the AI had too little to summarize: the same evidence gets the same answer
      * (ADR-0044, amended 2026-12-25).
      */

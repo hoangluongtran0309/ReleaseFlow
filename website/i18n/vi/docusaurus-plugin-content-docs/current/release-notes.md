@@ -78,12 +78,14 @@ thêm sau này bắt đầu bằng bản sao template chính của audience, nê
 
 ### Mỗi audience đọc gì {#what-each-audience-reads}
 
-Với từng audience, AI cho biết thay đổi liên quan tới audience đó tới mức nào: `none` (người đọc
-này sẽ không nhận ra và cũng không cần nó), `brief` (chỉ dòng tiêu đề là đủ), hoặc `full`. AI cũng
-viết một **dòng tiêu đề**, một dòng tối đa 20 từ, bên cạnh narrative. Dòng tiêu đề dài hơn, kéo
+Với từng audience, AI cho biết thay đổi liên quan tới audience đó tới mức nào. AI được dặn quyết định
+theo thứ tự: `none`, khi ý định truyền đạt của audience nói rằng loại thay đổi này là none, hoặc người đọc này sẽ
+không nhận ra và cũng không cần nó; `full`, khi người đọc phải làm gì đó, hoặc cần chi tiết mà dòng
+tiêu đề không chứa hết; và `brief` trong mọi trường hợp còn lại. AI cũng viết một **dòng tiêu đề**, một dòng tối đa 20 từ, bên cạnh narrative. Dòng tiêu đề dài hơn, kéo
 qua nhiều dòng, hoặc nhận xét về bằng chứng còn thiếu sẽ bị bỏ, và mọi câu trong narrative nhận
-xét như vậy ("not provided", "not specified") cũng bị bỏ. Mức liên quan không xác định được coi là
-`full`.
+xét như vậy ("not provided", "not specified") cũng bị bỏ. Nhận xét rằng không có bước nào được nêu
+("no migration step is specified") cũng bị bỏ, và phần còn lại của câu được giữ. Mức liên quan không
+xác định được coi là `full`.
 
 Câu cuối của một narrative mà chỉ nói rằng không cần làm gì, như "No operational changes are
 required." hay "No action is required unless you want to use this feature in your scripts.", bị
@@ -635,10 +637,11 @@ Một release đi qua bốn bước, hiển thị ở đầu trang của nó:
    thay đổi hay không liệt kê được chúng, và một liên kết mở issue liên kết và lý do cần review của
    thay đổi trong Hộp thay đổi. Trên màn hình rộng, bằng chứng luôn nằm trong tầm nhìn bên cạnh các
    narrative và cuộn riêng, kể cả bằng bàn phím. Dòng của mỗi audience nói note của audience đó sẽ làm gì: mức liên quan mà note
-   dùng cho thay đổi, câu đã bỏ khỏi narrative, "Không có trong note của audience này" với một
+   dùng cho thay đổi, câu đã bỏ khỏi narrative, [đoạn AI
+   trích](changes.md#what-a-narrative-rests-on) hoặc việc AI không trích được đoạn nào, "Không có trong note của audience này" với một
    thay đổi không dành cho audience đó, hoặc, khi không có narrative, rằng note hiển thị thay đổi
    với tóm tắt trung lập, hoặc dùng tiêu đề của thay đổi. Nếu một ý chỉ có trong một narrative,
-   hoặc cả mô tả lẫn tệp đã thay đổi đều không cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: nó
+   hoặc cả mô tả lẫn tệp đã thay đổi đều không cho thấy điều đó, hãy xem lại ý đó. Đây chỉ là bằng chứng: bảng này
    không đánh dấu, không quyết định và không chặn gì. Thay đổi Unknown bắt buộc
    phải sửa. **Duyệt release** dùng được khi mọi thay đổi đã có quyết định. Một thay đổi mà tiêu
    đề, sau khi bỏ tiền tố Conventional Commit và key issue, còn dưới ba từ (`fix`, `update deps`)

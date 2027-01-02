@@ -79,12 +79,15 @@ the audience's main template, so translate the labels under **Language templates
 
 ### What each audience reads
 
-For each audience, the AI says how much a change concerns it: `none` (this reader would
-neither notice nor need it), `brief` (its headline is enough), or `full`. It also writes a
-**headline**, one line of at most 20 words, beside the narrative. A headline that is
+For each audience, the AI says how much a change concerns it. It is told to decide in this
+order: `none`, when the audience's intent says that a change like this is none or this reader
+would neither notice nor need it; `full`, when the reader has to act or needs detail that the
+headline can't hold; and `brief` in every other case. It also writes a **headline**, one line of
+at most 20 words, beside the narrative. A headline that is
 longer, runs over several lines, or remarks on missing evidence is dropped, and so is any
-sentence of a narrative that remarks on it ("not provided", "not specified"). An unknown
-relevance reads as `full`.
+sentence of a narrative that remarks on it ("not provided", "not specified"). A remark that no step
+is given ("no migration step is specified") is dropped too, and the rest of its sentence stays. An
+unknown relevance reads as `full`.
 
 A narrative's closing sentence that only says nothing needs doing, such as "No operational
 changes are required." or "No action is required unless you want to use this feature in your
@@ -657,10 +660,11 @@ A release moves through four steps, shown at the top of its page:
    linked issues and review reasons in the Change Inbox. On a wide screen the evidence stays in
    view beside the narratives and scrolls on its own, with the keyboard too. Each
    audience's line says what its note will do: the relevance the note reads the change with,
-   the sentence left out of the narrative, "Not in this audience's note" for a change that is
+   the sentence left out of the narrative, [the passage the AI
+   quoted](changes.md#what-a-narrative-rests-on) or that it quoted none, "Not in this audience's note" for a change that is
    not for that audience, or, when there is no narrative, that the note shows the change with
    its neutral summary, or under its title. A claim that only one narrative makes, or that neither
-   the description nor a changed file supports, deserves a second look. It is evidence only: it flags, decides, and
+   the description nor a changed file supports, deserves a second look. It is evidence only: the panel flags, decides, and
    blocks nothing. An Unknown
    change must be edited. **Approve release** becomes available once every
    change has a decision. A change whose title is fewer than three words, once

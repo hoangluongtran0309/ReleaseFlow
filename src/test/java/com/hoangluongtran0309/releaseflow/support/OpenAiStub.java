@@ -23,6 +23,9 @@ import java.util.concurrent.Executors;
  */
 public final class OpenAiStub implements AutoCloseable {
 
+    /** In an answer, the title of the change the request asks about: a passage that is always there. */
+    public static final String TITLE = "{title of the change}";
+
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final HttpServer server;
@@ -162,10 +165,10 @@ public final class OpenAiStub implements AutoCloseable {
                         "limitations", ""
                 ),
                 "context_sufficiency", Map.of("score", 90, "reasons", List.of()),
-                // The shape of ADR-0035: each audience a relevance, a headline, and a body.
+                // The shape of ADR-0035: each audience a relevance, the passage it rests on, a headline, and a body.
                 "narratives", narratives.entrySet().stream().collect(Collectors.toMap(
                         Map.Entry::getKey,
-                        narrative -> Map.of("relevance", "full", "headline", "", "body", narrative.getValue())
+                        narrative -> Map.of("relevance", "full", "evidence", TITLE, "headline", "", "body", narrative.getValue())
                 ))
         ));
     }
@@ -188,6 +191,25 @@ public final class OpenAiStub implements AutoCloseable {
         executor.shutdownNow();
     }
 
+    // The answer is JSON inside a JSON string, so the title is escaped twice.
+    static String withTitle(String response, String requestBody) {
+        if (!response.contains(TITLE)) {
+            return response;
+        }
+        String title = OBJECT_MAPPER.readTree(requestBody).findValuesAsString("content").stream()
+                .filter(content -> content.startsWith("{"))
+                .map(content -> OBJECT_MAPPER.readTree(content).path("change").path("title").stringValue())
+                .findFirst()
+                .orElseThrow();
+        String escaped = escaped(escaped(title));
+        return response.replace(TITLE, escaped);
+    }
+
+    private static String escaped(String text) {
+        String json = OBJECT_MAPPER.writeValueAsString(text);
+        return json.substring(1, json.length() - 1);
+    }
+
     private void handle(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         requests.add(new RecordedRequest(
@@ -205,7 +227,7 @@ public final class OpenAiStub implements AutoCloseable {
             Thread.currentThread().interrupt();
             return;
         }
-        byte[] payload = current.body().getBytes(StandardCharsets.UTF_8);
+        byte[] payload = withTitle(current.body(), body).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(current.status(), payload.length);
         exchange.getResponseBody().write(payload);

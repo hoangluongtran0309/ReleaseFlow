@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.util.List;
@@ -324,6 +325,78 @@ class ChangeAiClassificationIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(content().string(containsString("<q>No operational changes are required.</q>")));
     }
 
+    // #111, ADR-0035 amended 2026-12-31: a passage the AI made up is said beside the narrative and
+    // sends the change to review; one that is there is quoted.
+    @Test
+    void aNarrativeThatQuotesNothingOfTheChangeNeedsReviewAndSaysSo() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session());
+        UUID changeId = seedChange(owner, projectId, 1, "Tidy the uploader", List.of());
+        String answer = OpenAiStub.classification("fix", false, false, "Retries an upload.",
+                Map.of("operator", "Backups retry once.", "end_user", "Recent backups load faster in the console."));
+        ObjectNode content = (ObjectNode) JSON.readTree(answer);
+        ((ObjectNode) content.path("narratives").path("operator")).put("evidence", "Description  of **#1**");
+        ((ObjectNode) content.path("narratives").path("end_user")).put("evidence", "backups load faster");
+        OPENAI.respond(200, OpenAiStub.completionWithContent(JSON.writeValueAsString(content)));
+
+        classify(owner, projectId, changeId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("FIX"))
+                .andExpect(jsonPath("$.breaking").value(false))
+                .andExpect(jsonPath("$.needsReview").value(true))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.evidence").value("Description  of **#1**"))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.end_user.evidence").value(""))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.end_user.body")
+                        .value("Recent backups load faster in the console."))
+                .andExpect(jsonPath("$.reviewTriggers[?(@.type == 'NARRATIVE_EVIDENCE_MISSING')].detail").value("end_user"));
+
+        String page = mockMvc.perform(get("/changes").param("project", projectId.toString()).session(owner.session()))
+                .andExpect(content().string(containsString("The AI quoted no passage of the change for its narrative: end_user")))
+                .andExpect(content().string(containsString("Quoted by the AI:")))
+                .andExpect(content().string(containsString("<q lang=\"\">Description  of **#1**</q>")))
+                .andExpect(content().string(containsString("The AI quoted no passage that is in what it was sent.")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page.split("narrative-evidence-missing", -1)).as("only the end user's").hasSize(2);
+        mockMvc.perform(get("/changes").param("project", projectId.toString()).session(owner.session())
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(content().string(containsString("AI không trích được đoạn nào của thay đổi cho narrative: end_user")))
+                .andExpect(content().string(containsString("AI trích dẫn:")))
+                .andExpect(content().string(containsString("AI không trích được đoạn nào có trong dữ liệu đã nhận.")));
+    }
+
+    // Asked for later, on a change a person reviewed: said beside the narrative, and nothing else moves.
+    @Test
+    void aMissingNarrativeThatQuotesNothingNeverSendsTheChangeBackToReview() throws Exception {
+        Owner owner = registerAndLogin("owner@example.com");
+        UUID projectId = createProject(owner.session());
+        UUID changeId = TestChanges.insert(jdbcTemplate, owner.organizationId(), projectId, 1,
+                "feat: add table export", "FEATURE", false, false,
+                jdbcTemplate.queryForObject("SELECT id FROM app_users", UUID.class));
+        TestChanges.summarize(jdbcTemplate, changeId, "Tables export as CSV.", """
+                {"operator":"Watch the export queue.","contributor":"Use ExportJob.","end_user":"Download any table."}""");
+        // Everything but the narratives; the summary is written again in today's shape, saying the same.
+        String row = "SELECT (to_jsonb(c) - 'audience_narratives' - 'neutral_summary')::text FROM changes c WHERE id = ?";
+        String before = jdbcTemplate.queryForObject(row, String.class, changeId);
+        OPENAI.respond(200, OpenAiStub.completionWithContent(OpenAiStub.classification("feature", false, false,
+                "Tables export as CSV.", Map.of("support", "Exports are faster.")).replace(OpenAiStub.TITLE, "faster exports")));
+
+        mockMvc.perform(post("/api/projects/{projectId}/changes/{changeId}/missing-narratives", projectId, changeId)
+                        .session(owner.session()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.needsReview").value(false))
+                .andExpect(jsonPath("$.reviewTriggers").isEmpty())
+                .andExpect(jsonPath("$.neutralSummary.whatChanged").value("Tables export as CSV."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.support.body").value("Exports are faster."))
+                .andExpect(jsonPath("$.audienceNarrativeDetails.support.evidence").value(""))
+                // Recorded before passages were asked for: nothing is said about them.
+                .andExpect(jsonPath("$.audienceNarrativeDetails.operator.evidence").doesNotExist());
+
+        assertThat(jdbcTemplate.queryForObject(row, String.class, changeId)).isEqualTo(before);
+        String page = mockMvc.perform(get("/changes").param("project", projectId.toString()).session(owner.session()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page.split("narrative-evidence-missing", -1)).hasSize(2);
+    }
+
     // "Nothing to do" may contradict a breaking change or a migration step, so a reviewer reads it there.
     @Test
     void aBreakingChangeOrOneWithAMigrationStepKeepsItsClosingSentence() throws Exception {
@@ -388,7 +461,7 @@ class ChangeAiClassificationIntegrationTest extends PostgreSqlIntegrationTest {
     private static String answer(boolean breaking, String migrationStep, String migrationKind,
                                  Map<String, String> narratives) {
         Map<String, Object> bodies = new java.util.LinkedHashMap<>();
-        narratives.forEach((code, body) -> bodies.put(code, Map.of("relevance", "full", "headline", "", "body", body)));
+        narratives.forEach((code, body) -> bodies.put(code, Map.of("relevance", "full", "evidence", OpenAiStub.TITLE, "headline", "", "body", body)));
         return OpenAiStub.completionWithContent(JSON.writeValueAsString(Map.of(
                 "category", "fix",
                 "breaking_change", breaking,

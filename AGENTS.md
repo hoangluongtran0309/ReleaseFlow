@@ -276,23 +276,38 @@ changing behavior.
 - An AI answer is never rejected over its migration kind: a kind that does not
   match its step is corrected and adds `MIGRATION_KIND_MISMATCH`. A step whose
   writer named no kind is `UNSPECIFIED`, and nothing presents it as required. An
-  AI step that only says nothing needs doing is dropped, and its kind is `none`.
+  AI step that only says nothing needs doing, or that no step is given, is dropped, and its kind
+  is `none`; a step that says more than that none is given keeps every word.
+- An AI narrative quotes the passage it rests on: at most 30 words, copied, never translated, and
+  looked for in what was sent, ignoring white space, letter case, Markdown marks, and the shape of
+  quotation marks, dashes, and ellipses. One that isn't there adds `NARRATIVE_EVIDENCE_MISSING`, which
+  settles nothing and can't catch a wrong conclusion beside a right quotation. The passage belongs to
+  the AI's words: a person's edit removes it from the narrative it changes, a narrative recorded
+  before it has none and raises nothing, and one asked for later says so beside itself and never
+  touches the change's triggers. It is for reviewers only, like `leftOut` (ADR-0035, amended
+  2026-12-31).
+- With too little evidence, the prompt asks for a restated title, review, and `brief`, never `none`,
+  and a lack of evidence alone is not breaking (ADR-0013 and ADR-0035, amended 2026-12-31). Every
+  classification request limits its answer to 16,000 tokens (ADR-0049, amended 2026-12-31).
 - A change with a title of fewer than three words reaches a note only with a
   summary a person wrote, or one the AI wrote from a description of at least ten
   words whose context it did not find insufficient; approval waits otherwise.
 - A dependency update's quoted upstream notes never reach the AI; it is breaking
   only when its own words say so, and the prompt says that only to a dependency
-  update. "If unsure, it is breaking and needs review" is the first breaking rule. An AI limitation about the input itself, or
-  one that only states the change's scope, is dropped; these filters read the
-  answer and never change the request. Every OpenAI and DeepSeek classification
+  update. "If unsure, it is breaking and needs review" is the first breaking rule. The AI judges
+  both flags by what existed before the change: a new feature's own limits don't make it breaking, nor does
+  its own protection make it a security change (ADR-0037, amended 2027-01-02). An AI limitation about the input itself, or
+  one that only states the change's scope, is dropped, and so is a remark in a limitation,
+  headline, or body that no step is given, by whole clause, keeping the rest of its sentence;
+  these filters read the answer and never change the request. Every OpenAI and DeepSeek classification
   request uses the same temperature, set by `RELEASEFLOW_AI_TEMPERATURE`, `0` by default
   (ADR-0038), until a model refuses it (ADR-0039).
 - An AI narrative's closing sentence is left out only when it is the last of at least two and
   only says nothing needs doing; one that says more, or "manual", "immediate", or "at this
   stage", stays, and nothing is left out of a breaking change, one with a migration step, a
   headline, a limitation, or a person's words. The sentence is kept beside the narrative for
-  reviewers and never sent to the AI or DeepL or published. The rule was measured on gpt-4.1;
-  another model is measured before it is relied on (ADR-0035, amended 2026-12-23).
+  reviewers and never sent to the AI or DeepL or published. The rule was measured on gpt-4.1
+  and gpt-6-luna; any other model is measured before it is relied on (ADR-0035, amended 2026-12-23).
 - Anthropic requests follow the SDK's API version, `2026-10-21`, and carry no
   `temperature`, `top_p`, or `top_k` whatever `RELEASEFLOW_AI_TEMPERATURE` says; the
   setting is still checked at startup, and ReleaseFlow sets no version of its own. A

@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-22
+- Amended: 2026-12-31, for classification requests, which now have the same output limit; see
+  [the amendment](#amendment-2026-12-31-classification-has-the-same-output-limit)
 - Refers to: [ADR-0009](0009-automatic-ai-classification.md) (the configured AI),
   [ADR-0015](0015-multilingual-release-notes.md) (translation jobs and the cache),
   [ADR-0036](0036-translation-glossary.md) and its
@@ -365,3 +367,30 @@ record quotes no price: the price depends on the provider and model a deployment
   every translated language. Only Vietnamese is tested against real answers.
 - **A suggestion across releases.** A term that varies between releases, not within one, is not
   listed.
+
+## Amendment, 2026-12-31: classification has the same output limit
+
+- Status: Accepted
+- Tracked by: [#241](https://github.com/hoangluongtran0309/ReleaseFlow/issues/241)
+
+"Classification requests stay exactly as they are" no longer holds. They change once, for
+[ADR-0035's](0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)
+and [ADR-0013's](0013-context-sufficiency-and-duplicates.md#amendment-2026-12-31-the-ai-is-told-what-to-answer-without-evidence)
+amendments of the same day, so the missing limit joins that change.
+
+**Decision.** Every classification request limits its answer to 16,000 tokens, with the parameter the
+table above gives each provider: `max_completion_tokens` for OpenAI, `max_tokens` for DeepSeek and,
+as before, for Anthropic.
+
+- **It is a constant, not a setting**, and the same for all three.
+- **The request sent again without the temperature
+  ([ADR-0039](0039-ai-temperature-fallback.md)) carries it too.**
+- **An answer cut off at the limit is a failure**, as it was: any stop but `stop` or `end_turn` gets
+  the fixed message "returned an incomplete response" and `CLASSIFIER_FALLBACK`, and is never sent
+  again on its own.
+- **No reasoning setting is sent**, as before.
+
+**What it bounds.** The bill, not the time. The longest answer measured on gpt-6-luna was 1,708
+tokens, reasoning included, so the limit leaves room for an ordinary answer. An answer that runs on
+usually meets `RELEASEFLOW_AI_TIMEOUT` first. On DeepSeek, reasoning may be billed on top, for the
+reason given above.

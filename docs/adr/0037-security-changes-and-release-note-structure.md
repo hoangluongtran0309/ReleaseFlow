@@ -246,3 +246,71 @@ These hold as the matching breaking-change invariants do:
 - The glossary, its versions, translation hashes, and caches are unchanged. Per-language
   footer labels come from the audience template itself, while versions and URLs are never
   sent for translation.
+
+## Amendment, 2027-01-02: both flags are judged by what existed before the change
+
+- Status: Accepted
+- Amends: the meaning of `security_change` in the Decision above, and its rule that the breaking rules
+  don't change
+- Refers to: [ADR-0035's amendment](0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on),
+  for the round of answers this rests on
+
+**Why.** The prompt asked whether a change "changes a security property". gpt-6-luna, which answered
+all 101 changes of dbvault three times, reads that as any change that has to do with protection.
+
+- **The security flag was set on ordinary changes.** In the first 91 changes, 13 have it in all three
+  answers and in none of gpt-4.1's. Only two deserve it: #34, which drops the CSRF token, and #30, which
+  takes a key out of the source. Most of the others only protect what they add themselves, such as a
+  password that they store encrypted.
+- **That would empty New Features.** A note lists a security change under 🔒 Security. In dbvault v0.3.0,
+  MongoDB, notifications, and restore verification would all leave New Features.
+- **Four answers call a new feature breaking because of its own limits**, such as "a target's engine
+  cannot change after registration". None of the four names a step.
+
+**Decision.** Two places in the prompt change, and the schema doesn't.
+
+- **The security flag means a change to existing protection.** It is set only when the change alters
+  how something that existed before it is protected, or remediates or introduces a vulnerability.
+  Protection means authentication, authorization, secret or credential protection, cryptography, request
+  forgery protection, and transport protection.
+- **One rule covers both flags**, right after the rule for a doubt about breaking. They are judged by
+  what the change does to things that existed before it. A new feature's own limits don't make it
+  breaking, and the way it protects its own data doesn't make it a security change.
+
+**What a pilot changed.** The rule first had one more sentence: "When a new feature also changes
+something older, such as a page that now needs a sign-in, that part decides." gpt-6-luna answered 60
+questions with it, and the sentence was dropped.
+
+- **The security flag is right.** 2 of 33 answers for ordinary changes have it, and 32 of 33 had it
+  before. The changes that deserve it keep it in every answer.
+- **The breaking flag is no better.** #6 has it in all three answers, and #20 in one.
+- **More relevances are `full`:** 183 of 246, and 148 before. The dropped sentence may be behind it,
+  because "that part decides" doesn't say what it decides. That isn't proven.
+
+**What the final round found.** gpt-6-luna then answered all 101 changes three times without that
+sentence, and the prompt stays as it is.
+
+- **The security flag is narrower.** 29 of 303 answers have it, and 71 had it in the round before. Nine
+  changes have it in all three answers, and #9, which deletes backups, in two. MongoDB, notifications,
+  and restore verification (#31, #32, and #33) don't have it any more.
+- **The breaking flag didn't change:** 35 answers, and 34 before. Three are wrong, all of them #6.
+- **The dropped sentence was at most part of why more relevances are `full`.** In the pilot's changes
+  169 of 246 are, against 183 with the sentence and 148 before the rule. The rest is accepted.
+
+**What stays.**
+
+- "If you are unsure whether the change is breaking" is still the first of the breaking rules.
+- Labels and CVE identifiers set the security flag as before, and the AI still never clears a flag that
+  a rule or a person set. Both flags still need a person's review.
+- ReleaseFlow doesn't correct a flag the AI sets. A person clears it in review. The reason helps with a
+  doubtful one: it says "AI marked it breaking, but named no migration step" when the answer has no
+  step. Four of gpt-6-luna's 35 breaking answers in the final round have none. Three are #6's wrong
+  ones. The fourth is one of #12's: #12 is breaking, and its other two answers name the step. So a
+  missing step can mean a wrong flag or a lost step.
+
+**Consequences.**
+
+- Every classification request changes for every provider, so the recorded answers no longer match.
+- gpt-6-luna is the only model that has answered the final wording. Another is measured on recorded
+  answers before it is relied on.
+- A change classified before this keeps its flags.

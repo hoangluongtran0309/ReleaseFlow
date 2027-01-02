@@ -14,7 +14,8 @@ import java.util.List;
  * instead of choosing one keeps the change Unknown and adds a trigger until an
  * administrator decides the proposal. Insufficient context adds a trigger too; context
  * is assessed only when the AI answered. So does a migration kind the parser had to
- * correct (ADR-0035), so a person checks the step. An answer without a summary decides nothing:
+ * correct (ADR-0035), so a person checks the step, and a narrative that names no passage of what
+ * the AI was sent, so a person checks its claims. An answer without a summary decides nothing:
  * the rules' result stays, and its insufficient context forces review (ADR-0013).
  */
 final class ChangeAiMerge {
@@ -57,6 +58,11 @@ final class ChangeAiMerge {
             triggers.add(ReviewTrigger.migrationKindMismatch(answer.correctedMigrationKind()));
             reasons.add("AI migration kind did not match its step and was corrected");
         }
+        List<String> unsupported = answer.narrativesWithoutEvidence();
+        if (!unsupported.isEmpty()) {
+            triggers.add(ReviewTrigger.narrativeEvidenceMissing(unsupported));
+            reasons.add("AI named no passage of the change behind its narrative for " + String.join(", ", unsupported));
+        }
         if (answer.summary() == null) {
             reasons.add("AI had too little to summarize, so nothing else in its answer was used");
         }
@@ -69,7 +75,9 @@ final class ChangeAiMerge {
         }
         boolean breaking = rules.breaking() || answer.breaking();
         if (answer.breaking() && !rules.breaking()) {
-            reasons.add("AI marked it breaking");
+            // Most breaking flags an AI gets wrong come without a step (ADR-0037, amended 2027-01-02).
+            boolean namesStep = answer.summary() != null && !answer.summary().migrationStep().isBlank();
+            reasons.add(namesStep ? "AI marked it breaking" : "AI marked it breaking, but named no migration step");
         }
         boolean security = rules.security() || answer.security();
         if (answer.security() && !rules.security()) {

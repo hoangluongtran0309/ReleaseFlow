@@ -50,12 +50,13 @@ class ReleaseNoteWriterTest {
     void aSentenceLeftOutOfANarrativeIsNeverTranslated() {
         ChangeView change = change(new NeutralSummary("Tables export as CSV.", "Users asked.", "", ""), Map.of(
                 "operator", new AudienceNarrative(Relevance.FULL, "", "Watch the queue.",
-                        "No operational changes are required.")));
+                        "No operational changes are required.", "exports queue in the background")));
 
         Map<String, String> texts = ReleaseNoteWriter.texts(change);
         assertThat(texts).containsEntry("narrative.operator", "Watch the queue.");
         assertThat(texts.values()).noneMatch(text -> text.contains("No operational changes"));
         assertThat(ReleaseNoteWriter.translated(change, texts, "vi").audienceNarrative("operator").leftOut()).isNull();
+        assertThat(ReleaseNoteWriter.translated(change, texts, "vi").audienceNarrative("operator").evidence()).isNull();
     }
 
     @Test

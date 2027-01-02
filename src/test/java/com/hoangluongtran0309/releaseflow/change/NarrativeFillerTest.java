@@ -130,7 +130,7 @@ class NarrativeFillerTest {
 
         AudienceNarrative filtered = NarrativeFiller.apply(narratives, false).get("operator");
         assertThat(filtered).isEqualTo(new AudienceNarrative(Relevance.FULL, "Backups retry.", BEFORE,
-                "No operational changes are required."));
+                "No operational changes are required.", null));
     }
 
     @Test
@@ -164,7 +164,7 @@ class NarrativeFillerTest {
 
     @Test
     void aBlankLeftOutIsNone() {
-        assertThat(new AudienceNarrative(Relevance.FULL, "", BEFORE, " ").leftOut()).isNull();
+        assertThat(new AudienceNarrative(Relevance.FULL, "", BEFORE, " ", null).leftOut()).isNull();
         assertThat(new AudienceNarrative(Relevance.FULL, "", BEFORE).leftOut()).isNull();
     }
 

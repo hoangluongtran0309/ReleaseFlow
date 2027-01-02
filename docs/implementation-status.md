@@ -1063,7 +1063,12 @@ where it first appears; ADRs are linked from the slice they record.
     for missing narratives;
   - such a change never listed among those with missing narratives and never asked about again,
     before or after a person writes its summary, and in every audience's note.
-- The prompt half, telling the AI what to answer without evidence, is not done.
+- The prompt half ([ADR-0013](adr/0013-context-sufficiency-and-duplicates.md#amendment-2026-12-31-the-ai-is-told-what-to-answer-without-evidence)
+  and [ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-a-change-with-too-little-evidence-stays-in-every-note),
+  amended 2026-12-31): the AI is asked to restate a bare title, not to call a change breaking only for
+  lack of evidence, and to answer `brief`, never `none`, when it can't tell whether an audience is
+  concerned. gpt-6-luna answered the final prompt for all 101 changes of dbvault on 2027-01-02, three
+  times each, a title of only "fix" among them. No answer was unusable.
 
 ### A narrative's closing filler
 
@@ -1079,8 +1084,13 @@ where it first appears; ADRs are linked from the slice they record.
     interface languages and in the changes API, and cleared by Edit summary; it never reaches a
     note, DeepL, or the AI;
   - measured on gpt-4.1's recorded answers: 102 distinct sentences from 294 of 3,410 bodies,
-    the same in the Java rule as in the scan, and to be measured again on another model.
-- #113's limitation that restates a narrative, and code spans, are not done.
+    the same in the Java rule as in the scan. Measured again on gpt-6-luna's 303 answers of
+    2027-01-02: none of 934 narratives ended in such a sentence, so there was nothing to leave out.
+- #113's code spans are asked for, in the prompt revised on 2027-01-01: a name that the evidence
+  writes in code stays in code in the neutral summary, the headline, and the body. ReleaseFlow doesn't check it.
+- #113's limitation that restates a narrative stays, by decision: the end-user note prints no
+  limitations, and in the other notes someone who skims finds it on its own line
+  ([ADR-0035](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)).
 
 ### Narratives beside their evidence
 
@@ -1099,8 +1109,44 @@ where it first appears; ADRs are linked from the slice they record.
   - a person's edit named once; retired audiences are not listed;
   - plain, escaped text, no extra query (30 statements for a release of 25 changes, before and
     after), no API field, no AI call, and nothing it decides or blocks.
-- #111's second part, the AI naming the evidence each narrative rests on, is not done, and
-  nothing marks a claim that only one narrative makes.
+- The second part of #111
+  ([ADR-0035's 2026-12-31 amendment](adr/0035-evidence-bound-notes-and-audience-relevance.md#amendment-2026-12-31-the-passage-a-narrative-rests-on)),
+  with no migration:
+  - the AI quotes the one passage that best supports each narrative's headline, and ReleaseFlow looks
+    for it in what it sent;
+  - a narrative without one adds `NARRATIVE_EVIDENCE_MISSING`, except one asked for later, which only
+    says so beside itself;
+  - the passage, or its absence, under the narrative in the Change Inbox and on the Review tab, and as
+    `evidence` in the changes API; never in a note, a translation, or an Action;
+  - an edit keeps it only beside a narrative the person left alone;
+  - gpt-6-luna's 36 answers of 2027-01-01 to the first wording, three for each of twelve changes, all
+    had their evidence. The prompt was then revised in five places: the order a relevance is decided
+    in, the passage, a headline without a final period, no remark that nothing needs doing or no step is
+    given, and #113's code spans;
+  - the round: gpt-6-luna answered all 101 changes three times with the revised prompt. None of the 303
+    answers was cut off, late, or unusable. Of 924 narratives, one has no evidence, no headline ends
+    in a period, and 12 remark that no step is given. 711 of 735 technical names are in code. In 116 of
+    417 cases the three answers don't agree on the relevance;
+  - a filter leaves that remark out of narratives and limitations, in English and Vietnamese, and keeps
+    the rest of its sentence. It reads only the answer, so no request changes (#113);
+  - the round also set the security flag on ordinary features, and called four features breaking for
+    their own limits. The prompt now judges both flags by what existed before the change
+    ([ADR-0037's 2027-01-02 amendment](adr/0037-security-changes-and-release-note-structure.md#amendment-2027-01-02-both-flags-are-judged-by-what-existed-before-the-change)).
+    That wording is final;
+  - the final round, of 2027-01-02: gpt-6-luna answered all 101 changes three times with the prompt as
+    1.6.0 sends it, and no answer was cut off, late, or unusable. The security flag is in 29 answers,
+    71 before, and the breaking flag in 35, 34 before, of which three are wrong and four name no step.
+    61 answers ask for a review, 84 before. Of 934 narratives, one has no evidence, and 791 of 817
+    technical names are in code. Relevances are `full` more often, 493 against 448, and in 115 of 417
+    cases the three answers don't agree on one.
+- The trigger can't catch a wrong conclusion beside a right quotation, and nothing marks a claim that
+  only one narrative makes.
+
+### An output limit for classification
+
+- #241 ([ADR-0049's 2026-12-31 amendment](adr/0049-terms-translated-more-than-one-way.md#amendment-2026-12-31-classification-has-the-same-output-limit)):
+  every classification request limits its answer to 16,000 tokens, the one sent again without the
+  temperature included. An answer cut off there is a failure, as before.
 
 ### A change's files
 

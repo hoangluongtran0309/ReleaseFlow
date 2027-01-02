@@ -55,6 +55,21 @@ record AiClassification(
         }
     }
 
+    /** The audiences whose narrative names no passage that is in what the AI was sent, in code order. */
+    List<String> narrativesWithoutEvidence() {
+        return narratives.entrySet().stream()
+                .filter(narrative -> narrative.getValue().lacksEvidence())
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
+    }
+
+    /** The same answer without its narratives, for a change whose words a person wrote. */
+    AiClassification withoutNarratives() {
+        return new AiClassification(category, breaking, security, needsHumanReview, summary, Map.of(), suggestion,
+                contextScore, contextReasons, correctedMigrationKind);
+    }
+
     /**
      * The AI had too little to say what changed. Nothing else it answered decides anything: no
      * category, flag, narrative, or proposal is taken from it, only its score and reasons
